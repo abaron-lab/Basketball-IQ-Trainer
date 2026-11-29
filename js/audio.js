@@ -153,7 +153,7 @@ function updBed(rdt){const a=AC;if(!a||a.state!=='running'||muted&&!BED||G.phase
   BED.r.gain.setTargetAtTime(on?.32*ex:0,a.currentTime,ex>BED.ex?.12:.6);BED.ex=ex;}
 // Blende den vollständigen Mix aus, einschließlich Hall und laufender Publikumsreaktionen.
 function tape(stop,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay;
-  const {court,filter}=mix(),end=t+(stop?TAPE_STOP:.045),g=court.gain;
+  const {court,filter}=mix(),end=t+(stop?TAPE_STOP:.045),g=court.gain;if(!stop)MIX.quietFor=null;
   g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(stop?0:1,end);
   if(filter){const f=filter.frequency;f.cancelScheduledValues(t);f.setValueAtTime(f.value,t);f.exponentialRampToValueAtTime(stop?220:a.sampleRate/2,end);}
   [BED?.g,BED?.r].forEach(layer=>layer?.srcs?.forEach(([src,rate])=>{
@@ -163,7 +163,7 @@ function tape(stop,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay;
 }
 function quietCourt(fade=0){
   if(!AC)return;
-  const g=mix().court.gain,t=AC.currentTime;
+  const g=mix().court.gain,t=AC.currentTime;MIX.quietFor=G.phase; // für Tests: in welcher Phase das Feld stumm geschaltet wurde
   g.cancelScheduledValues(t);
   g.setValueAtTime(fade?g.value:0,t);
   if(fade)g.linearRampToValueAtTime(0,t+fade);
