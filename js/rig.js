@@ -79,7 +79,7 @@ function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=c
 function randLook(){const r=Math.random,si=(r()*SKINC.length)|0;return{skin:si,hair:randHair(r),hairC:(si<1||si===4)?(r()<.7?0:1):(r()*HAIRC.length)|0,wrist:r()<.35};}
 // ?look=comic: alle Standard-Materialien als Toon-Material (wenige weiche Lichtstufen, keine Spiegelungen, billiger als PBR).
 // Farbe, Textur, Leuchten und eigene Shader-Teile (Trikotstreifen) bleiben; Deckkraft/Leuchtstärke folgen dem Original.
-const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([128,150,196,232,246]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
+const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([54,100,164,213,244]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 const toonC=new Map();
 function toonMat(m){if(!m||!m.isMeshStandardMaterial)return m;let t=toonC.get(m);if(t)return t;
   t=new T3.MeshToonMaterial({gradientMap:TOON_G,map:m.map,emissiveMap:m.emissiveMap,alphaMap:m.alphaMap,transparent:m.transparent,alphaTest:m.alphaTest,
@@ -684,18 +684,18 @@ function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;const dec=G.phase=
 const blobTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'#fff');r.addColorStop(.45,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
 blobTex.encoding=T3.LinearEncoding;
 const blobGeo=new T3.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,alphaMap:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
+function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
 const _bh=new T3.Vector3(),_bt=new T3.Vector3();
 function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShadow;
   bl.forEach(b=>b.visible=vis);if(!vis)return;
   const h=p.jy||0,fade=1-clamp(h/.6,0,.75),b=bl[0];
-  b.position.set(p.x,.005,-p.z);b.rotation.y=p.ang;b.scale.set(.78*(1+h),1,.6*(1+h));b.material.opacity=(sh?.2:.34)*fade;
+  b.position.set(p.x,.005,-p.z);b.rotation.y=p.ang;b.scale.set(.78*(1+h),1,.6*(1+h));b.material.opacity=(sh?.44:.75)*fade; // weicher Verlauf aus dem Alphakanal von blobTex, deshalb höhere Deckkraft als früher mit alphaMap (harte Scheibe)
   if(!r.glb)r.root.updateMatrixWorld(true);
   for(let i=0;i<2;i++){let lift;
     if(r.glb){const k=r.arms[i].s>0?'L':'R';r.B['foot'+k].getWorldPosition(_bh);r.B['toe'+k].getWorldPosition(_bt);lift=Math.max(0,Math.min(_bh.y-.1,_bt.y-.015));}
     else{r.kn[i].localToWorld(_bh.set(0,-.43,-.07));r.kn[i].localToWorld(_bt.set(0,-.43,.17));lift=Math.max(0,Math.min(_bh.y,_bt.y)-.03);}
     const f=bl[1+i],g=1+lift*1.6;f.position.set((_bh.x+_bt.x)/2,.006,(_bh.z+_bt.z)/2);f.rotation.y=Math.atan2(_bt.x-_bh.x,_bt.z-_bh.z);
-    f.scale.set(.17*g,1,.36*g);f.material.opacity=(sh?.42:.58)*clamp(1-lift/.25,0,1);}
+    f.scale.set(.17*g,1,.36*g);f.material.opacity=(sh?.8:1)*clamp(1-lift/.25,0,1);}
 }
 
 // ================= Ball =================
