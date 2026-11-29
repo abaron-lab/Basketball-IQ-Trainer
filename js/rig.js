@@ -79,7 +79,7 @@ function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=c
 function randLook(){const r=Math.random,si=(r()*SKINC.length)|0;return{skin:si,hair:randHair(r),hairC:(si<1||si===4)?(r()<.7?0:1):(r()*HAIRC.length)|0,wrist:r()<.35};}
 // ?look=comic: alle Standard-Materialien als Toon-Material (wenige weiche Lichtstufen, keine Spiegelungen, billiger als PBR).
 // Farbe, Textur, Leuchten und eigene Shader-Teile (Trikotstreifen) bleiben; Deckkraft/Leuchtstärke folgen dem Original.
-const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([128,150,196,232,246]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
+const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([54,100,164,213,244]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 const toonC=new Map();
 function toonMat(m){if(!m||!m.isMeshStandardMaterial)return m;let t=toonC.get(m);if(t)return t;
   t=new T3.MeshToonMaterial({gradientMap:TOON_G,map:m.map,emissiveMap:m.emissiveMap,alphaMap:m.alphaMap,transparent:m.transparent,alphaTest:m.alphaTest,
@@ -684,7 +684,7 @@ function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;const dec=G.phase=
 const blobTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'#fff');r.addColorStop(.45,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
 blobTex.encoding=T3.LinearEncoding;
 const blobGeo=new T3.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,alphaMap:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
+function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
 const _bh=new T3.Vector3(),_bt=new T3.Vector3();
 function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShadow;
   bl.forEach(b=>b.visible=vis);if(!vis)return;

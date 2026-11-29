@@ -23,14 +23,14 @@ const cam=new T3.PerspectiveCamera(50,1,.1,200);
 let W=innerWidth,H=cv.clientHeight||innerHeight;
 
 // Licht
-scene.add(new T3.HemisphereLight(0xcfdcff,0x3b2a1a,.62));
-const sun=new T3.DirectionalLight(0xfff4e0,1.25);
-sun.position.copy(V(5,24,-4));sun.target.position.copy(V(0,0,-9));scene.add(sun,sun.target);
+scene.add(new T3.HemisphereLight(0xbfcfe0,0x463226,.48));
+const sun=new T3.DirectionalLight(0xffebd2,1.38);
+sun.position.copy(V(-10,16,-15));sun.target.position.copy(V(0,0,-9));scene.add(sun,sun.target);
 sun.castShadow=!LITE&&!COMIC; // Comic: keine Schattenkarte, die weichen Flecken unter den Füßen reichen
 sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 Object.assign(sun.shadow.camera,{left:-15,right:15,top:22,bottom:-22,near:2,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;
 const spots=[];[[-6,-3],[6,-3],[0,-16]].forEach(([x,z])=>{const s=new T3.SpotLight(0xffe7c4,.55,40,.7,.6,1.2);s.position.copy(V(x,16,z));s.target.position.copy(V(x*.5,0,z+2));scene.add(s,s.target);spots.push(s);});
-{const rim=new T3.DirectionalLight(0xbfd4ff,STIL?.95:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
+{const rim=new T3.DirectionalLight(0xbfd4ff,STIL?.56:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
 
 // ================= Spielfeld =================
 const CLUB_WHITE='#f5f3ee',CLUB_ORANGE='#ff6600',CLUB_NAVY='#19274a',COURT_ZONE='#77818a';
@@ -103,10 +103,17 @@ function stand(axis,from,to,startD,sign){ // axis 'z': Reihe läuft entlang x, h
     else{geo=new T3.BoxGeometry(.9,h,to-from);pos=V(sign*(d+.45),h/2,(from+to)/2);}
     const m=new T3.Mesh(geo,seatMat);m.position.copy(pos);m.receiveShadow=true;scene.add(m);
     for(let s=from+.3;s<to-.3;s+=.62){if(Math.random()<.18)continue;const j=(Math.random()-.5)*.15;
-      if(axis==='z')fans.push({x:s+j,y:h,z:d+.45});else fans.push({x:sign*(d+.45),y:h,z:s+j});}}
+      const x=axis==='z'?s+j:sign*(d+.45), z=axis==='z'?d+.45:s+j;
+      fans.push({x,y:h,z,row:i,section:Math.floor((s-from)/6)});}}
 }
 stand('z',-17,17,5.2,1);stand('x',-31,4.8,10.4,-1);stand('x',-31,4.8,10.4,1);
-const FANC=[0x2f6fe4,0x2f6fe4,0x2f6fe4,0xe2453b,0xffffff,0xffc83d,0x1b1b1b,0x4caf50,0x9c27b0,0xff7a2f,0x87a3c9];
+// Trikotfarben nach Sitzblock. Das Oberranglicht wird einmal in die Instanzfarben eingerechnet.
+const fanSections=[
+  [0x26394c,0x405569,0x1e3048],
+  [0x46404a,0x674c43,0x34424f],
+  [0x243c43,0x41565d,0x304652],
+  [0x293950,0x45506a,0x36465b]
+];
 const SKINC=[0x8d5524,0xc68642,0xe0ac69,0xf1c27d,0x5c3a1e,0xffdbac];
 function mergeGeo(list){let pos=[],nor=[],idx=[],off=0;
   list.forEach(([g,m])=>{const q=g.clone().applyMatrix4(m),p=q.attributes.position.array,n=q.attributes.normal.array;pos.push(...p);nor.push(...n);
@@ -119,12 +126,18 @@ const fanBody=new T3.InstancedMesh(new T3.CapsuleGeometry(.17,.28,3,8),fanMat,fa
 const fanArms=new T3.InstancedMesh(armGeo,fanMat,fans.length);
 const fanHead=new T3.InstancedMesh(new T3.SphereGeometry(.11,8,6),new T3.MeshStandardMaterial({roughness:.7}),fans.length);
 {const col=new T3.Color();fans.forEach((f,i)=>{f.ph=Math.random()*6;f.sp=1+Math.random()*2;f.fan=Math.random();f.ang=Math.atan2(f.x,f.z+8);
-  const c=FANC[(Math.random()*FANC.length)|0];fanBody.setColorAt(i,col.setHex(c));fanArms.setColorAt(i,col.setHex(SKINC[(Math.random()*SKINC.length)|0]));fanHead.setColorAt(i,col.setHex(SKINC[(Math.random()*SKINC.length)|0]));});
+  const shirts=fanSections[f.section%fanSections.length];
+  const shirt=shirts[Math.floor(Math.random()*shirts.length)];
+  const skin=SKINC[Math.floor(Math.random()*SKINC.length)];
+  const shade=.53-.023*f.row;
+  fanBody.setColorAt(i,col.setHex(shirt).multiplyScalar(shade));
+  col.setHex(skin).multiplyScalar(shade*.65);
+  fanArms.setColorAt(i,col);fanHead.setColorAt(i,col);});
   scene.add(fanBody,fanArms,fanHead);}
 // Schilder im Publikum
 const signs=[];
 {const TX=[['SUPER!','#ffc83d','#1a1300'],['LOS!','#2f6fe4','#fff'],['IQ!','#ffffff','#1f5fe0'],['TOP!','#ff7a2f','#fff'],['DEFENSE','#e2453b','#fff'],['GO TEAM','#2ecc71','#fff'],['★★★','#1b2a55','#ffc83d']];
-  const mats=TX.map(([t,bg,fg])=>new T3.MeshStandardMaterial({map:canvasTex(256,150,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
+  const mats=TX.map(([t,bg,fg])=>new T3.MeshStandardMaterial({color:0x91949a,map:canvasTex(256,150,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
     g.fillStyle=fg;g.font=`900 ${t.length>5?52:78}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,w/2,h/2+4);}),roughness:.7,emissive:0xffffff,emissiveIntensity:.08,side:T3.DoubleSide}));
   const geo=new T3.PlaneGeometry(.78,.46),pool=fans.filter(f=>f.y<5.6),pk=mulberry(5);
   for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.lookAt(0,f.y+.6,6);scene.add(m);signs.push({m,f,ph:pk()*6});}}
@@ -137,11 +150,11 @@ function updFans(t,ex,dt){const wv=t-G.wave,wOn=wv>=0&&wv<3.4,w=-3.3+wv*2.2;
   fanBody.instanceMatrix.needsUpdate=true;fanHead.instanceMatrix.needsUpdate=true;fanArms.instanceMatrix.needsUpdate=true;
   signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});}
 // LED-Banden
-const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#a2aaa0';g.fillRect(0,0,w,h);
-  g.fillStyle='#77867b';g.fillRect(0,0,w,4);
+const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#354654';g.fillRect(0,0,w,h);
+  g.fillStyle='#51616b';g.fillRect(0,0,w,4);
   g.font='900 50px Arial,sans-serif';g.textBaseline='middle';const items=['BASKETBALL IQ TRAINER','LIES DIE VERTEIDIGUNG','WER HILFT, LÄSST JEMANDEN FREI'];
   const tw=items.reduce((a,s)=>a+g.measureText(s).width,0),gap=(w-tw)/items.length;let x=gap/2;
-  items.forEach(s=>{g.fillStyle='#283532';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
+  items.forEach(s=>{g.fillStyle='#a7b6b9';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
 ledTex.wrapS=T3.RepeatWrapping;ledTex.repeat.set(1,1);
 const ledMat=new T3.MeshStandardMaterial({map:ledTex,emissive:0xffffff,emissiveMap:ledTex,emissiveIntensity:.12,roughness:1});
 [[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15)],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30)],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30)]].forEach(([p,g])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);scene.add(m);});
