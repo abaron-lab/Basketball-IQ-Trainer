@@ -42,6 +42,7 @@ async def run(a):
     async with async_playwright() as p:
         b = await p.chromium.launch(**launch_kw(a.chrome))
         pg = await b.new_page(viewport={'width': w, 'height': h})
+        pg.set_default_timeout(120000)  # Klicks usw.: SwiftShader rendert im Hintergrund weiter, unter Last reichen 30 s nicht
         await pg.route('**/three.min.js', lambda r: r.fulfill(body=three, content_type='application/javascript'))
         await pg.route('**/config.js', lambda r: r.abort())  # Test schreibt nicht in die echte Online-Rangliste
         # Kurze Ansagen können schon vor dem nächsten Screenshot beendet sein.
@@ -131,14 +132,19 @@ async def run(a):
             else:
                 await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
             await pg.wait_for_function('window.__G.phase==="feedback"', timeout=300000)
-            await pg.wait_for_function('window.__snd.mixer().court.gain.value === 0', timeout=4000)
+            try:  # alle 200 ms prüfen, nicht pro Bild: mit SwiftShader dauert ein Bild oft über 1 s
+                await pg.wait_for_function('window.__snd.mixer().court.gain.value === 0', polling=200, timeout=10000)
+            except Exception:
+                diag = await pg.evaluate('''async()=>{const c=window.__snd.mixer().court,a=c.context,g=c.gain,t0=a.currentTime;
+                  await new Promise(r=>setTimeout(r,1000));return {state:a.state,t0,t1:a.currentTime,gain:g.value};}''')
+                raise AssertionError(f'Feldton nicht stumm: {diag}')
             await pg.screenshot(path=f'{a.out}/feedback{i}.png')
             if a.keyboard_quiz:
                 assert await pg.evaluate('!!window.__G.quiz'), ('Rückfrage fehlt', sc)
             if await pg.evaluate('!!window.__G.quiz'):  # falsche Wahl: erst die Frage beantworten
                 vt = await pg.evaluate('[window.__G.quiz.t, window.__snd.voice.file(window.__G.quiz.t)]')
                 assert vt[1], f'Keine Sprachdatei für die Frage: {vt[0]}'
-                await pg.wait_for_function('id => spokenClips.includes(id)', arg=vt[1], timeout=15000)
+                await pg.wait_for_function('id => spokenClips.includes(id)', arg=vt[1], polling=200, timeout=30000)
                 print('Sprache:', vt[1], '·', vt[0])
                 if a.keyboard_quiz:
                     await pg.keyboard.press('Enter')
@@ -162,7 +168,7 @@ async def run(a):
                 assert await pg.inner_text('#fbRule') == want, 'Merksatz fehlt'
                 rf = await pg.evaluate('[window.__G.sc.rule, window.__snd.voice.file(window.__G.sc.rule)]')
                 assert rf[1], f'Keine Sprachdatei für den Merksatz (in VOICE ergänzen): {rf[0]}'
-                await pg.wait_for_function('id => spokenClips.includes(id)', arg=rf[1], timeout=15000)
+                await pg.wait_for_function('id => spokenClips.includes(id)', arg=rf[1], polling=200, timeout=30000)
                 print('Merksatz:', rf[1])
                 assert await pg.evaluate('window.__snd.mixer().court.gain.value === 0'), 'Feld muss in der Auflösung stumm sein'
                 await pg.wait_for_timeout(300)
