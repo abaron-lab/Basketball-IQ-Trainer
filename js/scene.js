@@ -30,7 +30,7 @@ sun.castShadow=!LITE&&!COMIC; // Comic: keine Schattenkarte, die weichen Flecken
 sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 Object.assign(sun.shadow.camera,{left:-15,right:15,top:22,bottom:-22,near:2,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;
 const spots=[];[[-6,-3],[6,-3],[0,-16]].forEach(([x,z])=>{const s=new T3.SpotLight(0xffe7c4,.55,40,.7,.6,1.2);s.position.copy(V(x,16,z));s.target.position.copy(V(x*.5,0,z+2));scene.add(s,s.target);spots.push(s);});
-{const rim=new T3.DirectionalLight(0xbfd4ff,STIL?.56:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
+{const rim=new T3.DirectionalLight(0xbfd4ff,STIL?.7:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
 
 // ================= Spielfeld =================
 const CLUB_WHITE='#f5f3ee',CLUB_ORANGE='#ff6600',CLUB_NAVY='#19274a',COURT_ZONE='#77818a';
