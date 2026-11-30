@@ -73,7 +73,9 @@ const VOICE={
   r_wspace_corner:'Durchbruch zur Mitte? Weich in die Ecke aus!',
   r_wspace_gap:'Durchbruch auf deine Seite? Geh hoch in die Lücke dahinter!',
   r_wcorner_post:'Center am Brett frei? Spiel den Ball rein!',
-  r_wcorner_base:'Grundlinie frei? Zieh an der Grundlinie zum Korb!'
+  r_wcorner_base:'Grundlinie frei? Zieh an der Grundlinie zum Korb!',
+  r_inb_come:'Kommt dein Mitspieler zum Ball und sein Verteidiger ist hinter ihm? Spiel den Pass!',
+  r_inb_safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!'
 };
 // VOICE-END
 const VOICE_ID={};for(const k in VOICE)VOICE_ID[VOICE[k]]=k;

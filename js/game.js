@@ -199,7 +199,8 @@ function choiceName(c){const lb=G.sc.labels;if(c&&c.startsWith('spot:')){const s
 function wrongNote(sc,c){
   if(c&&c.startsWith('spot:')){const sp=sc.spots.find(p=>'spot:'+p.id===c);return sp&&sp.note||'';}
   if(c===null&&sc.def)return'Die Zeit war um, und du standest noch an der alten Stelle. In der Verteidigung musst du dich schon bewegen, während der Ball unterwegs ist.';
-  const nk=c&&c.startsWith('pass:')?'pass':c;if(c&&sc.notes&&sc.notes[nk])return sc.notes[nk];
+  const nk=c&&c.startsWith('pass:')?'pass':c;if(c&&sc.notes&&(sc.notes[c]||sc.notes[nk]))return sc.notes[c]||sc.notes[nk];
+  if(c===null&&sc.slowNote)return sc.slowNote;
   if(c===null)return'Die Zeit war um, und die Verteidigung konnte sich wieder sortieren. Schnell entscheiden ist im Spiel genauso wichtig wie richtig entscheiden!';
   if(c==='drive')return sc.driveNote||(sc.ans==='shot'?'Dein Verteidiger stand tief in der Zone und hat dort auf dich gewartet.':'Im Weg stand ein Verteidiger, da wärst du direkt hineingelaufen.');
   if(c==='shot'){if(sc.shotNote)return sc.shotNote;const D=role('dH'),near=D&&Math.hypot(D.x-G.snap.find(p=>p.role==='H').x,D.z-G.snap.find(p=>p.role==='H').z)<2.3&&sc.helper==='dH';
@@ -271,7 +272,7 @@ function miniFar(){return!!(G.snap&&G.snap.some(p=>p.z<-10.8&&(p.role==='H'||p.s
 // Die Karte wird dadurch flacher und auf dem Handy breiter, die Spieler größer. Größe setzt drawMini, miniMap liest sie.
 const MINI_ZR=446/12.2;
 function miniDepth(){let d=8.6;(G.snap||[]).forEach(p=>{if(p.z>-10.8)d=Math.max(d,BASE-p.z+1.5);});(G.sc&&G.sc.spots||[]).forEach(sp=>d=Math.max(d,BASE-sp.z+1.3));return Math.min(12.2,d);}
-function miniMap(){const m=$('mini'),far=miniFar(),w=far?368:640,h=m.height,zr=far?(h-34)/28.4:MINI_ZR,S=far?zr*1.3:w/15.6;return{sx:x=>w/2+x*S,sz:z=>26+(BASE-z)*zr,S,zr,far,w};}
+function miniMap(){const m=$('mini'),far=miniFar(),w=far?368:640,h=m.height,zr=far?(h-34)/28.4:MINI_ZR,S=far?zr*1.3:w/(G.sc&&G.sc.wideMini?17:15.6);return{sx:x=>w/2+x*S,sz:z=>26+(BASE-z)*zr,S,zr,far,w};}
 function drawMini(choice,o){o=o||{};
   {const m=$('mini'),far=miniFar(),ww=far?368:640,hh=far?480:Math.round(34+miniDepth()*MINI_ZR);if(m.width!==ww)m.width=ww;if(m.height!==hh)m.height=hh;m.parentNode.style.setProperty('--ar',ww+'/'+hh);}
   const m=$('mini'),c=m.getContext('2d'),w=m.width,h=m.height,{S,zr,sx,sz,far}=miniMap();

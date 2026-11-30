@@ -864,3 +864,65 @@ function buildPBack(v,T,L,M){
     shotNote:fly?'Dein Verteidiger kam mit Schwung angerannt. Der Wurf wäre gestört worden.':null,
     notes:{pass:'Dein Flügel gegenüber war gedeckt. Du selbst hattest die bessere Chance.'}};
 }
+
+// ================= AUFBAU: EINWURF =================
+// --------- Aufbau 11: Einwurf an der Seitenlinie (Vorfeld) ---------
+// Du stehst hinter der Seitenlinie und hast den Ball (nicht dribbeln, 5 Sekunden). Wer bietet sich an?
+// come: Flügel läuft erst zum Korb und kommt dann zum Ball, sein Verteidiger ist hinter ihm → Pass zum Flügel.
+// back: Der Verteidiger stellt den Passweg zu, der Flügel läuft hinter seinem Rücken zum Korb → Pass in den Lauf.
+// post: Der Center kommt von der anderen Seite ans Brett, sein Verteidiger bleibt hinter ihm → Pass ans Brett.
+// safe: Flügel und Center sind zugestellt, der Flügel gegenüber kommt hoch zum Ball → Pass zu ihm.
+// Kamera: Hinter der Seitenlinie stehen Banden und Tribünen, deshalb fest an der Seitenlinie mit Blick Richtung Grundlinie.
+function buildInbound(v,T,L,M){
+  const s=R()<.5?-1:1,cut=v==='back',post=v==='post',safe=v==='safe';
+  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:'Flügel',finish:cut?'layup':'shot'}),C=addP('C','off',5,{name:'Center',finish:'layup'}),
+    OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
+  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const dH=addP('dH','def',4),dW=addP('dW','def',8),dC=addP('dC','def',9),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
+  GUARD={W:dW,C:dC,OW:dO,K:dK};
+  const zI=rand(-5.1,-4.7),B=pt(s*7.75,zI);
+  setPath(H,[[0,B.x,B.z],[T,B.x,B.z]]);
+  // Verteidiger am Einwerfer: 1 m vor der Linie, Arme hoch; bei „safe“ etwas zur Grundlinie hin
+  const hz=safe?zI+.6:zI+.2;setPath(dH,[[0,s*6.5,zI],[T*.5,s*6.45,lerp(zI,hz,.5)],[T,s*6.5,hz]]);dH.armsUp=30;
+  // Flügel auf deiner Seite
+  if(v==='come'){const wE=pt(s*rand(5.3,5.6),zI+rand(1.9,2.2));
+    setPath(W,[[0,s*4.4,-1.1],[T*.35,s*3.6,-.5],[T*.92,wE.x,wE.z]]);
+    setPath(dW,[[0,s*3.9,-1.6],[T*.38,s*3.1,-1.0],[T,wE.x-s*1.4,wE.z+1.7]]);} // hängt hinterher, zwischen Flügel und Korb
+  else if(cut){const w0=pt(s*5.0,zI-2.3),w1=pt(s*5.5,zI-1.6),wE=pt(s*rand(2.5,2.8),rand(-1.8,-1.5)),d1=denyOf(w1,B,.95);
+    setPath(W,[[0,w0.x,w0.z],[T*.45,w1.x,w1.z],[T*.55,w1.x,w1.z],[T,wE.x,wE.z]]);
+    setPath(dW,[[0,w0.x-s*.4,w0.z+.9],[T*.45,d1.x,d1.z],[T*.7,d1.x-s*.1,d1.z],[T,lerp(d1.x,wE.x,.3),lerp(d1.z,wE.z,.3)]]);} // stellt zu und dreht sich zu spät um
+  else{const w=safe?pt(s*rand(5.3,5.5),zI+rand(2.5,2.7)):pt(s*rand(5.3,5.6),zI-rand(1.5,1.8)),d=denyOf(w,B,.95); // bei „safe“ tief, damit sein Verteidiger nicht im Passweg nach oben steht
+    setPath(W,[[0,w.x-s*.5,w.z-.6],[T*.6,w.x,w.z]]);setPath(dW,[[0,w.x-s*.9,w.z],[T*.6,d.x,d.z]]);} // Passweg zugestellt
+  // Center: sonst am Block gegenüber, sein Verteidiger vor ihm; bei „post“ kommt er ans Brett auf deiner Seite
+  const c0=pt(-s*rand(1.6,1.9),rand(-1.1,-.8));
+  if(post){const cE=pt(s*rand(2.5,2.8),rand(-1.6,-1.3)),[u0,u1]=unitV(cE.x-B.x,cE.z-B.z);
+    setPath(C,[[0,c0.x,c0.z],[T*.25,c0.x,c0.z],[T*.85,cE.x,cE.z]]);
+    setPath(dC,[[0,c0.x+s*.6,c0.z-.5],[T*.3,c0.x+s*.6,c0.z-.5],[T,cE.x+u0*.8,cE.z+u1*.8]]);} // läuft hinter ihm her
+  else{const [u0,u1]=unitV(B.x-c0.x,B.z-c0.z);setPath(C,[[0,c0.x,c0.z-.3],[T*.5,c0.x,c0.z]]);setPath(dC,[[0,c0.x+u0*.5,c0.z+u1*.5],[T*.5,c0.x+u0*.75,c0.z+u1*.75]]);}
+  // Flügel gegenüber: sonst weit weg auf der anderen Seite; bei „safe“ kommt er hoch zum Ball, sein Verteidiger bleibt in der Mitte
+  const o0=pt(-s*rand(5.2,5.6),rand(-5.4,-4.6)),hO=homeOf(o0,1.4,B);
+  if(safe){const oE=pt(s*rand(2.4,2.8),rand(-7.4,-7.0));
+    setPath(OW,[[0,o0.x,o0.z],[T*.3,o0.x+s*.3,o0.z+.3],[T*.95,oE.x,oE.z]]);setPath(dO,[[0,hO.x,hO.z],[T*.5,hO.x+s*.4,hO.z],[T,lerp(hO.x,oE.x,.3),lerp(hO.z,oE.z,.3)+.6]]);}
+  else{setPath(OW,[[0,o0.x,o0.z-.4],[T*.6,o0.x,o0.z]]);setPath(dO,[[0,hO.x,hO.z-.3],[T*.6,hO.x,hO.z]]);}
+  if(K){const kD=pt(-s*rand(6.5,6.8),rand(.1,.5));setPath(K,[[0,-s*6.2,-1.4],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,1.0,B);setPath(dK,[[0,-s*5.6,-1.2],[T*.6,hK.x,hK.z]]);}
+  const outcome=(choice,ok,finish)=>{const Wp=role(choice.slice(5));
+    if(!ok){passBad(Wp,finish,GUARD[Wp.role]);return;}
+    later(.5,()=>goTo(H,[[.9,s*6.4,zI-.3]]));
+    if(Wp.finish==='layup'){passOk(Wp,finish);return;}
+    passTo(Wp,()=>{flash('Guter Einwurf!','#7ff0ad');sfx.good();const D=GUARD[Wp.role];if(D)goTo(D,[[.8,lerp(D.x,Wp.x,.6),lerp(D.z,Wp.z,.6)]]);finish(1.1);});};
+  const WHY={come:'Dein Flügelspieler ist erst zum Korb gelaufen und dann schnell zum Ball zurückgekommen. Sein Verteidiger war hinter ihm. Der Pass zu ihm war sicher.',
+    back:'Der Verteidiger hat den Passweg zu deinem Flügelspieler zugestellt. Dein Flügelspieler ist hinter seinem Rücken zum Korb gelaufen: Backdoor! Ein Pass in den Lauf, und er ist frei.',
+    post:'Dein Center ist von der anderen Seite ans Brett gekommen. Sein Verteidiger war hinter ihm, nicht zwischen ihm und dem Ball. Pass rein, und er macht den Korbleger.',
+    safe:'Dein Flügelspieler auf deiner Seite und dein Center waren zugestellt. Der Flügelspieler von der anderen Seite ist hoch zum Ball gekommen, und sein Verteidiger ist in der Mitte geblieben. Er war frei.'};
+  const RULE={come:'Kommt dein Mitspieler zum Ball und sein Verteidiger ist hinter ihm? Spiel den Pass!',
+    back:'Steht der Verteidiger im Passweg, schneidet dein Mitspieler hinten rum. Spiel ihm den Ball in den Lauf!',
+    post:'Center am Brett frei? Spiel den Ball rein!',
+    safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!'};
+  const far='Der Pass quer über das ganze Feld ist lang und langsam. Der Verteidiger in der Mitte hätte den Pass abgefangen.';
+  return{ans:'pass:'+{come:'W',back:'W',post:'C',safe:'OW'}[v],helper:null,fake:false,hold:true,onBall:true,outcome,camSide:-s,
+    camFix:{x:s*3.6,z:-10.6,dx:-s*.18,dz:.984},wideMini:true,rel:['dW','dC','dOW'],
+    labels:{drive:null,shot:null},prompt:'Einwurf! Du hast 5 Sekunden. Wohin passt du?',why:WHY[v],rule:RULE[v],
+    slowNote:'Beim Einwurf hast du nur 5 Sekunden. Danach bekommt der Gegner den Ball. Schau schon, bevor du den Ball bekommst, wer frei wird.',
+    notes:{'pass:W':'Dein Flügelspieler war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.','pass:C':'Dein Center war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.',
+      'pass:OW':safe?null:far,'pass:K':far}};
+}
