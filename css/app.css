@@ -112,11 +112,12 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .sec-t:first-child{margin-top:4px}
 .mhead{display:flex;align-items:center;gap:12px}
 @media (max-width:420px){#pos .lvb>span{display:none}#pos .lvb{padding:7px 2px 7px}.chips .chip{padding:4px 8px;font-size:12px}#plays{gap:5px}#taskBar{padding:5px 9px;margin-top:8px}#taskBar small{display:inline;margin-right:6px}#taskBar b{display:inline}#taskBar em{padding:4px 10px}#taskBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#taskBar .vt{display:none}#plays .chip .ck{display:none}#pcTabs .lvb b{font-size:13px}}
-@media (max-width:420px){.mhead{gap:7px}.mhead .rbtn{width:36px;height:36px}.mhead h1{font-size:30px}.mhead .logo{width:36px!important;height:36px!important;flex-basis:36px!important}}
+@media (max-width:560px){.mhead{gap:7px}.mhead .rbtn{width:36px;height:36px}.mhead h1{font-size:30px}.mhead .logo{width:36px!important;height:36px!important;flex-basis:36px!important}}
 .taskbar{cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;margin:10px 0 0;padding:8px 10px;border-radius:14px;border:1.5px solid rgba(46,204,113,.5);background:rgba(46,204,113,.13);color:#fff;font-family:Nunito,system-ui,sans-serif;text-align:left}
 .taskbar .i{width:24px;height:24px;color:#7ff0ad;flex:0 0 auto}.taskbar span{flex:1;min-width:0}.taskbar small{display:block;font-size:12px;font-weight:900;color:#7ff0ad}
 .taskbar .vt{font-style:normal}.taskbar b{display:block;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.taskbar em{font-style:normal;font-weight:900;background:#2ecc71;color:#06210f;border-radius:10px;padding:6px 12px}
-.cpane{display:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:10px;flex-direction:column;gap:8px}.cpane.on{display:flex}
+.cpane{display:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:10px;flex-direction:column;gap:8px}
+.cpane>*{flex-shrink:0} /* sonst stauchen niedrige Fenster Auswahlfeld und Link-Feld, statt zu scrollen */.cpane.on{display:flex}
 .thm{cursor:pointer;text-align:left;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);color:#fff;font-family:Nunito,system-ui,sans-serif;display:flex;gap:10px;align-items:center}
 .thm .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(111,165,255,.14);color:#8fb4ff;flex:0 0 auto}.thm .ic .i{width:20px;height:20px}
 .thm b{display:block;font-size:15px}.thm small{display:block;font-size:12px;color:#9fb0d4;font-weight:700}.thm div{flex:1;min-width:0}.thm .go{color:#ffd45e;font-weight:900;font-size:13px}
@@ -467,8 +468,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* Menü: beschriftete Kopf-Tasten */
 .mhead .rbtn.lbl{width:auto;min-width:50px;height:50px;padding:5px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:900 10.5px/1 Nunito,system-ui,sans-serif;color:#cfd8ee}
 .rbtn.lbl small{font:inherit;white-space:nowrap}
+/* Die vier Kopf-Tasten als eine Gruppe: enger zueinander als zum Titel */
+.mnav{display:flex;gap:6px;flex:0 0 auto}
+.mhead h1{min-width:0}
 .rbtn.lbl.gold .i{color:var(--gold)}
-@media (max-width:420px){.mhead .rbtn.lbl{min-width:46px;height:46px;font-size:10px}.mhead .rbtn.lbl .i{width:20px;height:20px}}
+@media (max-width:560px){.mhead .rbtn.lbl{min-width:46px;height:46px;font-size:10px}.mhead .rbtn.lbl .i{width:20px;height:20px}}
 /* Menü: Spielerkarten-Leiste (Farbe nach Stufe wie die Karte) */
 .pstrip{--a:#e9a76a;--b:#8a4b1f;--c:#4a2410;cursor:pointer;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 2px;padding:7px 12px 7px 7px;border:0;border-radius:16px;text-align:left;color:#fff;font-family:Nunito,system-ui,sans-serif;
   background:linear-gradient(110deg,var(--a),var(--b) 48%,var(--c));box-shadow:inset 0 0 0 2px rgba(255,255,255,.28),0 8px 20px rgba(0,0,0,.35);transition:transform .1s}
@@ -613,5 +617,5 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
   .apane[data-p="qr"] .pcode,.apane[data-p="qr"] #acPNew{grid-column:2}
   #acQR{width:min(170px,40vh)}.scanbox{width:min(200px,48vh)}}
 /* Kopfzeile mit vier Tasten: auf schmalen Handys enger, unter 380 px ohne Logo */
-@media (max-width:420px){.mhead{gap:5px}.mhead .sp{margin-left:-5px}.mhead h1{font-size:25px}.mhead .rbtn.lbl{min-width:42px;padding:5px 2px 4px}}
+@media (max-width:420px){.mhead{gap:5px}.mhead .mnav{gap:4px}.mhead .sp{margin-left:-5px}.mhead h1{font-size:25px}.mhead .rbtn.lbl{min-width:42px;padding:5px 2px 4px}}
 @media (max-width:380px){.mhead .logo{display:none}}
