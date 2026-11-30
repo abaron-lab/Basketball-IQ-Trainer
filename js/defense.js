@@ -264,6 +264,40 @@ function buildDTwo(v,T,L,M5){
       :'Zwei Angreifer gegen dich allein. Du hast zwischen beiden gewartet, und jetzt ist der Ballführer bis zur Freiwurflinie gekommen. Jetzt ist es Zeit: Stell dich ihm in den Weg. Das ist kein Doppeln, denn du bist der Einzige am Ball.',
     rule:'Allein gegen zwei: Korb schützen, zwischen beiden stehen, erst spät zum Ball.'});
 }
+// --------- Abwehr 10: Ausblocken (Defensiv-Rebound) ---------
+// Der Ballführer wirft, im Entscheidungsmoment ist der Ball in der Luft (shotUp). Richtig: den eigenen Gegenspieler suchen,
+// zwischen ihn und den Korb stellen (ausblocken), dann den Ball holen. Falsch: nur zum Ball schauen oder zum Werfer laufen.
+// wing: Gegenspieler am Flügel gegenüber läuft zum Korb (du bist Helfer). post: Gegenspieler ist der Center am Brett.
+// top: Gegenspieler oben, der lange Rebound springt bis zur Freiwurflinie.
+function buildDBox(v,T,L,M5){
+  const s=R()<.5?-1:1,post=v==='post',top=v==='top'; // Werfer auf Seite s
+  const H=addP('H','def',5),Mp=addP('M','off',post?5:top?1:(s<0?2:3),{sel:false}),B=addP('B','off',s<0?3:2,{sel:false}),dB=addP('dB','def',6);
+  const b=pt(s*rand(5.2,5.6),rand(-5.0,-4.4)),[c0,c1]=unitV(-b.x,-b.z);
+  setPath(B,[[0,b.x,b.z-1.2],[T*.35,b.x,b.z]]);
+  const hb=homeOf(b,1.6,b),cl=pt(b.x+c0*.85,b.z+c1*.85);setPath(dB,[[0,hb.x,hb.z-1.0],[T*.3,hb.x,hb.z],[T*.55,cl.x,cl.z]]); // läuft zum Werfer, Hände hoch
+  const m0=post?pt(-s*rand(1.9,2.2),rand(-1.3,-.9)):top?pt(-s*rand(2.2,2.7),rand(-7.9,-7.4)):pt(-s*rand(5.2,5.6),rand(-5.0,-4.4));
+  const[u0,u1]=unitV(-m0.x,-m0.z),[b0,b1]=unitV(b.x-m0.x,b.z-m0.z),tS=T*.58; // tS: Abwurf
+  const mE=post?pt(m0.x+u0*.25+s*.25,m0.z+u1*.25):pt(m0.x+u0*(top?1.6:1.4),m0.z+u1*(top?1.6:1.4)); // läuft nach dem Wurf zum Korb
+  setPath(Mp,[[0,m0.x,m0.z-1.0],[T*.45,m0.x,m0.z],[tS,m0.x,m0.z],[T,mE.x,mE.z]]);
+  const h0=post?pt(m0.x+b0*1.2+u0*.1,m0.z+b1*1.2+u1*.1):top?pt(-s*rand(.7,1.0),rand(-3.8,-3.4)):pt(-s*rand(1.2,1.5),rand(-3.1,-2.7)); // post: seitlich vor ihm zum Ball hin; top: Helfer in der Zone
+  setPath(H,[[0,h0.x,h0.z-.8],[T*.5,h0.x,h0.z]]);
+  others(post?(M5===5?[['W',s<0?2:3,8,-s*5.4,-4.6],['T',1,9,s*1.7,-8.6],['K',4,10,s*6.5,.2]]:[['W',s<0?2:3,8,-s*5.4,-4.6],['T',1,9,s*1.7,-8.6]])
+    :top?(M5===5?[['C',5,9,s*2.7,-.6],['W',s<0?2:3,8,-s*5.6,-3.6],['K',4,10,s*6.5,.2]]:[['C',5,9,s*2.7,-.6],['W',s<0?2:3,8,-s*5.6,-3.6]])
+    :(M5===5?[['C',5,9,s*2.7,-.6],['T',1,8,s*.6,-8.0],['K',4,10,s*6.5,.2]]:[['C',5,9,s*2.7,-.6],['T',1,8,s*.6,-8.0]]),b);
+  const[e0,e1]=unitV(-mE.x,-mE.z);
+  const good={x:mE.x+e0*(post?.6:.8),z:mE.z+e1*(post?.6:.8),name:'zwischen ihm und dem Korb',res:'boxOut'},
+    shooter={x:b.x+c0*1.0,z:b.z+c1*1.0+.3,name:'zum Werfer',res:'offReb',note:'Der Ball war schon unterwegs. Beim Werfer konntest du nichts mehr machen, und dein Gegenspieler war allein am Korb.'},
+    watch=post?{x:s*.5,z:-3.1,name:'in die Mitte, Blick zum Ball',res:'offReb',note:'Du hast nur zum Ball geschaut und deinen Gegenspieler aus den Augen verloren. Er stand allein am Korb und hat den Rebound geholt.'}
+      :{x:-s*.4,z:-.8,name:'unter den Korb, Blick zum Ball',res:'offReb',note:top?'Unter dem Korb warst du zu weit weg. Der Ball ist weit abgesprungen, und dein Gegenspieler hat den Rebound an der Freiwurflinie geholt.':'Du bist unter den Korb gelaufen und hast nur zum Ball geschaut. Dein Gegenspieler ist vor dich gelaufen und hat den Rebound geholt.'};
+  const spots=mkSpots([good,shooter,watch]);
+  const rebAt=post?pt(m0.x+u0*.9,m0.z+u1*.9):top?pt(-s*rand(.4,.8),rand(-5.0,-4.6)):pt(-s*rand(1.8,2.1),rand(-2.4,-2.0)); // wohin der Ball abprallt
+  return defRet(good,spots,{ballAt:'B',hold:true,shotUp:{t0:tS-.24,by:'dB'},rebAt,rebFar:top,slowRes:'offReb',camFix:post?{x:m0.x*.35,z:-10.0,dx:0,dz:1}:{x:0,z:top?-11.6:-10.4,dx:0,dz:1},q:{t:'Wo war dein Gegenspieler?',r:'M'},
+    prompt:'Der Ball fliegt zum Korb! Wo stellst du dich hin?',
+    why:post?'Der Werfer hat geworfen, und dein Gegenspieler steht direkt am Brett. Dreh dich zu ihm, stell dich zwischen ihn und den Korb und halt ihn mit dem Rücken weg. Dann holst du den Ball.'
+      :top?'Der Werfer hat geworfen, und dein Gegenspieler ist von oben zum Korb gelaufen. Lange Würfe springen weit ab. Stell dich ihm vor der Freiwurflinie in den Weg, dann holst du den Ball.'
+      :'Der Werfer hat geworfen, und dein Gegenspieler ist vom Flügel gegenüber zum Korb gelaufen. Fehlwürfe springen oft auf diese Seite. Stell dich zwischen ihn und den Korb, dann holst du den Ball.',
+    rule:'Wurf! Such deinen Gegenspieler, stell dich zwischen ihn und den Korb, dann hol den Ball.'});
+}
 function defCheer(){sfx.crowd();players.forEach(p=>{if(p.team==='def')act(p,'cheer',2.2,{dl:Math.random()*.3});else if(Math.random()<.6)act(p,'sad',2.2);});}
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
   goTo(Hd,[[.45,sp.x,sp.z]]);later(.45,()=>defRun(sp.res,finish));}
@@ -282,6 +316,12 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
     players.forEach(p=>{if(p.team!=='def'||p===H)return;const tx=p.role==='dB'?sx-Math.sign(sx||1)*.3:p.x*.8,tz=p.role==='dB'?sz+1.2:Math.min(-2.5,p.z+6.5);goTo(p,[[1.1,tx,tz]]);});
     players.forEach(p=>{if(p.team==='off'&&p!==D&&p!==Mp)goTo(p,[[1.1,p.x,p.z+4.5]]);});
     later(1.0,()=>{G.slowT=.4;good('Zeit gewonnen!');finish(1.1);});}
+  else if(res==='boxOut'||res==='offReb'){const sc=G.sc,box=res==='boxOut',reb=fn=>{if(sc.rimDone)fn();else sc.reb=fn;};
+    if(box){const[u0,u1]=unitV(-H.x,-H.z);goTo(Mp,[[.5,H.x-u0*.6,H.z-u1*.6]]); // läuft in dich hinein und bleibt hinter dir
+      reb(()=>{later(.25,()=>{H.armsUp=1;act(H,'block',.62);});fly({x:H.x+u0*.15,y:2.05,z:H.z+u1*.15},.55,.7,()=>{ball.owner=H;ball.hold=true;sfx.catch(H);G.slowT=.4;good('Rebound!');finish(1.2);});});}
+    else{const P=sc.rebAt;goTo(Mp,[[.45,P.x,P.z]],true); // ist vor dem Ball dort
+      reb(()=>{later(.3,()=>{Mp.armsUp=1;act(Mp,'block',.62);});fly({x:P.x,y:2.05,z:P.z},.65,.7,()=>{ball.owner=Mp;ball.hold=true;sfx.catch(Mp);
+        later(.3,()=>sc.rebFar?shootFrom(Mp,true,bad):layup(Mp,bad));});});}}
   else if(res==='pullB'){const D=Hb,tx=D.x*.4,tz=-5.3,du=Math.max(.5,Math.hypot(tx-D.x,tz-D.z)/6);goTo(D,[[du,tx,tz]],true);later(du,()=>shootFrom(D,true,bad));}
   else layup(Hb,bad);}
 

@@ -9,6 +9,7 @@ function feedBall(sc){
   if(sc.give&&!sc.gave&&G.t>=sc.give.t0){const g=sc.give,Wp=role(g.to),[x,z]=evalPath(Wp.path,g.t1,Wp.lin),tf=passT(Math.hypot(x-ball.x,z-ball.z));
     if(G.t>=g.t1-tf){sc.gave=true;
       act(ball.owner,'pass',.4);ball.hold=false;ball.y=Math.max(1,ball.y);fly({x,y:1.15,z},Math.max(.2,g.t1-G.t),passH(tf),()=>{ball.owner=Wp;ball.hold=true;act(Wp,'catch',.25);});}}
+  if(sc.shotUp)shotUp(sc);
   if(!sc.feed||sc.fed||G.t<sc.feed.t0)return;
   if(sc.feed.miss){missBall(sc);return;}
   const f=sc.feed,[x,z]=evalPath(Hd.path,f.t1,Hd.lin),moving=Hd.path[Hd.path.length-1][0]>f.t1+.1,tf=passT(Math.hypot(x-ball.x,z-ball.z));
@@ -22,6 +23,12 @@ function missBall(sc){const f=sc.feed;
     fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{sfx.rim();rimHit();
       fly({x,y:2.05,z},Math.max(.3,f.t1-G.t),.8,()=>{ball.owner=Hd;ball.hold=true;sfx.catch(Hd);});},{shot:true});}
   if(f.st===2&&G.t>=f.t1-.3){sc.fed=true;Hd.armsUp=1;act(Hd,'block',.62);}}
+// Wurf im Anlauf (shotUp, Ausblocken): Der Ballführer wirft bei t0, im Entscheidungsmoment ist der Ball in der Luft.
+// Am Ring setzt der Flug sc.rimDone und ruft sc.reb auf, das defRun nach der Entscheidung setzt (wer holt den Rebound).
+function shotUp(sc){const u=sc.shotUp;if(u.st===2||G.t<u.t0)return;
+  if(!u.st){u.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
+  if(G.t>=u.t0+.24){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
+    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{sfx.rim();rimHit();sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
 // Lineare Bremskurve: In TAPE_STOP Sekunden verstreicht noch eine halbe TAPE_STOP an Spielzeit.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
