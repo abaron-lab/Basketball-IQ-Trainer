@@ -54,6 +54,8 @@ Für Minis gelten die Miniregeln. Die Kriterien dienen als Orientierung für die
 - Erhält der Gegenspieler den Ball, sofort den Abstand verkürzen (Spielzug „Zurück zum Gegenspieler“).
 - Helfen nach einem Durchbruch ist erlaubt, danach sofort zurück zum eigenen Gegenspieler.
 
+Zur Mann-Mann-Verteidigung gehört auch das Ausblocken nach dem Wurf. Spielzug „Ausblocken“ (Abwehr): Der Ball fliegt schon zum Korb. Richtig ist, zuerst den eigenen Gegenspieler zu suchen, sich zwischen ihn und den Korb zu stellen und dann den Ball zu holen. Falsch ist, nur zum Ball zu schauen oder noch zum Werfer zu laufen. Drei Lagen: Gegenspieler läuft vom Flügel gegenüber zum Korb (du bist Helfer), Gegenspieler ist der Center am Brett, Gegenspieler kommt von oben (langer Rebound bis zur Freiwurflinie).
+
 Aushelfen nach einem Durchbruch ist auch im Minibasketball erlaubt und gilt nicht als Doppeln. Verboten ist, den Ballführer aktiv zu zweit zu verteidigen. So setzt es das Spiel um: Aushelfen ist richtig, zum Ballführer laufen ist falsch.
 
 **FIBA/WABC Coaching Manual Mini-Basketball**

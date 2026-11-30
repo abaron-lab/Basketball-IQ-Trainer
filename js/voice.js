@@ -75,7 +75,8 @@ const VOICE={
   r_wcorner_post:'Center am Brett frei? Spiel den Ball rein!',
   r_wcorner_base:'Grundlinie frei? Zieh an der Grundlinie zum Korb!',
   r_inb_come:'Kommt dein Mitspieler zum Ball und sein Verteidiger ist hinter ihm? Spiel den Pass!',
-  r_inb_safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!'
+  r_inb_safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!',
+  r_dbox_wing:'Wurf! Such deinen Gegenspieler, stell dich zwischen ihn und den Korb, dann hol den Ball.'
 };
 // VOICE-END
 const VOICE_ID={};for(const k in VOICE)VOICE_ID[VOICE[k]]=k;
