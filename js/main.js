@@ -10,6 +10,8 @@ function feedBall(sc){
     if(G.t>=g.t1-tf){sc.gave=true;
       act(ball.owner,'pass',.4);ball.hold=false;ball.y=Math.max(1,ball.y);fly({x,y:1.15,z},Math.max(.2,g.t1-G.t),passH(tf),()=>{ball.owner=Wp;ball.hold=true;act(Wp,'catch',.25);});}}
   if(sc.shotUp)shotUp(sc);
+  // Dribbling beendet (pickUp): Der Ballführer nimmt den Ball auf und hält ihn ab jetzt
+  if(sc.pickUp!=null&&!sc.picked&&G.t>=sc.pickUp&&ball.owner&&!ball.fl){sc.picked=true;ball.hold=true;act(ball.owner,'catch',.3);}
   if(!sc.feed||sc.fed||G.t<sc.feed.t0)return;
   if(sc.feed.miss){missBall(sc);return;}
   const f=sc.feed,[x,z]=evalPath(Hd.path,f.t1,Hd.lin),moving=Hd.path[Hd.path.length-1][0]>f.t1+.1,tf=passT(Math.hypot(x-ball.x,z-ball.z));

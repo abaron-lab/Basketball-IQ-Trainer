@@ -111,13 +111,13 @@ $('boardClose').onclick=$('boardX').onclick=()=>$('board').classList.add('hidden
 // ================= Trainer: Themen, Aufgabe, Team =================
 const THEMES=[
  {id:'hilfe',n:'Wer hilft, lässt jemanden frei',d:'Hilfe erkennen, freien Mitspieler finden',i:'pass',plays:['top','wing','dkick','wcatch','wdrive','cpost','creb']},
- {id:'ohneball',n:'Ohne Ball',d:'Backdoor, Flash-Cut, Pass und geh, Platz machen',i:'cut',plays:['backdoor','give','wcut','cdive','cflash','wspace']},
+ {id:'ohneball',n:'Ohne Ball',d:'Backdoor, Flash-Cut, Pass und geh, Platz machen, entgegenkommen',i:'cut',plays:['backdoor','give','wcut','cdive','cflash','wspace','whelp']},
  {id:'ballbewegen',n:'Ball bewegen',d:'Den Ball dorthin spielen, wo die Abwehr nicht ist',i:'pass',plays:['swing','xpass','cflash','give','inb','wpost']},
- {id:'schnell',n:'Schnellangriff',d:'Überzahl nutzen, langer Pass, Rim Run',i:'bolt',plays:['break','plong','wbreak','two','clong','rimrun','crun','p2on1']},
+ {id:'schnell',n:'Schnellangriff',d:'Überzahl nutzen, langer Pass, Rim Run',i:'bolt',plays:['p3on1','break','plong','wbreak','two','clong','rimrun','crun','p2on1']},
  {id:'umschalten',n:'Umschalten',d:'Nach Ballgewinn nach vorne, nach Ballverlust zurück',i:'bolt',plays:['plong','clong','break','rimrun','dback','dtwo']},
  {id:'wurf',n:'Guter Wurf',d:'Wann werfen, wann ziehen, wann passen?',i:'ball',plays:['top','wcatch','xpass','chigh','creb','wcorner','pback']},
  {id:'backdoor',n:'Backdoor',d:'Steht der Verteidiger im Passweg: hinten rum!',i:'cut',plays:['backdoor','wcut','chigh','dcut']},
- {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, ein Pass weg, helfen, mitgehen, zurück, ausblocken',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dback','dcut','dtwo','dbox']}];
+ {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, helfen, mitgehen, zurück, ausblocken',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dback','dcut','dtwo','dbox','dpick']}];
 const TASK=(()=>{const q=new URLSearchParams(location.search),t=THEMES.find(x=>x.id===q.get('aufgabe'));if(!t)return null;
   const r=+q.get('r'),l=+q.get('l');return{theme:t.id,txt:cleanName2(q.get('txt')||'')||t.n,r:r===5?5:10,l:[1,2,3].includes(l)?l:0};})();
 function cleanName2(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,60);}

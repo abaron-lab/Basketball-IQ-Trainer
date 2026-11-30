@@ -298,6 +298,37 @@ function buildDBox(v,T,L,M5){
       :'Der Werfer hat geworfen, und dein Gegenspieler ist vom Flügel gegenüber zum Korb gelaufen. Fehlwürfe springen oft auf diese Seite. Stell dich zwischen ihn und den Korb, dann holst du den Ball.',
     rule:'Wurf! Such deinen Gegenspieler, stell dich zwischen ihn und den Korb, dann hol den Ball.'});
 }
+// --------- Abwehr 11: Dribbling beendet ---------
+// Dein Gegenspieler dribbelt auf dich zu und nimmt den Ball auf (pickUp: ab dieser Zeit hält er ihn, siehe feedBall).
+// Dann kann er nicht mehr ziehen: eng ran, Hände hoch (smother). Mit Armlänge Abstand hat er Zeit und findet einen
+// Mitspieler, der zum Korb schneidet (pickPass). live: Er dribbelt noch, dann bleibt es bei einer Armlänge (wie dball).
+function buildDPick(v,T,L,M5){
+  const s=R()<.5?-1:1,live=v==='live',top=v==='top'||(live&&R()<.5);
+  const H=addP('H','def',5),Mp=addP('M','off',top?1:(s<0?3:2),{sel:false});
+  const m=top?pt(s*rand(.7,1.2),rand(-7.6,-7.1)):pt(s*rand(4.9,5.3),rand(-5.6,-5.0));
+  const m0=top?pt(-s*1.5,-9.8):pt(s*2.9,-8.2),tP=live?T:T*.62; // tP: Ball aufgenommen bzw. dribbelt bis zum Schluss
+  const mm=pt(lerp(m0.x,m.x,.5),lerp(m0.z,m.z,.5));
+  setPath(Mp,live?[[0,m0.x,m0.z],[T*.55,mm.x,mm.z],[T,m.x,m.z]]:[[0,m0.x,m0.z],[tP,m.x,m.z]]);
+  const[u0,u1]=unitV(-m.x,-m.z),arm=a=>{const[a0,a1]=unitV(-a.x,-a.z);return pt(a.x+a0*1.1,a.z+a1*1.1);};
+  const h0=arm(m0),h1=arm(mm),h2=arm(m);setPath(H,live?[[0,h0.x,h0.z],[T*.55,h1.x,h1.z],[T,h2.x,h2.z]]:[[0,h0.x,h0.z],[tP+.1,h2.x,h2.z]]);
+  const cx=top?-s*2.7:-s*2.9;
+  others(top?(M5===5?[['C',5,9,cx,-.6],['W',s<0?3:2,8,s*5.5,-4.4],['O',s<0?2:3,10,-s*5.4,-4.6]]:[['C',5,9,cx,-.6],['W',s<0?3:2,8,s*5.5,-4.4]])
+    :(M5===5?[['C',5,9,cx,-.6],['T',1,8,s*.4,-8.4],['O',s<0?2:3,10,-s*5.4,-4.6]]:[['C',5,9,cx,-.6],['T',1,8,s*.4,-8.4]]),m);
+  const px=-u1*s,pz=u0*s;
+  const tight={x:m.x+u0*.5,z:m.z+u1*.5,name:'ganz eng, Hände hoch',res:live?'driveM':'smother',note:live?'Er hat noch gedribbelt. So nah dran ist er einfach an dir vorbeigezogen.':''},
+    armL={x:m.x+u0*1.35+px*.35,z:m.z+u1*1.35+pz*.35,name:'eine Armlänge vor ihm',res:live?'stopDrive':'pickPass',note:live?'':'Er konnte nicht mehr dribbeln, ein Durchbruch ging also nicht mehr. Mit so viel Abstand hatte er Zeit, sich umzuschauen, und hat den freien Mitspieler gefunden.'},
+    zone={x:m.x+u0*3.6,z:m.z+u1*3.6,name:'zurück in die Zone',res:'openShot',note:live?'Du warst zu weit weg. Dein Gegenspieler konnte in Ruhe werfen.':'Er konnte nicht mehr dribbeln, aber du bist weggelaufen. So konnte er in Ruhe werfen.'};
+  const good=live?armL:tight,spots=mkSpots([tight,armL,zone]);
+  // Querformat: Kamera schräg von der Seite, damit die Abstände zu ihm nebeneinander statt hintereinander zu sehen sind.
+  // Hochformat: Die Kamera steht dort höher, die Abstände sind auch von hinten untereinander zu sehen; etwas seitlich versetzt, damit er dich nicht verdeckt.
+  const wide=W>H*1.1,cd=unitV(u0*.7+s*u1*.7,u1*.7-s*u0*.7);
+  return defRet(good,spots,{ballAt:'M',pickUp:live?null:tP,cutter:'C',cutTo:pt(s*.5,-1.5),slowRes:live?'openShot':'pickPass',
+    camFix:wide?{x:m.x+u0*1.2-cd[0],z:m.z+u1*1.2-cd[1],dx:cd[0],dz:cd[1]}:top?{x:-s*1.0,z:-11.4,dx:s*.1,dz:.995}:{x:m.x*.8,z:-10.6,dx:-s*.1,dz:.995},camSide:wide?-s:1,q:{t:'Wer hatte den Ball?',r:'M'},rel:['M'],
+    prompt:'Dein Gegenspieler hat den Ball. Wo stellst du dich hin?',
+    why:live?'Dein Gegenspieler dribbelt noch und kann jederzeit an dir vorbeiziehen. Bleib zwischen ihm und dem Korb, eine Armlänge entfernt. Erst wenn er den Ball aufnimmt, gehst du ganz eng ran.'
+      :'Dein Gegenspieler hat den Ball aufgenommen und kann nicht mehr dribbeln. Ein Durchbruch geht jetzt nicht mehr. Geh ganz eng ran und nimm die Hände hoch: Dann kann er weder werfen noch gut passen.',
+    rule:live?'Am Ball: zwischen Gegenspieler und Korb, eine Armlänge Abstand.':'Dribbling vorbei? Ganz eng ran und Hände hoch!'});
+}
 function defCheer(){sfx.crowd();players.forEach(p=>{if(p.team==='def')act(p,'cheer',2.2,{dl:Math.random()*.3});else if(Math.random()<.6)act(p,'sad',2.2);});}
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
   goTo(Hd,[[.45,sp.x,sp.z]]);later(.45,()=>defRun(sp.res,finish));}
@@ -322,6 +353,11 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
     else{const P=sc.rebAt;goTo(Mp,[[.45,P.x,P.z]],true); // ist vor dem Ball dort
       reb(()=>{later(.3,()=>{Mp.armsUp=1;act(Mp,'block',.62);});fly({x:P.x,y:2.05,z:P.z},.65,.7,()=>{ball.owner=Mp;ball.hold=true;sfx.catch(Mp);
         later(.3,()=>sc.rebFar?shootFrom(Mp,true,bad):layup(Mp,bad));});});}}
+  else if(res==='smother'){const D=Hb,[u0,u1]=unitV(D.x-H.x,D.z-H.z); // kein Dribbling mehr: Der Pass prallt an deinen Händen ab
+    H.armsUp=1.4;act(H,'block',.7);later(.3,()=>{act(D,'pass',.4);fly({x:H.x+u0*.3,y:2.0,z:H.z+u1*.3},.2,.05,()=>{ball.owner=H;ball.hold=true;sfx.catch(H);G.slowT=.45;good('Ball erobert!');goTo(H,[[1.6,H.x*.4,-12]]);finish(1.2);});});}
+  else if(res==='pickPass'){const sc=G.sc,C=role(sc.cutter),dC=role('d'+sc.cutter),P=sc.cutTo; // Zeit zum Umschauen: Pass zum Mitspieler, der zum Korb schneidet
+    goTo(C,[[.85,P.x,P.z]],true);if(dC)goTo(dC,[[1.0,lerp(dC.x,P.x,.5),lerp(dC.z,P.z,.5)-.8]]);
+    later(.3,()=>passTo(C,()=>layShot(C,bad)));}
   else if(res==='pullB'){const D=Hb,tx=D.x*.4,tz=-5.3,du=Math.max(.5,Math.hypot(tx-D.x,tz-D.z)/6);goTo(D,[[du,tx,tz]],true);later(du,()=>shootFrom(D,true,bad));}
   else layup(Hb,bad);}
 

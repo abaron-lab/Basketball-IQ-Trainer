@@ -77,7 +77,10 @@ const VOICE={
   r_inb_come:'Kommt dein Mitspieler zum Ball und sein Verteidiger ist hinter ihm? Spiel den Pass!',
   r_inb_safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!',
   r_dbox_wing:'Wurf! Such deinen Gegenspieler, stell dich zwischen ihn und den Korb, dann hol den Ball.',
-  r_wpost_front:'Steht der Verteidiger vor dem Center, spiel den Ball zurück nach oben.'
+  r_wpost_front:'Steht der Verteidiger vor dem Center, spiel den Ball zurück nach oben.',
+  r_dpick_wing:'Dribbling vorbei? Ganz eng ran und Hände hoch!',
+  r_whelp_come:'Kann dein Mitspieler nicht mehr dribbeln, komm ihm entgegen!',
+  r_whelp_busy:'Kommt schon ein Mitspieler zum Ball, bleib draußen und lass Platz.',
 };
 // VOICE-END
 const VOICE_ID={};for(const k in VOICE)VOICE_ID[VOICE[k]]=k;
