@@ -44,11 +44,12 @@ const PLAYS={
   creb:{pos:'center',name:'Offensiv-Rebound',desc:'Dein Flügel wirft daneben. Du holst den Ball. Und jetzt?',T:[3.6,3.1,2.7],vars:(M)=>M===5?['put','kickO','kickP','kickK']:['put','kickO','kickP'],build:buildCReb},
   crun:{pos:'center',name:'Rim Run mit Ball',desc:'Du sprintest zum Korb und bekommst den Ball im Lauf',T:[3.6,3.1,2.7],vars:()=>['lay','helpW','helpO'],build:buildCRun},
   inb:{pos:'pg',name:'Einwurf',desc:'Du wirfst an der Seitenlinie ein. Wer bietet sich an?',T:[3.6,3.1,2.7],vars:()=>['come','back','post','safe'],build:buildInbound},
-  dbox:{pos:'def',name:'Ausblocken',desc:'Der Gegner wirft. Wo stellst du dich hin?',T:[3.4,3.0,2.6],vars:()=>['wing','post','top'],build:buildDBox}
+  dbox:{pos:'def',name:'Ausblocken',desc:'Der Gegner wirft. Wo stellst du dich hin?',T:[3.4,3.0,2.6],vars:()=>['wing','post','top'],build:buildDBox},
+  wpost:{pos:'wing',name:'Pass zum Center',desc:'Dein Center steht am Brett. Kannst du ihn anspielen?',T:[3.6,3.1,2.7],vars:()=>['behind','front','sag'],build:buildWPost}
 };
 const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 // Kurznamen für die Auswahl im Menü (passt auf kleinen Handys in zwei Zeilen)
-const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken'};
+const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center'};
 
 function buildScenario(seed,play,variant){
   R=mulberry(seed);clearPlayers();
