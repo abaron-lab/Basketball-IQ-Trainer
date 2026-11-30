@@ -926,3 +926,45 @@ function buildInbound(v,T,L,M){
     notes:{'pass:W':'Dein Flügelspieler war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.','pass:C':'Dein Center war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.',
       'pass:OW':safe?null:far,'pass:K':far}};
 }
+
+// ================= FLÜGEL: PASS ZUM CENTER AM BRETT =================
+// --------- Flügel 8: Pass zum Center am Brett ---------
+// Du fängst den Ball am Flügel, dein Center steht am Brett auf deiner Seite. Wo steht sein Verteidiger?
+// behind: hinter ihm (weg vom Ball) → Pass rein. front: seitlich vor ihm, zwischen ihm und dem Ball → Pass zurück zum Aufbau,
+// dessen Verteidiger in der Mitte hilft. sag: Dein Verteidiger sinkt in den Passweg zum Center → du bist frei, wirf.
+function buildWPost(v,T,L,M){
+  const s=R()<.5?-1:1,behind=v==='behind',front=v==='front',sag=v==='sag';
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),C=addP('C','off',5,{name:'Center am Brett',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
+  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const dH=addP('dH','def',4),dP=addP('dPG','def',6),dC=addP('dC','def',9),dO=addP('dOW','def',8),dK=M===5?addP('dK','def',10):null;
+  GUARD={PG:dP,C:dC,OW:dO,K:dK};
+  const hD=pt(s*rand(5.1,5.4),rand(-4.6,-4.2));setPath(H,[[0,s*5.9,-6.8],[T*.3,s*4.9,-3.6],[T*.6,hD.x,hD.z]]); // V-Schnitt, dann fangen
+  const pD=pt(s*rand(1.2,1.6),rand(-8.2,-7.8));setPath(PG,[[0,s*.3,-10.2],[T*.3,pD.x,pD.z]]);
+  // Verteidiger des Aufbaus: bei „front“ hilft er in der Mitte (Aufbau frei), sonst eng bei ihm
+  const[p0,p1]=unitV(-pD.x,-pD.z);
+  if(front)setPath(dP,[[0,pD.x-s*.2,pD.z+1.1],[T*.4,pD.x+p0*.9,pD.z+p1*.9],[T,-s*.3,-6.0]]); // seitlich in der Mitte, sonst steht er im Bild hinter dem Aufbau
+  else setPath(dP,[[0,pD.x-s*.2,pD.z+1.1],[T*.4,pD.x+p0*.9,pD.z+p1*.9]]);
+  // Center: kommt von der Mitte ans Brett auf deiner Seite
+  const cE=pt(s*rand(2.4,2.7),rand(-1.5,-1.1));setPath(C,[[0,s*1.0,-3.0],[T*.5,cE.x,cE.z]]);
+  const[q0,q1]=unitV(hD.x-cE.x,hD.z-cE.z); // vom Center zum Ball
+  const dCE=front?pt(cE.x+q0*.75,cE.z+q1*.75-.15):pt(cE.x-q0*.75,cE.z-q1*.75); // vor ihm (zum Ball hin) oder hinter ihm
+  setPath(dC,[[0,s*.6,-2.4],[T*.55,dCE.x,dCE.z]]);
+  // Dein Verteidiger: eng bei dir, bei „sag“ in den Passweg zum Center gesunken
+  const[u0,u1]=unitV(-hD.x,-hD.z),close=pt(hD.x+u0*1.0,hD.z+u1*1.0),lane=pt(lerp(hD.x,cE.x,.42),lerp(hD.z,cE.z,.42));
+  setPath(dH,[[0,s*5.2,-6.0],[T*.3,s*4.4,-3.4],[T*.6,close.x,close.z],[T,sag?lane.x:close.x,sag?lane.z:close.z]]);
+  const oD=pt(-s*rand(5.4,5.8),rand(-5.0,-4.4));setPath(OW,[[0,-s*5.6,-6.6],[T*.6,oD.x,oD.z]]);const hO=homeOf(oD,1.7,hD);setPath(dO,[[0,-s*5.0,-6.0],[T*.7,hO.x,hO.z]]);
+  if(K){const kD=pt(-s*rand(6.5,6.8),rand(.1,.5));setPath(K,[[0,-s*6.2,-1.6],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,1.4,hD);setPath(dK,[[0,-s*5.4,-1.4],[T*.7,hK.x,hK.z]]);}
+  const WHY={behind:'Der Verteidiger des Centers stand hinter ihm, nicht zwischen ihm und dem Ball. Der Weg war frei: Pass rein, und dein Center macht den Korbleger.',
+    front:'Der Verteidiger des Centers stand seitlich vor ihm, zwischen ihm und dem Ball. Der Pass wäre abgefangen worden. Der Verteidiger deines Aufbauspielers hat in der Mitte geholfen, also war dein Aufbauspieler oben frei.',
+    sag:'Dein Verteidiger ist in den Passweg zum Center gesunken. Der Pass wäre abgefangen worden. Dafür warst du frei und hattest viel Platz: Nimm den Wurf!'};
+  const RULE={behind:'Center am Brett frei? Spiel den Ball rein!',front:'Steht der Verteidiger vor dem Center, spiel den Ball zurück nach oben.',sag:'Ist dein Verteidiger beim Fangen weit weg? Dann wirf!'};
+  return{ans:{behind:'pass:C',front:'pass:PG',sag:'shot'}[v],helper:'dH',fake:false,camSide:s,camFix:{x:s*2.4,z:-10.4,dx:s*.14,dz:.99}, // von oben: Center und sein Verteidiger nebeneinander statt hintereinander
+    feed:{from:'PG',t0:T*.32,t1:T*.6},rel:['C','dC','PG','dPG'],
+    prompt:'Du hast den Ball. Kannst du zum Center passen?',why:WHY[v],rule:RULE[v],
+    q:behind?{t:'Wer war frei?',r:'C'}:front?{t:'Wo stand der Verteidiger?',r:'dC'}:{t:'Wo stand dein Verteidiger?',r:'dH'},
+    driveNote:sag?'Dein Verteidiger stand zwischen dir und dem Center, genau auf deinem Weg zum Korb.':'Dein Verteidiger stand direkt vor dir, da war kein Weg frei.',
+    notes:{'pass:C':front?'Der Verteidiger stand vor dem Center, zwischen ihm und dem Ball. Der Pass wäre abgefangen worden.':sag?'Dein Verteidiger stand im Passweg zum Center. Er hätte den Pass abgefangen.':null,
+      'pass:PG':behind||sag?'Dein Aufbauspieler war gedeckt: Sein Verteidiger stand direkt bei ihm.':null,
+      'pass:OW':'Der Pass quer über das Feld ist lang und langsam. Der Verteidiger in der Mitte hätte den Ball abgefangen.','pass:K':'Der Pass quer über das Feld ist lang und langsam. Der Verteidiger in der Mitte hätte den Ball abgefangen.',
+      shot:sag?null:'Dein Verteidiger stand nah bei dir. Der Wurf wäre gestört worden.'}};
+}
