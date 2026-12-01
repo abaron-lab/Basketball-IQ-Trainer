@@ -37,6 +37,14 @@ window.checkScenarios = () => {
         if (Math.hypot(runner.x-2,runner.z) > .1 || Math.hypot(cutter.x,cutter.z-2) > .1)
             throw Error('Kreuzende Laufwege blockiert');
     }
+    // Gerade Zwischenpunkte ohne Halt, scharfe Wende mit Bremsen
+    const sp = (P, t) => { const a = evalPath(P, t, true), b = evalPath(P, t + .005, true); return Math.hypot(b[0]-a[0], b[1]-a[1]) / .005; };
+    if (sp([[0,0,-9],[.84,0,-8.1],[2.4,0,-6]], .84) < .8) throw Error('Halt an geradem Zwischenpunkt');
+    if (sp([[0,0,0],[1,2,0],[2,2,2]], .998) > .3) throw Error('Kein Bremsen an der Wende');
+    // Pass, während niemand den Ball hat: kein Absturz, Ball fliegt zum Empfänger
+    clearPlayers();
+    { const rc = addP('W', 'off', 3); rc.x = 3; ball.owner = null; ball.pass = null; ball.fl = null;
+      passTo(rc, null); if (!ball.fl || ball.fl.receiver !== rc || ball.pass) throw Error('passTo ohne Ballbesitzer'); ball.fl = null; }
     const clips = new Set();
     let count = 0;
     for (const num of [0, 1, 7, 11, 99]) {

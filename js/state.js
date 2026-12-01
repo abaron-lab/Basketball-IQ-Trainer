@@ -91,12 +91,17 @@ function goTo(p,list,lin){setPath(p,[[0,p.x,p.z],...list],lin);}
 function evalPath(P,t,lin){const L=P[P.length-1];if(t<=P[0][0])return[P[0][1],P[0][2]];if(t>=L[0])return[L[1],L[2]];
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);if(!lin)u=smooth(u);
     else{
-      // Kurzer Antritt und Bremsweg, Ankunft weiterhin zur vorgegebenen Zeit.
-      const ramp=Math.min(.14/(b[0]-a[0]),.25);
-      if(u<ramp)u=u*u/(2*ramp*(1-ramp));
-      else if(u>1-ramp)u=1-(1-u)*(1-u)/(2*ramp*(1-ramp));
-      else u=(u-ramp*.5)/(1-ramp);
+      // Kurzer Antritt und Bremsweg, Ankunft weiterhin zur vorgegebenen Zeit. Nur am Start, am Ziel und an
+      // scharfen Richtungswechseln (pathStop); an geraden Zwischenpunkten läuft der Spieler ohne Halt weiter.
+      const ramp=Math.min(.14/(b[0]-a[0]),.25),r0=pathStop(P,i)?ramp:0,r1=pathStop(P,i+1)?ramp:0,v=1/(1-(r0+r1)*.5);
+      if(u<r0)u=v*u*u/(2*r0);
+      else if(u>1-r1)u=1-v*(1-u)*(1-u)/(2*r1);
+      else u=v*(u-r0*.5);
     }return[lerp(a[1],b[1],u),lerp(a[2],b[2],u)];}}return[L[1],L[2]];}
+// Hält der Spieler am Wegpunkt j an? Start und Ende immer, dazwischen bei Stillstand oder Wendung über ca. 70°.
+function pathStop(P,j){if(j<=0||j>=P.length-1)return true;const a=P[j-1],b=P[j],c=P[j+1];
+  const ux=b[1]-a[1],uz=b[2]-a[2],wx=c[1]-b[1],wz=c[2]-b[2],lu=Math.hypot(ux,uz),lw=Math.hypot(wx,wz);
+  return lu<.05||lw<.05||(ux*wx+uz*wz)/(lu*lw)<.35;}
 // Mindestabstand der Rumpfmitten in Metern. Enge Mannverteidigung bleibt möglich.
 const BODY_GAP=.56;
 function spaceStartingPositions(){
@@ -281,11 +286,16 @@ const passT=d=>.06+d/(12.5+Math.min(d,20)*.2),passH=t=>Math.max(.05,9.81*t*t/8);
 const PASS_SET=.14;
 function passTo(receiver,after,flightTime,hold=true,catchTime=.25){
   const from=ball.owner;
+  if(!from){
+    // Niemand hat den Ball (er fliegt oder springt noch): direkt vom Ball aus zum Empfänger, ohne Ausholen.
+    const d=flightTime??passT(Math.hypot(receiver.x-ball.x,receiver.z-ball.z)),[x,z]=receiver.path?evalPath(receiver.path,receiver.pt+d,receiver.lin):[receiver.x,receiver.z];
+    ball.pass=null;fly({x,y:1.24,z},d,passH(d),null,{pass:{from:null,receiver,d,after,hold,catchTime},receiver});return;}
   const d=flightTime??passT(Math.hypot(receiver.x-from.x,receiver.z-from.z));
   act(from,'pass',.4,{soundAtRelease:true,overhead:Math.hypot(receiver.x-from.x,receiver.z-from.z)>9});
   from.targetLook=receiver;receiver.targetLook=from;
   ball.hold=true;
-  ball.pass={from,receiver,d,after,hold,catchTime,x:ball.x-from.x,y:ball.y,z:ball.z-from.z};
+  // t: eigene Uhr (updBall), unabhängig von p.act, das ein anderes act() während des Ausholens ersetzen kann
+  ball.pass={from,receiver,d,after,hold,catchTime,t:0,x:ball.x-from.x,y:ball.y,z:ball.z-from.z};
 }
 // Handflächen nach Laufbewegung und IK messen, auch am Ersatzmodell.
 const palmA=new T3.Vector3(),palmB=new T3.Vector3(),palmAxis=new T3.Vector3(),palmForward=new T3.Vector3();
@@ -309,7 +319,7 @@ function ballAtHands(p){
 function finishBallContact(){
   const pass=ball.pass;
   if(pass){
-    const p=pass.from,v=ballAtHands(p),u=smooth(clamp(p.act.t/PASS_SET,0,1));
+    const p=pass.from,v=ballAtHands(p),u=smooth(clamp(pass.t/PASS_SET,0,1));
     ball.x=lerp(p.x+pass.x,v.x,u);ball.y=lerp(pass.y,v.y,u);ball.z=lerp(p.z+pass.z,-v.z,u);
     if(u===1){
       const r=pass.receiver;
@@ -327,7 +337,7 @@ function finishBallContact(){
       if(pass){
         ball.owner=r;ball.hold=pass.hold;r.drib=0;
         act(r,'catch',pass.catchTime);
-        pass.from.targetLook=null;r.targetLook=null;
+        if(pass.from)pass.from.targetLook=null;r.targetLook=null;
         pass.after?.();
       }else f.end?.();
     }
@@ -344,7 +354,7 @@ function finishBallContact(){
   ballMesh.position.set(ball.x,ball.y,-ball.z);ballMesh.rotation.x=ball.spin;
   ballMesh.visible=!!ball.fl?.shot||cam.position.distanceTo(ballMesh.position)>1.3;
 }
-function fly(to,d,h,end,o){if(o&&o.shot)sfx.release(ball.owner||shooter);ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});}
+function fly(to,d,h,end,o){if(o&&o.shot)sfx.release(ball.owner||shooter);ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});}
 // Leuchtspur hinter dem Ball bei Würfen
 const trail=[];{const tt=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,220,150,1)');r.addColorStop(.4,'rgba(255,140,40,.6)');r.addColorStop(1,'rgba(255,90,0,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
   for(let i=0;i<18;i++){const sp=new T3.Sprite(new T3.SpriteMaterial({map:tt,blending:T3.AdditiveBlending,depthWrite:false,transparent:true,opacity:0,toneMapped:false}));sp.scale.setScalar(.4);sp.visible=false;scene.add(sp);trail.push({sp,a:0});}}
@@ -364,6 +374,7 @@ function bounceBall(f,dt){const F=BALLF;ball.x+=f.vx*dt;ball.z+=f.vz*dt;
   else{const k=Math.exp(-dt*F.roll);f.vx*=k;f.vz*=k;if(Math.hypot(f.vx,f.vz)<.04)ball.free=null;}
   ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;}
 function updBall(dt){
+  if(ball.pass)ball.pass.t+=dt;
   if(ball.fl){const f=ball.fl;f.t+=dt;const u=clamp(f.t/f.d,0,1);
     ball.x=lerp(f.a.x,f.b.x,u);ball.z=lerp(f.a.z,f.b.z,u);ball.y=lerp(f.a.y,f.b.y,u)+f.h*4*u*(1-u);ball.spin+=dt*(f.shot?-11:14);
     // Landet der Flug am Boden (nach dem Korb, Fehlwurf, Block), springt der Ball von dort frei weiter (bounceBall)
