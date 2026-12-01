@@ -448,9 +448,8 @@ function buildLong(v,T,L,M,who){
     :'Beide Läufer waren gedeckt, ein langer Pass wäre abgefangen worden. Vor dir war aber die Mitte frei: selbst nach vorne dribbeln!';
   const out={};
   if(ctr){out.outcome=(choice,ok,finish)=>{
-    if(choice==='pass:PG'&&ok){ball.y=Math.max(1,ball.y);act(H,'pass',.4);const tf=passT(Math.hypot(PG.x-ball.x,PG.z-ball.z));
-      fly({x:PG.x,y:1.2,z:PG.z},tf,passH(tf),()=>{ball.owner=PG;ball.hold=false;act(PG,'catch',.25);flash('Guter Pass!','#7ff0ad');sfx.good();
-        goTo(PG,[[1.6,s*3.4,-13.5]],true);goTo(H,[[1.6,s*1.2,-17]]);finish(1.4);});}
+    if(choice==='pass:PG'&&ok){passTo(PG,()=>{flash('Guter Pass!','#7ff0ad');sfx.good();
+        goTo(PG,[[1.6,s*3.4,-13.5]],true);goTo(H,[[1.6,s*1.2,-17]]);finish(1.4);},undefined,false);}
     else if(choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);}};}
   else out.outcome=(choice,ok,finish)=>{
     if(choice==='drive'&&ok){ball.hold=false;const sx=Math.sign(H.x)||1,tx=sx*.55,tz=-1.2,du=Math.hypot(H.x-tx,H.z-tz)/6.3;
@@ -468,8 +467,7 @@ function buildLong(v,T,L,M,who){
 
 // ================= NEUE SPIELZÜGE (Prinzipien aus der DBB-Spielkonzeption, ohne Blöcke) =================
 // Zuspiel ohne Wurf: Ball fliegt zu Wp, danach after()
-function passTo(Wp,after){ball.y=Math.max(1,ball.y);act(ball.owner,'pass',.4);const tf=passT(Math.hypot(Wp.x-ball.x,Wp.z-ball.z));
-  const[x,z]=Wp.path?evalPath(Wp.path,Wp.pt+tf,Wp.lin):[Wp.x,Wp.z];fly({x,y:1.2,z},tf,passH(tf),()=>{ball.owner=Wp;ball.hold=true;act(Wp,'catch',.25);after&&after();});}
+
 // --------- Aufbau 5: Pass und geh (Give-and-go) oder Pass und raus ---------
 function buildGive(v,T,L,M){
   const s=R()<.5?-1:1;

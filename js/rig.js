@@ -12,14 +12,14 @@ const GEO={thigh:new T3.CapsuleGeometry(.068,.3,4,10),shin:new T3.CapsuleGeometr
   delt:new T3.SphereGeometry(.066,10,8),tie:new T3.TorusGeometry(.03,.012,6,14),lash:new T3.BoxGeometry(.022,.006,.006),curtain:new T3.CapsuleGeometry(.05,.12,4,14),stripe:new T3.BoxGeometry(.02,.34,.07),side:new T3.BoxGeometry(.018,.46,.09)};
 const MAT={},matC=(k,o)=>MAT[k]||(MAT[k]=new T3.MeshStandardMaterial(Object.assign({envMapIntensity:.55},o)));
 const TEAM={
-  home:{jersey:CLUB_WHITE,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:'#c84c0c',shorts:CLUB_NAVY,shoe:0xffffff,sole:CLUB_NAVY},
-  away:{jersey:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:CLUB_ORANGE,shorts:CLUB_NAVY,shoe:0x262626,sole:0xffffff}
+  home:{jersey:CLUB_WHITE,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:CLUB_NAVY,shoe:0xffffff,sole:CLUB_NAVY},
+  away:{jersey:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:'#fff3df',shorts:CLUB_NAVY,shoe:0x262626,sole:0xffffff}
 };
 const HAIRC=[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
 const HAIRS=['Kurz','Locken','Zopf','Dutt','Stirnband','Zöpfe','Lang','Flechtzopf'];
 // Mitspieler und Gegner: in der Mädchen-Version eher lange Haare (Zopf, Flechtzopf, Zöpfe, offen, Dutt), sonst wie bisher
 const HAIR_W=[[2,3],[7,2],[5,1.5],[6,1.5],[3,1.5],[1,1]];
-function randHair(r){if(!GIRL)return r()<.5?0:(r()*5)|0;let x=r()*HAIR_W.reduce((a,w)=>a+w[1],0);for(const[h,w]of HAIR_W){if((x-=w)<0)return h;}return 2;}
+function randHair(r){if(!GIRL)return r()<.30?0:(r()*5)|0;let x=r()*HAIR_W.reduce((a,w)=>a+w[1],0);for(const[h,w]of HAIR_W){if((x-=w)<0)return h;}return 2;}
 // Haare am Kopf-Anker (alte Figur und player.glb): Kopfmitte = 0, Gesicht nach +z.
 // hsc = Skalierung des Kopf-Ankers (player.glb: schmaler Kopf). Zöpfe hängen an zwei Gruppen: außen hebt die Skalierung
 // wieder auf, innen dreht swayHair() den Zopf (hängt nach unten, schwingt beim Laufen). Rückgabe: Liste der Zopf-Gelenke.
@@ -33,11 +33,12 @@ function addHair(M,head,hs,hm,tm,cs,hsc,tie){
     if(wide)M(GEO.curtain,hm,pv,0,-len*.5,0).scale.set(wide,len/.22,.5);
     else for(let i=0;i<n;i++){const u=i/(n-1),r=r0+(r1-r0)*u,b=M(GEO.bun,hm,pv,0,-.03-u*len,0);b.scale.set(r/.062,(braid?.75:1.6)*len/n/.062,r/.062*.9);}
     sw.push({pv,th,side});return pv;};
-  if(hs===1){const a=M(GEO.afro,hm,head,0,.048,-.018);a.rotation.x=-.42;a.scale.set(1,.92,1);return sw;}
+  if(hs===1){const a=M(GEO.afro,hm,head,0,.048,-.018);a.rotation.x=-.42;a.scale.set(1.13,1.08,1.06);return sw;}
   const hr=M(GEO.hair,hm,head,0,.02,-.004);hr.rotation.x=-.43;if(cs)hr.scale.setScalar(cs);
+  if(hs===0){hr.rotation.z=.10;hr.scale.y*=.9;}
   // Zopf: hoch am Hinterkopf, bis zwischen die Schultern
   if(hs===2){M(GEO.bun,hm,head,0,.06,-.105).scale.setScalar(.7);tail(0,.07,-.13,.24,.042,.022,6,.55,0);}
-  if(hs===3){M(GEO.bun,hm,head,0,.15,-.05).scale.setScalar(1.25);if(tie){const t=M(GEO.tie,tie,head,0,.115,-.04);t.rotation.x=-.4;}}
+  if(hs===3){M(GEO.bun,hm,head,0,.16,-.062).scale.set(1.12,1.35,1.15);if(tie){const t=M(GEO.tie,tie,head,0,.115,-.04);t.rotation.x=-.4;}}
   if(hs===4){const b=M(GEO.hband,tm,head,0,.045,-.005);b.rotation.x=-.39;}
   // Zöpfe: zwei Zöpfe links und rechts hinter den Ohren
   if(hs===5)for(const s of[-1,1]){M(GEO.bun,hm,head,s*.1,.02,-.06).scale.setScalar(.5);tail(s*.105,0,-.07,.17,.03,.018,5,.25,s,true);}
@@ -73,10 +74,10 @@ function swayHair(p,dt){const r=p.rig,H=r.sway;if(!H||!H.length||!r.root.visible
     _se.set(h.th+c.px*(h.side?.7:1),0,h.side*.25+c.pz);_sq.setFromEuler(_se);
     h.pv.quaternion.copy(_q2.invert().multiply(_q1).multiply(_sq));}}
 const numMats={};
-function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=canvasTex(128,128,(g,w)=>{g.fillStyle=TEAM[team].number;g.font=`900 ${String(n).length>1?78:96}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(n,w/2,w/2+6);});
+function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=canvasTex(128,128,(g,w)=>{g.fillStyle=TEAM[team].number;g.font=`900 ${String(n).length>1?91:106}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(n,w/2,w/2+6);});
   // Comic: keine Tiefe schreiben, sonst zeichnet die Linien-Erkennung den Rand der durchsichtigen Fläche als Rechteck
   return numMats[k]=new T3.MeshStandardMaterial({map:t,transparent:true,roughness:.6,depthWrite:!COMIC});}
-function randLook(){const r=Math.random,si=(r()*SKINC.length)|0;return{skin:si,hair:randHair(r),hairC:(si<1||si===4)?(r()<.7?0:1):(r()*HAIRC.length)|0,wrist:r()<.35};}
+function randLook(r=Math.random){const si=(r()*SKINC.length)|0;return{skin:si,hair:randHair(r),hairC:(si<1||si===4)?(r()<.7?0:1):(r()*HAIRC.length)|0,wrist:r()<.35};}
 // ?look=comic: alle Standard-Materialien als Toon-Material (wenige weiche Lichtstufen, keine Spiegelungen, billiger als PBR).
 // Farbe, Textur, Leuchten und eigene Shader-Teile (Trikotstreifen) bleiben; Deckkraft/Leuchtstärke folgen dem Original.
 const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([54,100,164,213,244]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
@@ -181,7 +182,9 @@ function makeJersey(team,num){const kit=TEAM[team];
         float neckHeight = 0.51 + 0.5 * lateral;
         float collarBand = (1.0 - smoothstep(0.012, 0.022, abs(jerseyRest.y - neckHeight)))
           * smoothstep(0.035, 0.065, depth) * (1.0 - smoothstep(0.13, 0.17, lateral));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, clubTrim, stripe), clubCollar, collarBand);`+(num===undefined?'':`
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, clubTrim, stripe), clubCollar, collarBand);`+(STIL?`
+        float edgeTrim=1.-smoothstep(.007,.018,vCut);
+        diffuseColor.rgb=mix(diffuseColor.rgb,clubCollar,edgeTrim*.88);`:'')+(num===undefined?'':`
         // Rückennummer und Brustnummer liegen auf dem Stoff (Projektion in Ruhekoordinaten), statt als flache Tafel davor
         vec2 nF=vec2(jerseyRest.x-numF.x,jerseyRest.y-numF.y)/numF.z+.5,nB=vec2(numB.x-jerseyRest.x,jerseyRest.y-numB.y)/numB.z+.5;
         vec2 nUV=jerseyRest.z>numZ?nF:nB;
@@ -199,7 +202,7 @@ function jerseyNum(team,num){const k=team+'_'+num;if(jerseyNums[k])return jersey
   if(!NUMP.f){let J=null;GLB.src.traverse(o=>{if(o.isSkinnedMesh&&o.material.name==='jersey')J=o;});GLB.src.updateMatrixWorld(true);
     const sk=J.skeleton,bi=sk.bones.findIndex(b=>/spine003/.test(b.name)),
       m=new T3.Matrix4().multiplyMatrices(sk.bones[bi].matrixWorld,sk.boneInverses[bi]).invert(),sc=new T3.Vector3().setFromMatrixScale(m).x,f=new T3.Vector3(0,1.30,.15).applyMatrix4(m),b=new T3.Vector3(0,1.32,-.18).applyMatrix4(m),z=new T3.Vector3(0,1.3,-.025).applyMatrix4(m);
-    NUMP.f=new T3.Vector3(f.x,f.y,.26*.72*sc);NUMP.b=new T3.Vector3(b.x,b.y,.26*.8*sc);NUMP.z=z.z;}
+    NUMP.f=new T3.Vector3(f.x,f.y,.23*sc);NUMP.b=new T3.Vector3(b.x,b.y,.29*sc);NUMP.z=z.z;}
   return jerseyNums[k]=makeJersey(team,num);}
 // Farben in Ruhekoordinaten: Die Besätze bleiben auch bei gebeugten Knien am Stoff.
 function kitMaterial(team,part,color,roughness,pattern){
@@ -210,8 +213,9 @@ function kitMaterial(team,part,color,roughness,pattern){
   material.onBeforeCompile=shader=>{
     if(cut)CUT_GLSL(shader);
     shader.uniforms.kitAccent={value:new T3.Color(TEAM[team].trim)};
+    shader.uniforms.soleColor={value:new T3.Color(TEAM[team].sole)};
     shader.vertexShader='varying vec3 kitRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitRest=position;');
-    shader.fragmentShader='varying vec3 kitRest; uniform vec3 kitAccent;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern);
+    shader.fragmentShader='varying vec3 kitRest; uniform vec3 kitAccent; uniform vec3 soleColor;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern);
   };
   return material;
 }
@@ -223,7 +227,7 @@ const teamGear=Object.fromEntries(Object.entries(TEAM).map(([team,kit])=>[team,{
   shoe:kitMaterial(team,'shoe',kit.shoe,.5,`
     float sole=1.0-smoothstep(-.917,-.903,kitRest.y);
     float heel=(1.0-smoothstep(-.085,-.06,kitRest.z))*smoothstep(-.91,-.88,kitRest.y);
-    diffuseColor.rgb=mix(mix(diffuseColor.rgb,kitAccent,heel),vec3(.74),sole);`)
+    diffuseColor.rgb=mix(mix(diffuseColor.rgb,kitAccent,heel),soleColor,sole);`)
 }]));
 // ?look=stil: weite Hose mit Farbstreifen am Saum (Attribut hemU: 0 an der Hüfte, 1 am Saum, aus youthGeo) und an der Seite
 function stilSock(){if(MAT.sockS)return MAT.sockS;const m=matC('sockS',{color:0xffffff,roughness:.5});
@@ -233,7 +237,7 @@ function stilShorts(team){const k='shortsS'+team;if(MAT[k])return MAT[k];const m
   m.onBeforeCompile=sh=>{CUT_GLSL(sh);sh.uniforms.kitAccent={value:new T3.Color(TEAM[team].trim)};
     sh.vertexShader='attribute float hemU;varying float vHem;varying vec3 kitRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHem=hemU;kitRest=position;');
     sh.fragmentShader='varying float vHem;varying vec3 kitRest;uniform vec3 kitAccent;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float hem=smoothstep(.885,.9,vHem)*(1.-smoothstep(.945,.96,vHem));
+      float hem=smoothstep(.84,.86,vHem)*(1.-smoothstep(.935,.95,vHem));
       float panel=(1.0-smoothstep(.035,.06,abs(kitRest.z+.027)))*smoothstep(.08,.14,abs(kitRest.x))*step(.02,vHem);
       diffuseColor.rgb=mix(diffuseColor.rgb,kitAccent,max(hem,panel*.85));`);};
   return m;}
@@ -271,20 +275,23 @@ function makeGLBRig(team,num,look){
   if(STIL){B.head.scale.setScalar(HEADC.s);B.neck&&B.neck.scale.set(.96,1,.96);}
   const mx=new T3.AnimationMixer(body),A={};
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
-  const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k]};};
+  const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
   const r={glb:true,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway};
   // Bezug für calmNeck aus der Grundstellung (die Ruhepose des Mannequins steht anders als alle Clips)
   const nc=A.ready||A.idle;if(nc&&B.head&&B.spine003){nc.setEffectiveWeight(1);nc.time=0;mx.update(0);root.updateMatrixWorld(true);r.nref=neckRef(r).o;nc.setEffectiveWeight(0);}
+  root.rotation.order='YXZ';
+  const build=(num*7+si*3)%5-2;
+  root.scale.set(1+.024*build,1+.019*((num+si)%5-2),1+.018*build);
   return r;
 }
 // Mädchen-Figur: Der Mannequin ist ein muskulöser Erwachsener. Für Mädchen einmal eine schlankere Fassung der Geometrie
 // berechnen (in der Ruhepose): Punkte werden je nach Knochen-Gewicht zur Knochenachse gezogen, also schmalere Schultern,
 // dünnere Ober- und Unterarme, schmalere Brust und Beine, Becken etwas breiter. Gilt auch für Trikot und Hose.
-const GIRL_F={shoulder:['upper_arm',.55],upper_arm:['forearm',.66],forearm:['hand',.78],neck:['head',.8],spine003:['neck',.8],spine002:['spine003',.87],
+const GIRL_F={shoulder:['upper_arm',.66],upper_arm:['forearm',.70],forearm:['hand',.74],neck:['head',.8],spine003:['neck',.8],spine002:['spine003',.87],
   spine001:['spine002',.94],hips:['spine001',1.06],thigh:['shin',.9],shin:['foot',.9]};
 const GC=['getX','getY','getZ','getW'];
-const YOUTH_F={...GIRL_F,shoulder:['upper_arm',.77],upper_arm:['forearm',.8],forearm:['hand',.86],
+const YOUTH_F={...GIRL_F,shoulder:['upper_arm',.77],upper_arm:['forearm',.76],forearm:['hand',.8],
   spine003:['neck',.9],spine002:['spine003',.94],hips:['spine001',1],thigh:['shin',.95]};
 // Comic-Kopf: Mitte in der Ruhepose (Welt), Kopfknochen-Faktor (?look=stil) und Form wie headGeo, als Abstand zur Oberfläche
 // (ungefähr Meter, > 0 = außen). Für den Übergang Hals → Kopf in youthGeo.
@@ -371,7 +378,7 @@ function youthGeo(girl){
         d.addScaledVector(nv.normalize(),.003*(1-smooth(clamp((bu-PI_.sockT)/.12,0,1))));}
       else if(part==='jersey'){const t=clamp((chestY-v.y)/(chestY-hipY),0,1);nv.set(v.x,0,v.z-cz).normalize();
         const f=near?.04+.96*smooth(clamp(near(i)/.11,0,1)):1;
-        d.addScaledVector(nv,(.024+.03*smooth(t))*f);}
+        d.addScaledVector(nv,(.019+.022*smooth(t))*f);}
       for(let k=0;k<4;k++){const w=sw[GC[k]](i),S=w&&spec[si[GC[k]](i)];if(!S)continue;
         ab.subVectors(S.b,S.a);const t=clamp(pr.subVectors(v,S.a).dot(ab)/ab.lengthSq(),0,1);pr.copy(S.a).addScaledVector(ab,t);
         d.addScaledVector(pr.subVectors(v,pr),w*(S.f-1));}
@@ -392,7 +399,7 @@ function headGeo(){if(GEO.cHead)return GEO.cHead;const g=new T3.SphereGeometry(.
     if(t<0){const k=1-.24*Math.pow(-t,1.5);x*=k;z*=1-.12*Math.pow(-t,1.5);y*=1.06;}else{x*=1.04;z*=1.03;}
     if(z>0)z*=.95;p.setXYZ(i,x,y,z);}
   g.computeVertexNormals();return GEO.cHead=g;}
-const SH_CUT=.97; // Hosenlänge: Anteil des Oberschenkels (Hüfte 0, Knie 1)
+const SH_CUT=.82; // Hosenlänge: Anteil des Oberschenkels (Hüfte 0, Knie 1)
 function partIdx(){if(GLB.part!==undefined)return GLB.part;GLB.part=null;
   const ms={};GLB.src.traverse(o=>{if(o.isSkinnedMesh)ms[o.material.name]=o;});const S=ms.shorts,K=ms.skin,J=ms.jersey,SO=ms.sock,SH=ms.shoe;
   if(!S||!K||!J)return null;const pos=K.geometry.attributes.position;if([S,J,SO,SH].some(m=>m&&m.geometry.attributes.position!==pos))return null;
@@ -446,29 +453,39 @@ const CUT_GLSL=sh=>{sh.vertexShader='attribute float cut;varying float vCut;\n'+
 function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
 function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));}
+const ikUpper=new T3.Quaternion(),ikLower=new T3.Quaternion(),ikRotation=new T3.Quaternion();
+const ikNormal=new T3.Vector3(),ikPole=new T3.Vector3();
 function ik2(a,T,pole,w){
-  if(w<.002)return;const{up,lo,hand}=a,u0=up.quaternion.clone(),l0=lo.quaternion.clone();
+  if(w<.002)return;
+  const {up,lo,hand}=a;
+  ikUpper.copy(up.quaternion);ikLower.copy(lo.quaternion);
   const S=up.getWorldPosition(_v1),E=lo.getWorldPosition(_v2),H=hand.getWorldPosition(_v3);
   const la=S.distanceTo(E),lb=E.distanceTo(H),d=clamp(S.distanceTo(T),Math.abs(la-lb)+.01,la+lb-.005);
   const u=_v4.subVectors(S,E),v=_v5.subVectors(H,E),th0=u.angleTo(v),th1=Math.acos(clamp((la*la+lb*lb-d*d)/(2*la*lb),-1,1));
-  const n=u.clone().cross(v);if(n.lengthSq()<1e-8)n.subVectors(T,S).cross(_v4.subVectors(pole,S));
-  if(n.lengthSq()>1e-10){rotWorld(lo,_q2.setFromAxisAngle(n.normalize(),th1-th0).clone());}
+  ikNormal.crossVectors(u,v);
+  if(ikNormal.lengthSq()<1e-8)ikNormal.subVectors(T,S).cross(_v4.subVectors(pole,S));
+  // Die Weltabfragen aktualisieren die jeweilige Gelenkkette. Finger und Anbauteile
+  // brauchen nur die fertige Pose.
+  if(ikNormal.lengthSq()>1e-10)rotWorldN(lo,ikRotation.setFromAxisAngle(ikNormal.normalize(),th1-th0));
   hand.getWorldPosition(H);
-  rotWorld(up,new T3.Quaternion().setFromUnitVectors(_v4.subVectors(H,S).normalize(),_v5.subVectors(T,S).normalize()));
-  // Ellbogen zur Pole-Richtung drehen
-  lo.getWorldPosition(E);const ax=_v4.subVectors(T,S).normalize(),e=_v5.subVectors(E,S),pv=new T3.Vector3().subVectors(pole,S);
+  rotWorldN(up,ikRotation.setFromUnitVectors(_v4.subVectors(H,S).normalize(),_v5.subVectors(T,S).normalize()));
+  lo.getWorldPosition(E);
+  const ax=_v4.subVectors(T,S).normalize(),e=_v5.subVectors(E,S),pv=ikPole.subVectors(pole,S);
   e.addScaledVector(ax,-e.dot(ax));pv.addScaledVector(ax,-pv.dot(ax));
-  if(e.lengthSq()>1e-6&&pv.lengthSq()>1e-6){let ang=e.angleTo(pv);if(ax.dot(e.clone().cross(pv))<0)ang=-ang;rotWorld(up,_q2.setFromAxisAngle(ax,ang).clone());}
-  if(w<.999){up.quaternion.slerpQuaternions(u0,up.quaternion.clone(),w);lo.quaternion.slerpQuaternions(l0,lo.quaternion.clone(),w);up.updateMatrixWorld(true);}
+  if(e.lengthSq()>1e-6&&pv.lengthSq()>1e-6){
+    const ang=Math.atan2(ax.dot(ikNormal.crossVectors(e,pv)),e.dot(pv));
+    rotWorldN(up,ikRotation.setFromAxisAngle(ax,ang));
+  }
+  if(w<.999){up.quaternion.slerp(ikUpper,1-w);lo.quaternion.slerp(ikLower,1-w);}
 }
 // Füße am Boden festhalten: Die Clips passen nie genau zum Weg der Figur (anderes Tempo, Drehen auf der Stelle,
 // Hüftdrehung beim Seitwärtslaufen, Überblenden). Steht ein Fuß im Clip auf dem Boden (Knöchel unten = flach,
 // sonst Fußspitze unten), merkt sich der Fuß (ox, oz) den Abstand zwischen Clip-Fuß und dem Punkt, an dem er aufgesetzt hat;
-// Zwei-Knochen-IK zieht das Bein dorthin, der Fuß behält die Drehung aus dem Clip. Wird der Abstand zu groß, rutscht
-// der Punkt mit (beim Laufen) bzw. macht die Figur im Stand einen kleinen Schritt (beim Drehen auf der Stelle).
+// Zwei-Knochen-IK zieht das Bein dorthin, der Fuß behält die Drehung aus dem Clip. Wird der Abstand zu groß,
+// entlastet ein kleiner Schritt den Fuß, während das andere Bein trägt.
 // Nach dem Abheben baut sich der Abstand in einer S-Kurve ab (FOOT.rel Sekunden).
 const FOOT={flat:.135,toe:.05,drag:.2,step:.13,stepT:.2,lift:.07,rel:.22};
-const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
+const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fPole=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
 function footIK(p,r,c,dt,s,busy){
   if(!r.legs)r.legs=['L','R'].map(k=>({k,up:r.B['thigh'+k],lo:r.B['shin'+k],hand:r.B['foot'+k],toe:r.B['toe'+k]}));
   if(!r.legs[0].up||!r.legs[0].toe)return;
@@ -492,23 +509,24 @@ function footIK(p,r,c,dt,s,busy){
       f.st+=dt/FOOT.stepT;const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
       if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;}}
     else if(m){
-      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.m=m;}
+      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?.105:.025)*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
       if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
-      else if(d>FOOT.drag){const q=FOOT.drag/d;f.ox*=q;f.oz*=q;f.lx=P.x+f.ox;f.lz=P.z+f.oz;}}
+      else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}}
     else{ // abgehoben: Abstand in einer weichen S-Kurve abbauen (sonst springt das Knie im ersten Bild nach vorn)
       if(f.m||f.rt===undefined){f.m='';f.rt=0;f.rx=f.ox;f.rz=f.oz;}
       f.rt=Math.min(1,f.rt+dt/FOOT.rel);const e=1-f.rt*f.rt*(3-2*f.rt);f.ox=f.rx*e;f.oz=f.rz*e;}
     // Schwungbein, das im Clip-Gemisch über den Boden schleift (Überblenden, flacher Seitschritt): etwas anheben
     f.h=lerp(f.h||0,swing?FOOT.lift*.8*clamp((along-.3)/1.2,0,1):0,1-Math.exp(-dt*18));
     const lift=(f.st>=0?FOOT.lift*Math.sin(Math.PI*Math.min(1,f.st)):0)+Math.max(0,f.h-Math.max(0,_fA.y-.104));
-    if(Math.abs(f.ox)+Math.abs(f.oz)+lift<.002)continue;
+    const ground=m&&f.st<0&&!busy?clamp((f.groundY??P.y)-P.y,-.055,.055):0;
+    if(Math.abs(f.ox)+Math.abs(f.oz)+lift+Math.abs(ground)<.002)continue;
     // Ziel des Knöchels; Knie bleibt in seiner Ebene (Pole vor dem Knie)
     L.hand.getWorldQuaternion(_fQ);
-    const T=_fP.set(_fA.x+f.ox,_fA.y+lift,_fA.z+f.oz);
+    const T=_fP.set(_fA.x+f.ox,_fA.y+lift+ground,_fA.z+f.oz);
     L.up.getWorldPosition(_fH);L.lo.getWorldPosition(_fK);
-    const pole=_fK.clone().addScaledVector(_fK.clone().sub(_fH.clone().add(_fA).multiplyScalar(.5)).normalize(),.6);
-    ik2(L,T.clone(),pole,1);
+    const pole=_fPole.subVectors(_fK,_fH.add(_fA).multiplyScalar(.5)).normalize().multiplyScalar(.6).add(_fK);
+    ik2(L,T,pole,1);
     L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
 }
 // Sprunghöhe der Aktionen (wie poseP)
@@ -538,7 +556,7 @@ function calmNeck(r){if(!r.nref||window.__neckOff)return;r.root.updateMatrixWorl
   capElev(r.B.head,_nv.set(0,0,1).applyQuaternion(r.headA.getWorldQuaternion(_q1)),cu,R.h+NECK.up);}
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
-  faceP(p,dt);
+
   let A=p.act;if(A){A.t+=dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen
@@ -554,14 +572,15 @@ function poseGLB(p,dt){
   if(s>.35&&!busy){const rel=Math.atan2(p.vx*lx+p.vz*lz,p.vx*fx+p.vz*fz),ar=Math.abs(rel);
     if(def&&has('slide')&&has('slideM')){
       const across=Math.abs(Math.sin(rel));
-      slideWeight=smooth(clamp((across-.62)/.30,0,1))*smooth(clamp((s-.15)/.55,0,1))*(1-smooth(clamp((s-1.8)/1.2,0,1)));
+      slideWeight=smooth(clamp((across-.62)/.30,0,1))*smooth(clamp((s-.15)/.55,0,1))*(1-smooth(clamp((s-2.7)/1.3,0,1)));
     }
     if(has('jogBack')){if(ar>1.9)c.bm=1;else if(ar<1.6)c.bm=0;}
     yawT=clamp(c.bm?wrapA(rel-Math.PI):rel,-1,1)*clamp((s-.35)/.6,0,1);}
   else if(busy)c.bm=0;
   yawT*=1-slideWeight;
   // Am Standbein entscheidet der zurückgelegte Seitenweg über die Clip-Phase.
-  c.slidePhase=((c.slidePhase||0)+dt*sideways/.64)%1;
+  const sideTravel=(p.x-p.startX)*lx+(p.z-p.startZ)*lz;
+  c.slidePhase=((c.slidePhase||0)+sideTravel/.64)%1;
   const phase=(c.slidePhase+1)%1;
   c.bk=lerp(c.bk||0,c.bm||0,1-Math.exp(-dt*8));
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
@@ -603,14 +622,14 @@ function poseGLB(p,dt){
   // Aktions-Clip: schnell einblenden, nach dem Ende kurz ausblenden (letztes Bild bleibt stehen).
   // Ganzkörper ersetzt die übrigen Clips; Pass/Fangen im Laufen nur als Oberkörper (Gewicht obendrauf).
   let cl=A&&ACTC[A.k];if(cl==='layup'&&sb>0)cl='layupM';
-  if(cl==='pass'&&ball.fl&&Math.hypot(ball.fl.b.x-ball.fl.a.x,ball.fl.b.z-ball.fl.a.z)>9&&(!c.la||c.la!==A))cl='passO';
+  if(cl==='pass'&&A.overhead)cl='passO';
   if(cl&&!has(cl))cl=null;
   // Die zuletzt sichtbare Armhaltung enthält bereits die Dribbel-IK.
   // Beim Aufnehmen des Balls von genau dieser Haltung in den Wurfclip überblenden.
   const layupClip=cl==='layup'||cl==='layupM';
   if(A!==c.la)c.layupStart=layupClip?r.arms.map(ar=>
     [ar.up,ar.lo,ar.hand].map(bone=>bone.quaternion.clone())):null;
-  if(A!==c.la){c.la=A;if(cl){c.ac=(/pass|catch/.test(cl)&&s>.7)?cl+'U':cl;if(!has(c.ac))c.ac=cl;}}
+  if(A!==c.la){c.ab=0;c.la=A;if(cl){c.ac=(/pass|catch/.test(cl)&&s>.7)?cl+'U':cl;if(!has(c.ac))c.ac=cl;}}
   if(cl){c.at=clamp(A.t/A.d,0,1);}
   // Bei aktivem Clip das volle Gewicht bis zum Ende halten.
   c.aw=cl?Math.min(1,(c.aw||0)+dt/.06):Math.max(0,(c.aw||0)-dt/.15);
@@ -627,13 +646,19 @@ function poseGLB(p,dt){
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));
     rotWorldN(r.B.spine001,_q1.setFromAxisAngle(UPV,-c.hyw*.4));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(UPV,-c.hyw*.3));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,-c.hyw*.3));}
+  // Beim Antritt nach vorne lehnen, beim Abbremsen und Schneiden gegenstemmen.
+  const forward=(p.ax||0)*fx+(p.az||0)*fz,lateral=(p.ax||0)*lx+(p.az||0)*lz;
+  const lean=busy?0:1;
+  c.pitch=lerp(c.pitch||0,lean*clamp(forward*.016,-.16,.19),k);
+  c.roll=lerp(c.roll||0,lean*clamp(-lateral*.016,-.17,.17),k);
+  r.root.rotation.x=c.pitch;r.root.rotation.z=c.roll;
   r.root.updateMatrixWorld(true);
   footIK(p,r,c,dt,s,busy);
   // Ball in den Händen: an den Knoten BALL des Aktions-Clips, weich vom zuletzt gezeigten Platz aus
-  if(r.ballN&&c.aw>0&&A&&/shoot|layup|catch/.test(A.k)&&ball.owner===p&&ball.hold&&!ball.fl){
+  if(r.ballN&&c.aw>0&&A&&/shoot|layup|catch/.test(A.k)&&ball.owner===p&&(ball.hold||A.k==='catch')&&!ball.fl){
     if(!c.ab){c.ab=0;c.b0=[BL.x,BL.y,BL.z];}c.ab=Math.min(1,c.ab+dt/.08);
     const v=r.ballN.getWorldPosition(_v1),e=smooth(c.ab)*c.aw;
-    ball.x=lerp(c.b0[0],v.x,e);ball.y=lerp(c.b0[1],v.y,e);ball.z=lerp(c.b0[2],-v.z,e);ballMesh.position.set(ball.x,ball.y,-ball.z);}
+    ball.x=lerp(c.b0[0],v.x,e);ball.y=lerp(c.b0[1],v.y,e);ball.z=lerp(c.b0[2],-v.z,e);}
   else c.ab=0;
   // Arme: Ziele in Spielkoordinaten (x, y, z) relativ zur Blickrichtung
   const loc=(sx,y,f)=>[p.x+lx*sx+fx*f,y,p.z+lz*sx+fz*f];
@@ -644,12 +669,12 @@ function poseGLB(p,dt){
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
   else if(A&&A.k==='layup'){T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
   else if(A&&A.k==='pass'&&ball.owner!==p){T[0]=loc(-.16,1.3,.62);T[1]=loc(.16,1.3,.62);}
-  else if(p.targetLook&&ball.fl&&!A){T[0]=loc(-.22,1.32,.52);T[1]=loc(.22,1.32,.52);}
-  else if(A&&A.k==='catch'){if(kickComparison?.version!=='before'&&ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
+  else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){track=true;T[0]=loc(-.15,1.22,.43);T[1]=loc(.15,1.22,.43);}
+  else if(A&&A.k==='catch'){if(ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
     else{T[0]=loc(-.15,1.22,.45);T[1]=loc(.15,1.22,.45);}}
   else if(A&&(A.k==='cheer'||A.k==='sad')){}
   else if(ball.owner===p&&ball.hold){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
-  else if(ball.owner===p){track=true;const i=sb>0?1:0;T[i]=[ball.x,Math.max(ball.y+.19,.72),ball.z];if(drib<.5)T[1-i]=loc(-sb*.34,1.05,.32);}
+  else if(ball.owner===p){track=true;const i=sb>0?1:0;T[i]=[ball.x,Math.max(ball.y+.16,.67),ball.z];if(drib<.5)T[1-i]=loc(-sb*.34,1.05,.32);}
   else if(def&&s<3.5){T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}
   else if(!def&&s<1.2&&p!==Hd){T[0]=loc(-.2,1.2,.36);T[1]=loc(.2,1.2,.36);}
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
@@ -663,7 +688,7 @@ function poseGLB(p,dt){
     }
     const iw=c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const tt=c[tk],pl=loc(sd*.7,.6,-.35);
-    ik2(ar,_v1.set(tt[0],tt[1],-tt[2]).clone(),new T3.Vector3(pl[0],pl[1]+jy,-pl[2]),iw);}
+    ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-p.ang),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
@@ -702,6 +727,7 @@ function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShad
 const ballTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#e0661c';g.fillRect(0,0,w,h);for(let i=0;i<1400;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.strokeStyle='#1d0c02';g.lineWidth=5;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/4,0);g.lineTo(w/4,h);g.moveTo(w*3/4,0);g.lineTo(w*3/4,h);g.stroke();
   g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*2)*h*.38);g.stroke();});
-const ballMesh=new T3.Mesh(new T3.SphereGeometry(.122,28,20),new T3.MeshStandardMaterial({map:ballTex,roughness:.65}));ballMesh.castShadow=true;scene.add(ballMesh);
+const BALL_RADIUS=.122;
+const ballMesh=new T3.Mesh(new T3.SphereGeometry(BALL_RADIUS,28,20),new T3.MeshStandardMaterial({map:ballTex,roughness:.65}));ballMesh.castShadow=true;scene.add(ballMesh);
 const ball={x:0,y:1,z:0,owner:null,hold:false,fl:null,free:null,spin:0};
 

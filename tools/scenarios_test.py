@@ -17,6 +17,34 @@ from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 CHECK = """
 window.checkScenarios = () => {
     makeRig = () => ({root: new T3.Group(), cur: {}});
+    // Zwei kreuzende Läufer und ein stehender Verteidiger. Auch zwischen den Bildern prüfen.
+    for (const step of [1/20, 1/30, 1/60]) {
+        clearPlayers();
+        const runner = addP('H', 'off', 1), cutter = addP('W', 'off', 3), guard = addP('D', 'def', 5);
+        runner.x = -2; cutter.z = -2; guard.x = .85;
+        goTo(runner, [[1.4, 2, 0]], true);
+        goTo(cutter, [[1.4, 0, 2]], true);
+        for (let t = 0; t < 2.4; t += step) {
+            movePlayers(step);
+            for (const [a,b] of [[runner,cutter], [runner,guard], [cutter,guard]]) {
+                const x = a.startX - b.startX, z = a.startZ - b.startZ;
+                const dx = a.x - b.x - x, dz = a.z - b.z - z;
+                const u = clamp(-(x*dx + z*dz) / (dx*dx + dz*dz || 1), 0, 1);
+                if (Math.hypot(x + u*dx, z + u*dz) < BODY_GAP - .005) throw Error('Körperkontakt');
+            }
+        }
+        if (guard.x !== .85 || guard.z !== 0) throw Error('Standverteidiger verschoben');
+        if (Math.hypot(runner.x-2,runner.z) > .1 || Math.hypot(cutter.x,cutter.z-2) > .1)
+            throw Error('Kreuzende Laufwege blockiert');
+    }
+    // Gerade Zwischenpunkte ohne Halt, scharfe Wende mit Bremsen
+    const sp = (P, t) => { const a = evalPath(P, t, true), b = evalPath(P, t + .005, true); return Math.hypot(b[0]-a[0], b[1]-a[1]) / .005; };
+    if (sp([[0,0,-9],[.84,0,-8.1],[2.4,0,-6]], .84) < .8) throw Error('Halt an geradem Zwischenpunkt');
+    if (sp([[0,0,0],[1,2,0],[2,2,2]], .998) > .3) throw Error('Kein Bremsen an der Wende');
+    // Pass, während niemand den Ball hat: kein Absturz, Ball fliegt zum Empfänger
+    clearPlayers();
+    { const rc = addP('W', 'off', 3); rc.x = 3; ball.owner = null; ball.pass = null; ball.fl = null;
+      passTo(rc, null); if (!ball.fl || ball.fl.receiver !== rc || ball.pass) throw Error('passTo ohne Ballbesitzer'); ball.fl = null; }
     const clips = new Set();
     let count = 0;
     for (const num of [0, 1, 7, 11, 99]) {

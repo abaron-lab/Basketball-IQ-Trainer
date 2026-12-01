@@ -55,7 +55,7 @@ const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1'};
 
 function buildScenario(seed,play,variant){
-  R=mulberry(seed);clearPlayers();
+  R=mulberry(seed);lookRandom=mulberry(seed^0x73a91);clearPlayers();
   const P=PLAYS[play],T=P.T[G.level-1];
   const info=P.build(variant,T,G.level,G.mode);
   const original=kickComparison?.version==='before';
@@ -64,8 +64,9 @@ function buildScenario(seed,play,variant){
   Hd=role('H');
   // Tasten für Pässe
   players.forEach(p=>{p.x=p.path[0][1];p.z=p.path[0][2];p.pt=0;p.ang=angTo(-p.x,-p.z);p.rig.cur={};});
+  spaceStartingPositions();
   const owner=info.feed?role(info.feed.from):info.ballAt?role(info.ballAt):Hd;
-  ball.owner=owner;ball.hold=!!info.hold;ball.fl=null;owner.drib=0;
+  ball.pass=null;ball.owner=owner;ball.hold=!!info.hold;ball.fl=null;owner.drib=0;
   // Kamera-Rahmen für den Entscheidungsmoment
   const end=p=>{const l=p.path[p.path.length-1];return pt(l[1],l[2]);};
   let he=end(Hd),dl=Math.hypot(he.x,he.z),dir;
