@@ -269,6 +269,15 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
   /* wenig Höhe: Merksatz vor die Erklärung, damit er ohne Scrollen sichtbar ist */
   .card.fb .rule{order:1;margin-top:0}.card.fb .more{order:2}.card.fb .swap{gap:4px 8px}
   .card.fb>.foot{grid-column:2;grid-row:4;padding:6px 14px 10px}
+  /* Kasten nicht stauchen (Safari schnitt sonst Rand und Titel der Frage ab), lieber scrollen */
+  .card.fb .fbtext>*{flex-shrink:0}
+  /* Solange die Frage wartet, steht sie allein und mittig; die versteckten Teile nehmen keinen Platz weg */
+  .quiz .swap,.quiz .more,.quiz .rule{display:none}
+  .card.fb.quiz .fbtext{justify-content:safe center}
+  /* Karte so groß wie die Zeichnung, ohne leere Streifen darüber und darunter (Rahmen der Frage sitzt dann eng an) */
+  .card.fb .mapbox{display:flex;align-items:center;justify-content:center}
+  .card.fb #mini{position:static;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:10px}
+  .card.fb.quiz .mapbox{box-shadow:none}.card.fb.quiz #mini{box-shadow:0 0 0 2px rgba(111,165,255,.55)}
 }
 /* Handy quer: Steuerung unten kompakt, damit mehr Platz für das Spielfeld bleibt */
 @media (max-height:500px) and (orientation:landscape){
