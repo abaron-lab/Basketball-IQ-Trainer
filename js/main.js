@@ -7,23 +7,23 @@ let last=performance.now(),clock=0,gclock=0;
 // (passT), der Passgeber spielt ihn also erst kurz vorher (früher dauerte jeder Pass t1−t0 ≈ 1 s, auch über 5 m).
 function feedBall(sc){
   if(sc.give&&!sc.gave&&G.t>=sc.give.t0){const g=sc.give,Wp=role(g.to),[x,z]=evalPath(Wp.path,g.t1,Wp.lin),tf=passT(Math.hypot(x-ball.x,z-ball.z));
-    if(G.t>=g.t1-tf){sc.gave=true;
-      act(ball.owner,'pass',.4);ball.hold=false;ball.y=Math.max(1,ball.y);fly({x,y:1.15,z},Math.max(.2,g.t1-G.t),passH(tf),()=>{ball.owner=Wp;ball.hold=true;act(Wp,'catch',.25);});}}
+    if(G.t>=g.t1-tf-PASS_SET){sc.gave=true;
+      passTo(Wp,null,Math.max(.12,g.t1-G.t-PASS_SET));}}
   if(sc.shotUp)shotUp(sc);
   // Dribbling beendet (pickUp): Der Ballführer nimmt den Ball auf und hält ihn ab jetzt
   if(sc.pickUp!=null&&!sc.picked&&G.t>=sc.pickUp&&ball.owner&&!ball.fl){sc.picked=true;ball.hold=true;act(ball.owner,'catch',.3);}
   if(!sc.feed||sc.fed||G.t<sc.feed.t0)return;
   if(sc.feed.miss){missBall(sc);return;}
   const f=sc.feed,[x,z]=evalPath(Hd.path,f.t1,Hd.lin),moving=Hd.path[Hd.path.length-1][0]>f.t1+.1,tf=passT(Math.hypot(x-ball.x,z-ball.z));
-  if(G.t<f.t1-tf)return;sc.fed=true;
-  act(ball.owner,'pass',.4);ball.hold=false;ball.y=Math.max(1,ball.y);fly({x,y:1.15,z},Math.max(.2,f.t1-G.t),passH(tf),()=>{ball.owner=Hd;ball.hold=!moving;act(Hd,'catch',.25);});}
+  if(G.t<f.t1-tf-PASS_SET)return;sc.fed=true;
+  passTo(Hd,null,Math.max(.12,f.t1-G.t-PASS_SET),!moving);}
 // Fehlwurf im Anlauf (feed.miss, Offensiv-Rebound): Der Ballführer wirft bei t0, der Ball prallt vom Ring ab und kommt bei t1
 // beim eigenen Spieler an. Der springt kurz vorher hoch (Block-Bewegung, Arme oben) und holt den Ball aus der Luft.
 function missBall(sc){const f=sc.feed;
   if(!f.st){f.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);return;}
   if(f.st===1&&G.t>=f.t0+.24){f.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z),[x,z]=evalPath(Hd.path,f.t1,Hd.lin);
     fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{sfx.rim();rimHit();
-      fly({x,y:2.05,z},Math.max(.3,f.t1-G.t),.8,()=>{ball.owner=Hd;ball.hold=true;sfx.catch(Hd);});},{shot:true});}
+      fly({x,y:2.05,z},Math.max(.3,f.t1-G.t),.8,()=>{ball.owner=Hd;ball.hold=true;sfx.catch(Hd);},{receiver:Hd});},{shot:true});}
   if(f.st===2&&G.t>=f.t1-.3){sc.fed=true;Hd.armsUp=1;act(Hd,'block',.62);}}
 // Wurf im Anlauf (shotUp, Ausblocken): Der Ballführer wirft bei t0, im Entscheidungsmoment ist der Ball in der Luft.
 // Am Ring setzt der Flug sc.rimDone und ruft sc.reb auf, das defRun nach der Entscheidung setzt (wer holt den Rebound).
@@ -60,14 +60,20 @@ function update(rdt,raw=rdt){
   const sc=G.sc;if(!sc)return;
   let pdt=dt;
   if(G.phase==='approach'||G.phase==='menu'){G.t+=dt;feedBall(sc);
-    if(Hd.cross){const s=clamp((G.t-sc.T*.5)/(sc.T*.1),0,1);Hd.dside=lerp(-Hd.cross,Hd.cross,s);}
+    if(Hd.cross&&G.t>=sc.T*.5){
+      // Handwechsel über genau einen freien Bodenkontakt, von Scheitel zu Scheitel.
+      Hd.crossBeat??=Math.ceil(Hd.drib/Math.PI);
+      Hd.dside=Hd.cross*(2*smooth(clamp(Hd.drib/Math.PI-Hd.crossBeat,0,1))-1);
+    }
     if(G.phase==='menu'&&G.t>sc.T+1.4)demo();}
   else if(G.phase==='feedback'||G.phase==='summary')pdt=0;
   if(G.phase==='outcome'){G.t+=dt;const due=G.timers.filter(t=>t.t<=G.t);G.timers=G.timers.filter(t=>t.t>G.t);due.forEach(t=>t.fn());}
-  players.forEach(p=>updP(p,pdt));
-  if(ball.owner)ball.owner.drib+=dt*(G.phase==='feedback'||G.phase==='summary'?0:7.5);
+  movePlayers(pdt);
+  players.forEach(p=>faceP(p,dt));
+  if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=dt*(G.phase==='feedback'||G.phase==='summary'?0:7.5);
   updBall(G.phase==='feedback'||G.phase==='summary'?0:dt);
   players.forEach(p=>poseP(p,dt));
+  finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
   updRing();posMe();
   updNet(dt,gclock);updFans(gclock,G.excite,dt);updTrail(dt);updHall(dt,sceneDt);updCam(sceneDt,false);

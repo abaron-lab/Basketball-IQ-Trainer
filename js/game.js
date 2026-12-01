@@ -138,36 +138,28 @@ function rimCam(S){if(G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,
     camMode={pos:[qx/qn*Rw,2.9,Math.min(-.6,qz/qn*Rw)],look:[S.x*.38,rimHeight()-1.05,S.z*.38],t:0,snap:true};}
   else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
-function passOk(Wp,finish){ball.y=Math.max(1,ball.y);
-  const passer=ball.owner,featured=kickComparison?.version!=='before'&&!!passer&&Wp.finish!=='layup';
-  if(featured)passer.targetLook=Wp;
-  act(passer,'pass',.4,{soundAtRelease:featured});
-  const tf=passT(Math.hypot(Wp.x-ball.x,Wp.z-ball.z));
-  if(Wp.finish==='layup'){const sx=Math.sign(Wp.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(Wp.x-tx,Wp.z-tz),du=Math.max(.5,d/6.5);goTo(Wp,[[du,tx,tz]],true);
-    const[x,z]=evalPath(Wp.path,tf,true);
-    fly({x,y:1.2,z},tf,passH(tf),()=>{ball.owner=Wp;ball.hold=true;act(Wp,'catch',.25);later(Math.max(.05,du-tf),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));});}
-  else{const deliver=()=>{
-      const[x,z]=Wp.path?evalPath(Wp.path,Wp.pt+tf,Wp.lin):[Wp.x,Wp.z];
-      if(featured)sfx.pass(passer);
-      fly({x,y:1.2,z},tf,passH(tf),()=>{
-        ball.owner=Wp;ball.hold=true;act(Wp,'catch',featured?.46:.25);
-        if(featured){
-          // Erst den Pass sichern, dann mit dem zweiten Schritt zum Korb ausrichten.
-          if(G.sc.featured)flash(Wp.role==='K'?'Freie Ecke gefunden!':'Freien Flügel gefunden!','#7ff0ad');
-          goTo(Wp,[[.14,x*.987,z*.987],[.32,x*.964,z*.964]],true);
-          later(.14,()=>{Wp.targetLook=null;sfx.step(Wp,.15);});
-          later(.32,()=>sfx.step(Wp,.24));
-        }
-        later(featured?.46:.18,()=>shootFrom(Wp,true,()=>{flash('Treffer!','#7ff0ad');sfx.good();finish(.7);}));
-      });
-    };
-    if(featured){ball.hold=true;Wp.targetLook=passer;later(.14,deliver);}else deliver();}
+function passOk(Wp,finish){
+  if(Wp.finish==='layup'){
+    const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
+    goTo(Wp,[[du,tx,tz]],true);
+    passTo(Wp,()=>later(Math.max(.05,du-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})));
+  }else{
+    const gather=kickComparison?.version!=='before';
+    passTo(Wp,()=>{
+      if(gather){
+        if(G.sc.featured)flash(Wp.role==='K'?'Freie Ecke gefunden!':'Freien Flügel gefunden!','#7ff0ad');
+        goTo(Wp,[[.14,Wp.x*.987,Wp.z*.987],[.32,Wp.x*.964,Wp.z*.964]],true);
+        later(.14,()=>sfx.step(Wp,.15));later(.32,()=>sfx.step(Wp,.24));
+      }
+      later(gather?.46:.18,()=>shootFrom(Wp,true,()=>{flash('Treffer!','#7ff0ad');sfx.good();finish(.7);}));
+    },undefined,true,gather?.46:.25);
+  }
   const D=GUARD[Wp.role];if(D)goTo(D,[[1.3,lerp(D.x,Wp.x,.75),lerp(D.z,Wp.z,.75)]]);}
-function passBad(Wp,finish,D){ball.y=Math.max(1,ball.y);act(ball.owner,'pass',.4);
+function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
   goTo(D,[[.38,ix,iz-.1]]);
-  fly({x:ix,y:1.2,z:iz},.42,.25,()=>{ball.owner=D;ball.hold=true;act(D,'catch',.4);G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');goTo(D,[[1.6,ix*.4,-13]]);finish(1.2);});}
+  passTo(D,()=>{G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');goTo(D,[[1.6,ix*.4,-13]]);finish(1.2);},.42,true,.4);}
 function blocked(S,B,finish,msg){const mx=lerp(S.x,B.x,.6),mz=Math.min(B.z-.2,lerp(S.z,0,.4));
   ball.hold=false;goTo(S,[[.55,lerp(S.x,mx,.75),lerp(S.z,mz,.75)-.3]],true);goTo(B,[[.45,mx,mz]]);
   later(.42,()=>act(B,'block',.85));

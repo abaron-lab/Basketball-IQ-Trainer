@@ -17,6 +17,26 @@ from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 CHECK = """
 window.checkScenarios = () => {
     makeRig = () => ({root: new T3.Group(), cur: {}});
+    // Zwei kreuzende Läufer und ein stehender Verteidiger. Auch zwischen den Bildern prüfen.
+    for (const step of [1/20, 1/30, 1/60]) {
+        clearPlayers();
+        const runner = addP('H', 'off', 1), cutter = addP('W', 'off', 3), guard = addP('D', 'def', 5);
+        runner.x = -2; cutter.z = -2; guard.x = .85;
+        goTo(runner, [[1.4, 2, 0]], true);
+        goTo(cutter, [[1.4, 0, 2]], true);
+        for (let t = 0; t < 2.4; t += step) {
+            movePlayers(step);
+            for (const [a,b] of [[runner,cutter], [runner,guard], [cutter,guard]]) {
+                const x = a.startX - b.startX, z = a.startZ - b.startZ;
+                const dx = a.x - b.x - x, dz = a.z - b.z - z;
+                const u = clamp(-(x*dx + z*dz) / (dx*dx + dz*dz || 1), 0, 1);
+                if (Math.hypot(x + u*dx, z + u*dz) < BODY_GAP - .005) throw Error('Körperkontakt');
+            }
+        }
+        if (guard.x !== .85 || guard.z !== 0) throw Error('Standverteidiger verschoben');
+        if (Math.hypot(runner.x-2,runner.z) > .1 || Math.hypot(cutter.x,cutter.z-2) > .1)
+            throw Error('Kreuzende Laufwege blockiert');
+    }
     const clips = new Set();
     let count = 0;
     for (const num of [0, 1, 7, 11, 99]) {
