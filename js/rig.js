@@ -484,7 +484,7 @@ function ik2(a,T,pole,w){
 // Zwei-Knochen-IK zieht das Bein dorthin, der Fuß behält die Drehung aus dem Clip. Wird der Abstand zu groß,
 // entlastet ein kleiner Schritt den Fuß, während das andere Bein trägt.
 // Nach dem Abheben baut sich der Abstand in einer S-Kurve ab (FOOT.rel Sekunden).
-const FOOT={flat:.135,toe:.05,drag:.2,step:.13,stepT:.2,lift:.07,rel:.22};
+const FOOT={flat:.135,toe:.05,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
 const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fPole=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
 function footIK(p,r,c,dt,s,busy){
   if(!r.legs)r.legs=['L','R'].map(k=>({k,up:r.B['thigh'+k],lo:r.B['shin'+k],hand:r.B['foot'+k],toe:r.B['toe'+k]}));
@@ -512,7 +512,9 @@ function footIK(p,r,c,dt,s,busy){
       if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?.105:.025)*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
       if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
-      else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}}
+      else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
+      // Kann gerade kein Schritt starten (anderes Bein im Schritt), rutscht der Punkt ab FOOT.cap mit, statt das Bein zu überstrecken
+      else if(d>FOOT.cap){const q=FOOT.cap/d;f.ox*=q;f.oz*=q;f.lx=P.x+f.ox;f.lz=P.z+f.oz;}}
     else{ // abgehoben: Abstand in einer weichen S-Kurve abbauen (sonst springt das Knie im ersten Bild nach vorn)
       if(f.m||f.rt===undefined){f.m='';f.rt=0;f.rx=f.ox;f.rz=f.oz;}
       f.rt=Math.min(1,f.rt+dt/FOOT.rel);const e=1-f.rt*f.rt*(3-2*f.rt);f.ox=f.rx*e;f.oz=f.rz*e;}
@@ -649,8 +651,10 @@ function poseGLB(p,dt){
   // Beim Antritt nach vorne lehnen, beim Abbremsen und Schneiden gegenstemmen.
   const forward=(p.ax||0)*fx+(p.az||0)*fz,lateral=(p.ax||0)*lx+(p.az||0)*lz;
   const lean=busy?0:1;
-  c.pitch=lerp(c.pitch||0,lean*clamp(forward*.016,-.16,.19),k);
-  c.roll=lerp(c.roll||0,lean*clamp(-lateral*.016,-.17,.17),k);
+  // weich begrenzt (tanh): normaler Antritt ca. 4–6°, nur sehr harte Antritte nähern sich der Grenze (vorn 7,5°, hinten/seitlich 5,5°)
+  const soft=(a,cap)=>cap*Math.tanh(a/cap);
+  c.pitch=lerp(c.pitch||0,lean*soft(forward*.006,forward>0?.13:.095),k);
+  c.roll=lerp(c.roll||0,lean*soft(-lateral*.006,.095),k);
   r.root.rotation.x=c.pitch;r.root.rotation.z=c.roll;
   r.root.updateMatrixWorld(true);
   footIK(p,r,c,dt,s,busy);
