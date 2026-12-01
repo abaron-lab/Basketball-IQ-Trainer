@@ -230,7 +230,9 @@ function faceP(p,dt){
   else if(p.team==='def')ta=angTo(ball.x-p.x,ball.z-p.z);
   else ta=p.spd>2.2?angTo(p.vx,p.vz):angTo(ball.x-p.x,ball.z-p.z);
   if(p.team==='off'&&p.armsUp>0)ta=angTo(-p.x,-p.z);
-  if(p.targetLook&&(p.act?.k==='pass'||ball.pass?.receiver===p||ball.fl?.pass?.receiver===p))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
+  // Empfänger schauen zum Passgeber, außer Angreifer im Sprint (Körper in Laufrichtung, nur der Kopf dreht zum Ball)
+  const recv=(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p)&&!(p.team==='off'&&p.spd>2.2);
+  if(p.targetLook&&(p.act?.k==='pass'||recv))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
   p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
   r.root.visible=Math.hypot(cam.position.x-p.x,cam.position.z+p.z)>2.6&&!(p.trail&&Hd&&p.z<Hd.z-2.2);
@@ -284,15 +286,17 @@ function poseP(p,dt){
 // Abwurf- und Fanghöhe liegt der Scheitel g·t²/8 über der Geraden. Ein zu kleiner Bogen bei langer Flugzeit wirkt wie Schweben.
 const passT=d=>.06+d/(12.5+Math.min(d,20)*.2),passH=t=>Math.max(.05,9.81*t*t/8);
 const PASS_SET=.14;
-function passTo(receiver,after,flightTime,hold=true,catchTime=.25){
+// aim: gemeinter Mitspieler, wenn ein Verteidiger den Pass abfängt (receiver): Der Passgeber schaut zu ihm, die Passart folgt seiner Entfernung.
+function passTo(receiver,after,flightTime,hold=true,catchTime=.25,aim=receiver){
   const from=ball.owner;
   if(!from){
     // Niemand hat den Ball (er fliegt oder springt noch): direkt vom Ball aus zum Empfänger, ohne Ausholen.
     const d=flightTime??passT(Math.hypot(receiver.x-ball.x,receiver.z-ball.z)),[x,z]=receiver.path?evalPath(receiver.path,receiver.pt+d,receiver.lin):[receiver.x,receiver.z];
     ball.pass=null;fly({x,y:1.24,z},d,passH(d),null,{pass:{from:null,receiver,d,after,hold,catchTime},receiver});return;}
+  if(!aim||aim===from)aim=receiver;
   const d=flightTime??passT(Math.hypot(receiver.x-from.x,receiver.z-from.z));
-  act(from,'pass',.4,{soundAtRelease:true,overhead:Math.hypot(receiver.x-from.x,receiver.z-from.z)>9});
-  from.targetLook=receiver;receiver.targetLook=from;
+  act(from,'pass',.4,{soundAtRelease:true,overhead:Math.hypot(aim.x-from.x,aim.z-from.z)>9});
+  from.targetLook=aim;receiver.targetLook=from;
   ball.hold=true;
   // t: eigene Uhr (updBall), unabhängig von p.act, das ein anderes act() während des Ausholens ersetzen kann
   ball.pass={from,receiver,d,after,hold,catchTime,t:0,x:ball.x-from.x,y:ball.y,z:ball.z-from.z};

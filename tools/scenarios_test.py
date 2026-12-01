@@ -45,6 +45,13 @@ window.checkScenarios = () => {
     clearPlayers();
     { const rc = addP('W', 'off', 3); rc.x = 3; ball.owner = null; ball.pass = null; ball.fl = null;
       passTo(rc, null); if (!ball.fl || ball.fl.receiver !== rc || ball.pass) throw Error('passTo ohne Ballbesitzer'); ball.fl = null; }
+    // Abgefangener Pass: Verteidiger fängt, der Passgeber schaut zum gemeinten Mitspieler (aim)
+    clearPlayers();
+    { const pg = addP('H', 'off', 1), wing = addP('W', 'off', 3), dw = addP('dW', 'def', 5);
+      wing.x = 11; dw.x = 2; ball.owner = pg; ball.hold = false; ball.fl = null; ball.pass = null;
+      passTo(dw, null, .4, true, .4, wing);
+      if (pg.targetLook !== wing || ball.pass?.receiver !== dw || !pg.act?.overhead) throw Error('Abgefangener Pass: Blick/Passart');
+      ball.pass = null; ball.owner = null; }
     const clips = new Set();
     let count = 0;
     for (const num of [0, 1, 7, 11, 99]) {
