@@ -112,24 +112,32 @@ function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.he
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
 function act(p,k,d,o){if(p)p.act=Object.assign({k,t:0,d},o||{});if(p&&k==='catch')sfx.catch(p);if(p&&k==='pass'&&!o?.soundAtRelease)sfx.pass(p);}
 let shooter=null;
-function score(){sfx.swish();if(!cordNet)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
+function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
   if(G.phase==='outcome'&&!G.replay&&G.streak>=3)G.wave=gclock;
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t):0;
       if(rest>0)later(rest,()=>{if(p.act===A||!p.act)act(p,'cheer',2.2,{dl:.05});});else act(p,'cheer',2.2,{dl:p===shooter?.15:.25+Math.random()*.4});}
     else if(Math.random()<.7)act(p,'sad',2.4);});
+  if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
-function shootFrom(S,make,after,bank=make&&rand(0,1)<.32){
+function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32){
   S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
   later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);
+    if(!cordNet){
+      fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
+        if(make)score(()=>after?.(true),true);
+        else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
+      },{shot:true,legacy:true});return;
+    }
     fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank});});
 }
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
 function layShot(S,after){S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
   // mit eigenem Korbleger-Clip: Ball bleibt bis zum Abwurf (0,28 s) in der Hand
-  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,after,{shot:true,make:true}));}
-  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,after,{shot:true,make:true});}}
+  const end=cordNet?after:()=>score(after,true),options={shot:true,make:true,legacy:!cordNet};
+  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,end,options));}
+  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,end,options);}}
 function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
   goTo(S,[[du,tx,tz]],true);later(du,()=>layShot(S,after));}
 // Kamera-Moment: Schnitt auf eine tiefe Kamera neben dem Korb

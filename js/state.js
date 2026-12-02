@@ -368,7 +368,7 @@ function fly(to,d,h,end,o){if(o&&o.shot){
     ball.spinAxis.normalize();
   }else ball.spinAxis.set(1,0,0);
   ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});
-  if(o?.shot){
+  if(o?.shot&&cordNet&&!o.legacy){
     ball.fl.motion=o.make===undefined?shotLaunch(to,d,h):chooseShot(ball.fl,o.make,o.bank);
     ball.fl.remainder=0;
   }
@@ -384,7 +384,7 @@ function updTrail(dt){if(ball.fl&&ball.fl.shot){trailAcc+=dt;if(trailAcc>.018){t
 const BALLF={g:9.81,e:.76,fr:.82,vmax:8.3,r:BALL_RADIUS,roll:1.1,wx:9.6,wz0:-26,wz1:3.6};
 function bounceBall(f,dt){const F=BALLF;
   const by=ball.y-rimHeight();
-  if(Math.abs(by)<.16+(Math.abs(f.vy)+F.g*dt)*dt&&Math.hypot(ball.x,ball.z)<.4+Math.hypot(f.vx,f.vz)*dt){
+  if(cordNet&&Math.abs(by)<.16+(Math.abs(f.vy)+F.g*dt)*dt&&Math.hypot(ball.x,ball.z)<.4+Math.hypot(f.vx,f.vz)*dt){
     const s={x:ball.x,y:by,z:ball.z,vx:f.vx,vy:f.vy,vz:f.vz},r=rimFrame();
     let hits=0;
     for(let left=dt;left>1e-8;left-=1/240)hits+=moveAtRim(s,Math.min(left,1/240),F.g,r);
@@ -431,7 +431,7 @@ function advanceShotFlight(f,dt){
 }
 function updBall(dt){
   if(ball.pass)ball.pass.t+=dt;
-  if(ball.fl?.shot){advanceShotFlight(ball.fl,dt);return;}
+  if(ball.fl?.motion){advanceShotFlight(ball.fl,dt);return;}
   if(ball.fl){const f=ball.fl;f.t+=dt;const u=clamp(f.t/f.d,0,1);
     ball.x=lerp(f.a.x,f.b.x,u);ball.z=lerp(f.a.z,f.b.z,u);ball.y=lerp(f.a.y,f.b.y,u)+f.h*4*u*(1-u);ball.spin+=dt*14;
     // Landet der Flug am Boden (nach dem Korb, Fehlwurf, Block), springt der Ball von dort frei weiter (bounceBall)

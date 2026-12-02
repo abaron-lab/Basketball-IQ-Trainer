@@ -22,7 +22,8 @@ function feedBall(sc){
 function missBall(sc){const f=sc.feed;
   if(!f.st){f.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);return;}
   if(f.st===1&&G.t>=f.t0+.24){f.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z),[x,z]=evalPath(Hd.path,f.t1,Hd.lin);
-    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{
+    const legacy=!cordNet;
+    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}
       fly({x,y:2.05,z},Math.max(.3,f.t1-G.t),.8,()=>{ball.owner=Hd;ball.hold=true;sfx.catch(Hd);},{receiver:Hd});},{shot:true});}
   if(f.st===2&&G.t>=f.t1-.3){sc.fed=true;Hd.armsUp=1;act(Hd,'block',.62);}}
 // Wurf im Anlauf (shotUp, Ausblocken): Der Ballführer wirft bei t0, im Entscheidungsmoment ist der Ball in der Luft.
@@ -30,7 +31,8 @@ function missBall(sc){const f=sc.feed;
 function shotUp(sc){const u=sc.shotUp;if(u.st===2||G.t<u.t0)return;
   if(!u.st){u.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
   if(G.t>=u.t0+.24){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
-    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
+    const legacy=!cordNet;
+    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
 // Lineare Bremskurve: In TAPE_STOP Sekunden verstreicht noch eine halbe TAPE_STOP an Spielzeit.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
@@ -52,7 +54,7 @@ function update(rdt,raw=rdt){
     return;
   }
   // Zeitlupe bei Würfen, Blocks und Ballgewinnen
-  let tsT=1;if(G.phase==='outcome'){if(ball.fl?.shot&&!ball.fl.motion.hits&&ball.fl.t/ball.fl.d>.42)tsT=.3;if(G.slowT>0){G.slowT-=rdt;tsT=Math.min(tsT,.32);}}
+  let tsT=1;if(G.phase==='outcome'){if(ball.fl?.shot&&!ball.fl.motion?.hits&&ball.fl.t/ball.fl.d>.42)tsT=.3;if(G.slowT>0){G.slowT-=rdt;tsT=Math.min(tsT,.32);}}
   G.ts=lerp(G.ts,tsT,1-Math.exp(-rdt*(tsT<G.ts?18:6)));
   const dt=G.phase==='approach'?approachDt(rdt,raw):rdt*G.ts;
   const sceneDt=G.phase==='approach'&&G.stopElapsed!==null?dt:rdt;
