@@ -576,7 +576,7 @@ function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShad
 const ballTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#e0661c';g.fillRect(0,0,w,h);for(let i=0;i<1400;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.strokeStyle='#1d0c02';g.lineWidth=5;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/4,0);g.lineTo(w/4,h);g.moveTo(w*3/4,0);g.lineTo(w*3/4,h);g.stroke();
   g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*2)*h*.38);g.stroke();});
-const BALL_RADIUS=.113; // Größe 5, Umfang 71 cm
+const BALL_RADIUS=.122;
 const ballMesh=new T3.Mesh(new T3.SphereGeometry(BALL_RADIUS,28,20),new T3.MeshStandardMaterial({map:ballTex,roughness:.65}));ballMesh.castShadow=true;scene.add(ballMesh);
 const ball={x:0,y:1,z:0,owner:null,hold:false,fl:null,free:null,spin:0,lastSpin:0,spinAxis:new T3.Vector3(1,0,0)};
 
