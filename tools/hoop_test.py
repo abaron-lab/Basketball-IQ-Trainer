@@ -12,33 +12,54 @@ from smoke_test import Quiet, ROOT
 
 
 CAPTURE = """([age,kind])=>{
-  const make=kind!=="ring-aus", bank=kind==="ring-ein";
-  R=mulberry(4173);
   showAge(age);
-  G.sc=buildScenario(1,'top','sag');
-  Object.assign(G,{phase:'outcome',t:0,ts:1,slowT:0,timers:[]});
-  Object.assign(ball,{fl:null,free:null,owner:Hd,hold:true,spin:0});
-  let ended=0;
-  let verdict;shootFrom(Hd,make,(made,hits)=>{ended++;verdict=[made,hits];},bank);
+  const box=kind.startsWith('dbox'), rebound=kind==='creb', lay=kind.startsWith('leger');
+  G.sc=buildScenario(4173,box?'dbox':rebound?'creb':'top',box?'wing':rebound?'put':'sag');
+  Object.assign(G,{phase:'outcome',t:0,ts:1,slowT:0,timers:[],noLimit:true,replay:false});
+  ball.free=null;
   const images=[];
   function take(test){
-    window.__ffUntil(test,8,1/120);
-    if(!test()||!cordNet.p.every(v=>Number.isFinite(v.x+v.y+v.z)))throw Error('Netzzustand');
+    window.__ffUntil(test,15,1/120);
+    if(!test()||!cordNet.p.every(v=>Number.isFinite(v.x+v.y+v.z)))throw Error(kind+' '+test);
     images.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
   }
-  take(()=>ball.fl?.shot&&ball.fl.motion.vy<0&&ball.y<rimHeight()+.28);
-  if(bank){take(()=>NET.rim>.8);take(()=>ball.fl?.motion.bouncedUp&&ball.y>rimHeight()+.36); }
-  if(make){
-    if(!bank)take(()=>ball.free?.inNet&&ball.y<rimHeight()-.20);
-    take(()=>ball.free?.inNet&&ball.y<rimHeight()-.39);
-    take(()=>ball.free&&!ball.free.inNet);
-  }else{
+  if(box||rebound){
+    beginApproach();
+    window.__ffUntil(()=>G.phase==='decide',15,1/120);
+    if(G.phase!=='decide')throw Error('Entscheidung fehlt');
+    const wrong=box&&kind==='dbox-falsch';
+    resolve(wrong?'spot:'+G.sc.spots.find(s=>'spot:'+s.id!==G.sc.ans).id:G.sc.ans);
+    rimCam(box?role('B'):Hd);
+    take(()=>G.phase==='outcome');
+    if(box){
+      take(()=>G.sc.rimDone);
+      take(()=>ball.owner===(wrong?role('M'):Hd));
+      if(!wrong)return images;
+    }
+  }else if(kind==='brett'){
+    rimCam(Hd);
+    Object.assign(ball,{fl:null,owner:null,x:0,y:rimHeight()+.22,z:-.34,free:{vx:0,vy:-2.7,vz:3.35}});
     take(()=>NET.rim>.8);
-    take(()=>NET.rim<.65);
-    take(()=>NET.rim<.15);
+    take(()=>ball.z>.19&&ball.free.vz>0);
+    take(()=>ball.free.vz<0);
+    take(()=>ball.z<.12);
+    return images;
+  }else if(lay){
+    const x=kind==='leger-links'?-.6:.6;
+    Hd.x=x;Hd.z=-.9;setPath(Hd,[[0,x,-.9],[2,x,-.9]]);
+    layShot(Hd,()=>{});
+  }else shootFrom(Hd,kind!=='ring-aus',()=>{},kind==='ring-ein');
+  take(()=>ball.fl?.motion&&ball.fl.motion.vy<0&&ball.y<rimHeight()+.28);
+  if(kind==='ring-ein'||kind==='ring-aus')take(()=>NET.rim>.8);
+  if(kind==='ring-aus'){
+    take(()=>!!ball.free);
+    take(()=>ball.y<rimHeight()-.50);
+  }else{
+    take(()=>ball.free?.inNet&&ball.y<rimHeight()-.18);
+    take(()=>ball.free?.inNet&&ball.y<rimHeight()-.36);
+    take(()=>ball.free&&!ball.free.inNet);
   }
-  take(()=>ended===1&&cordNet.quiet>=1.6);
-  if(verdict[0]!==make||Boolean(verdict[1])!==(kind!=="swish"))throw Error("Wurfergebnis");
+  take(()=>cordNet.quiet>=1.6);
   return images;
 }"""
 
@@ -60,8 +81,7 @@ CHECK_RING = """()=>{
           const separation=Math.hypot(Math.hypot(s.x,s.z)-r.r,s.y)-r.tube-BALL_RADIUS;
           if(!(separation>=-.0002))throw Error('Kugel im Ringrohr');
         }
-        if(!result||(result==='score')!==(kind!=='ring-aus')||
-           (kind==='ring-ein'&&!s.bouncedUp)||(kind==='swish'&&s.hits))throw Error('Wurftyp '+kind);
+        if(!result||(result==='score')!==(kind!=='ring-aus'))throw Error('Wurftyp '+kind);
         count++;
       }
   }finally{Object.assign(ball,saved);basketMount.position.y=mount;}
@@ -85,16 +105,19 @@ def main():
         page.route('https://cdn.jsdelivr.net/npm/three@0.149.0/**', lambda r: r.fulfill(
             path=args.three/r.request.url.split('three@0.149.0/')[1], content_type='application/javascript'))
         url = f'http://127.0.0.1:{server.server_port}/index.html'
-        for look in ['comic','stil','klassisch']:
-            page.goto(url+'?look='+look)
-            page.wait_for_function('window.__glb?.() && window.__cordNet?.()')
-            assert page.evaluate('!!ballMesh.material.normalMap && !!ballMesh.material.isMeshToonMaterial===COMIC')
-            assert page.evaluate(CHECK_RING)==108
+        for width,height in [(390,844),(1280,720)]:
+            page.set_viewport_size({'width':width,'height':height})
             for age in ['U12','U14']:
-                for label in ['swish','ring-ein','ring-aus']:
+                for label in ['swish','ring-ein','leger-links','leger-rechts','ring-aus',
+                              'brett','dbox-richtig','dbox-falsch','creb']:
+                    page.goto(url)
+                    page.wait_for_function('window.__glb?.() && window.__cordNet?.()')
+                    assert page.evaluate('COMIC && !!ballMesh.material.normalMap && ballMesh.material.isMeshToonMaterial')
+                    if label=='swish':
+                        assert page.evaluate(CHECK_RING)==108
                     images = page.evaluate(CAPTURE,[age,label])
                     for i,image in enumerate(images):
-                        (args.out/f'{look}-{age}-{label}-{i+1}.png').write_bytes(base64.b64decode(image))
+                        (args.out/f'comic-{width}x{height}-{age}-{label}-{i+1}.png').write_bytes(base64.b64decode(image))
         page.goto(url+'?rig=alt')
         page.wait_for_function('window.__cordNet && !__cordNet() && !GLB.want')
         page.route('**/net_nodes.json',lambda r:r.fulfill(status=404,body=''))

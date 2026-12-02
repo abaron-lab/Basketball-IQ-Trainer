@@ -2,12 +2,15 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const T3 = require('../package/build/three.cjs');
 const grid = JSON.parse(fs.readFileSync('net_nodes.json'));
-const context = vm.createContext({T3, grid, assert, performance, console});
+const context = vm.createContext({grid, assert, performance, console});
 const read = file => fs.readFileSync(file, 'utf8');
+vm.runInContext(read('package/build/three.min.js'),context);
+const state=read('js/state.js');
+vm.runInContext(read('js/rig.js').match(/const BALL_RADIUS=[^;]+;/)[0],context);
+vm.runInContext(state.match(/const BALLF=[^;]+;/)[0],context);
 vm.runInContext(`
-const BALL_RADIUS=.122, BALLF={g:9.81,r:BALL_RADIUS,vmax:8.3,e:.76,fr:.82,roll:1.1,wx:9.6,wz0:-26,wz1:3.6},ball={},G={phase:'outcome',slowT:0};
+const T3=THREE,ball={},G={phase:'outcome',slowT:0};
 const rimG=new T3.Group(),sfx={rim(){},bounce(){}},FX={on:true},LITE=false;
 let height, scores, calls, verdict,cordNet;
 function rimHeight(){return height;}
@@ -16,7 +19,6 @@ function rimHit(){rimG.rotation.x=.07;}
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),smooth=v=>v*v*(3-2*v),lerp=(a,b,t)=>a+(b-a)*t;
 `, context);
 vm.runInContext(read('js/hoop.js'), context);
-const state=read('js/state.js');
 vm.runInContext(state.slice(state.indexOf('function bounceBall')),context);
 vm.runInContext(`
 function run(x,z,y,d,h,make,bank,alter){
@@ -62,5 +64,9 @@ for(const make of [true,false]){
   });
 }
 run(0,0,height+.001,.3,.001,true,false,f=>Object.assign(f.motion,{vx:0,vy:0,vz:0}));
+run(0,0,height-.15,.3,.28,true,false,f=>{
+  ball.fl=null;f.netAge=.599;
+  ball.free={vx:0,vy:0,vz:0,inNet:true,entry:f,flight:f};
+});
 console.log(count+' Würfe mit gezählten score- und end-Aufrufen');
 `,context);

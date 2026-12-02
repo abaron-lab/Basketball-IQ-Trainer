@@ -93,7 +93,7 @@ window.checkScenarios = () => {
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--three', required=True)
+    parser.add_argument('--three', default=ROOT/'package/build/three.min.js')
     parser.add_argument('--chrome')
     args = parser.parse_args()
     main_js = (ROOT / 'js' / 'main.js').read_text()
