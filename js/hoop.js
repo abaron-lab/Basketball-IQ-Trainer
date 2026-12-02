@@ -1,3 +1,103 @@
+// Spielkoordinaten, Ringmitte als Höhenursprung. Dieselbe Kontaktfläche dient der
+// Wurfauswahl und der sichtbaren Bewegung, auch beim wackelnden Ersatzkorb.
+const ringFrame={x:0,y:1,z:0,r:.234,tube:.009},ringUp=new T3.Vector3();
+function rimFrame(){
+  ringUp.set(0,1,0).applyQuaternion(rimG.quaternion);
+  Object.assign(ringFrame,{x:ringUp.x,y:ringUp.y,z:-ringUp.z,r:cordNet ? .234 : .225,tube:cordNet ? .009 : .018});
+  return ringFrame;
+}
+// Conservative advancement along the chord. The distance to the expanded torus
+// is a lower bound on travel to impact, including grazing and high-speed shots.
+function moveAtRim(s,h,g,r){
+  let hits=0;
+  for(let impact=0;impact<4&&h>1e-8;impact++){
+    const dx=s.vx*h,dy=(s.vy-.5*g*h)*h,dz=s.vz*h;
+    let u=0;
+    if(Math.min(s.y,s.y+dy)>.16||Math.max(s.y,s.y+dy)<-.16||
+        Math.hypot(s.x,s.z)>.4+Math.hypot(dx,dz))u=1;
+    const length=Math.hypot(dx,dy,dz);
+    while(u<1){
+      const x=s.x+dx*u,y=s.y+dy*u,z=s.z+dz*u;
+      const axial=x*r.x+y*r.y+z*r.z,px=x-axial*r.x,py=y-axial*r.y,pz=z-axial*r.z;
+      const radius=Math.hypot(px,py,pz),dist=Math.hypot(radius-r.r,axial);
+      const gap=dist-r.tube-BALL_RADIUS;
+      if(gap>.00003){u=Math.min(1,u+gap/(length||1));continue;}
+      const k=1-r.r/(radius||1),nx=(px*k+axial*r.x)/dist,ny=(py*k+axial*r.y)/dist,nz=(pz*k+axial*r.z)/dist;
+      const separation=.00012-gap;
+      s.x=x+nx*separation;s.y=y+ny*separation;s.z=z+nz*separation;
+      s.vy-=g*h*u;
+      const vn=s.vx*nx+s.vy*ny+s.vz*nz;
+      if(vn<0){
+        // Restitution normal to the steel and Coulomb-limited tangential friction.
+        const tx=s.vx-vn*nx,ty=s.vy-vn*ny,tz=s.vz-vn*nz;
+        const retain=Math.max(0,1+.28*1.65*vn/(Math.hypot(tx,ty,tz)||1));
+        s.vx=retain*tx-.65*vn*nx;s.vy=retain*ty-.65*vn*ny;s.vz=retain*tz-.65*vn*nz;
+        if(vn<-.09)hits++;
+      }
+      h*=1-u;
+      break;
+    }
+    if(u>=1){s.x+=dx;s.y+=dy;s.z+=dz;s.vy-=g*h;break;}
+  }
+  return hits;
+}
+function stepShot(s,dt,r){
+  const before=s.y;
+  const hits=moveAtRim(s,dt,s.hits?BALLF.g:s.gravity,r);
+  s.hits+=hits;s.time+=dt;
+  if(hits&&s.vy>.8)s.bouncedUp=true;
+  if(before>=0&&s.y<=0)s.inside=Math.hypot(s.x,s.z)<r.r-r.tube;
+  // Erst wenn die ganze Kugel unter dem Rohr ist, steht der Treffer fest.
+  if(s.y<-(BALL_RADIUS+r.tube+.02)&&s.vy<0)return s.inside?'score':'miss';
+  return '';
+}
+function shotLaunch(target,d,h){
+  return {x:ball.x,y:ball.y-rimHeight(),z:ball.z,vx:(target.x-ball.x)/d,
+    vy:(rimHeight()-ball.y+4*h)/d,vz:(target.z-ball.z)/d,
+    gravity:8*h/(d*d),time:0,hits:0,inside:false};
+}
+function advanceToRim(s,d){
+  const peak=Math.max(0,s.vy/s.gravity);
+  const entry=peak+Math.sqrt(Math.max(0,2*(s.y+s.vy*peak-.5*s.gravity*peak*peak-.17)/s.gravity));
+  const t=Math.floor(Math.min(d,entry)*240)/240;
+  s.x+=s.vx*t;s.z+=s.vz*t;s.y+=(s.vy-.5*s.gravity*t)*t;s.vy-=s.gravity*t;
+}
+function chooseShot(f,make,ringBounce){
+  const d=Math.hypot(ball.x,ball.z),ux=d?-ball.x/d:0,uz=d?-ball.z/d:1,r=rimFrame();
+  const launch=offset=>shotLaunch({x:offset*ux,z:offset*uz},f.d,f.h);
+  if(!make)return launch(-.29);
+  if(!ringBounce)return launch(0);
+  // Am hinteren Ring einen Abwurfwinkel suchen, dessen physikalischer
+  // Rückprall beim nächsten Abstieg die Mitte trifft. Nur vor dem Abwurf.
+  function landing(offset){
+    const s=launch(offset);advanceToRim(s,f.d);
+    for(let i=0;i<80;i++){
+      if(stepShot(s,1/240,r))break;
+      if(s.hits){
+        if(s.vy<.8)break;
+        const t=(s.vy+Math.sqrt(s.vy*s.vy+2*BALLF.g*s.y))/BALLF.g;
+        return (s.x+s.vx*t)*ux+(s.z+s.vz*t)*uz;
+      }
+    }
+    return NaN;
+  }
+  let previous=NaN;
+  for(let i=0;i<=60;i++){
+    const offset=.22+i*.004,value=landing(offset);
+    if(Math.abs(value)<.018)return launch(offset);
+    if(previous*value<0){
+      let lo=offset-.004,hi=offset;
+      for(let j=0;j<12;j++){
+        const mid=(lo+hi)/2,error=landing(mid);
+        if(Math.abs(error)<.018)return launch(mid);
+        if(previous*error>0)lo=mid;else hi=mid;
+      }
+    }
+    previous=value;
+  }
+  return launch(0);
+}
+
 // Alle Koordinaten im Ringraum (Y nach oben). Die 12 Aufhängungen erben rimG.
 class CordNet {
   constructor(mesh,grid){
@@ -13,6 +113,9 @@ class CordNet {
     this.center=new T3.Vector3();
     this.delta=new T3.Vector3();
     this.direction=new T3.Vector3();
+    this.ballTravel=new T3.Vector3();
+    this.predicted=new T3.Vector3();
+    this.friction=new T3.Vector3();
     this.offset=new T3.Vector3();
     this.rotation=new T3.Quaternion();
     this.rimInverse=new T3.Quaternion();
@@ -44,18 +147,20 @@ class CordNet {
       this.prev[i].x-=weight*vx;this.prev[i].z-=weight*vz;this.prev[i].y+=weight*lift;
     }
   }
-  step(h,iterations,near){
+  step(h,iterations,near,coupled){
     const p=this.p,prev=this.prev,rest=this.rest,d=this.delta;
     const recover=smooth(clamp((this.quiet-.45)/.85,0,1));
     for(let i=0;i<p.length;i++)if(this.free[i]){
       const point=p[i];
-      d.subVectors(point,prev[i]).multiplyScalar(.962);
+      d.subVectors(point,prev[i]).multiplyScalar(.982);
       prev[i].copy(point);
-      d.addScaledVector(this.direction.subVectors(rest[i],point),(160+recover*240)*h*h);
+      d.addScaledVector(this.direction.subVectors(rest[i],point),(54+recover*150)*h*h);
       d.y-=9.81*h*h*(1-recover);
       point.add(d);
     }
     let pressure=0;
+    // Inverse Masse des Balls relativ zu einem beweglichen Seilknoten.
+    const ballInv=coupled ? .11 : 0;
     for(let k=0;k<iterations;k++){
       for(let j=0;j<this.edges.length;j++){
         const edge=this.edges[j],a=edge[0],b=edge[1],A=p[a],B=p[b];
@@ -76,8 +181,21 @@ class CordNet {
           const wa=(1-t)*this.free[a],wb=t*this.free[b],weight=wa*(1-t)+wb*t;
           if(weight<.02)continue;
           const distance=Math.sqrt(dist2),depth=r-distance;
-          n.multiplyScalar(depth/(distance*weight));
-          A.addScaledVector(n,wa);B.addScaledVector(n,wb);
+          n.multiplyScalar(1/distance);
+          const correction=depth/(weight+ballInv);
+          A.addScaledVector(n,wa*correction);B.addScaledVector(n,wb*correction);
+          if(coupled){
+            this.center.addScaledVector(n,-ballInv*correction);
+            // Reibung zieht die Schnur in Fallrichtung mit. Beim Austritt trägt
+            // ihre Verlet-Geschwindigkeit die untere Öffnung weiter nach unten.
+            const drag=this.friction.copy(this.ballTravel);
+            drag.addScaledVector(this.direction.subVectors(A,prev[a]),t-1);
+            drag.addScaledVector(this.direction.subVectors(B,prev[b]),-t);
+            drag.addScaledVector(n,-drag.dot(n));
+            drag.clampLength(0,.52*correction);
+            A.addScaledVector(drag,wa);B.addScaledVector(drag,wb);
+            this.center.addScaledVector(drag,-ballInv);
+          }
           pressure+=depth;
         }
       }
@@ -105,7 +223,7 @@ class CordNet {
   update(dt){
     if(dt<=0)return;
     const by=ball.y-rimHeight();
-    const near=by<.18&&by>-.68&&ball.x*ball.x+ball.z*ball.z<.39*.39;
+    const near=!!ball.free?.inNet||by<.18&&by>-.68&&ball.x*ball.x+ball.z*ball.z<.39*.39;
     if(!near&&this.quiet>=1.6){this.contact=0;return;}
     const start=performance.now(),h=1/120;
     this.ballPos.set(ball.x,by,-ball.z).applyQuaternion(this.rimInverse.copy(rimG.quaternion).invert());
@@ -118,21 +236,45 @@ class CordNet {
       this.elapsed-=h;
       this.center.lerpVectors(this.lastBall,this.ballPos,clamp(1-this.elapsed/dt,0,1));
       const f=ball.free;
-      if(f?.inNet){
-        f.vy-=BALLF.g*h;ball.y+=f.vy*h;ball.spin-=11*h;
+      const coupled=f?.inNet&&!(f.netDelay>0);
+      if(f?.netDelay>0)f.netDelay=Math.max(0,f.netDelay-h);
+      if(coupled){
+        if(f.entry){
+          const s=f.entry.motion;
+          s.x=ball.x;s.y=ball.y-rimHeight();s.z=ball.z;
+          s.vx=f.vx;s.vy=f.vy;s.vz=f.vz;
+          const hits=moveAtRim(s,h,BALLF.g,rimFrame());
+          if(hits){s.hits+=hits;sfx.rim();rimHit();}
+          ball.x=s.x;ball.y=s.y+rimHeight();ball.z=s.z;
+          f.vx=s.vx;f.vy=s.vy;f.vz=s.vz;
+        }else{
+          ball.x+=f.vx*h;ball.z+=f.vz*h;
+          f.vy-=BALLF.g*h;ball.y+=f.vy*h;
+        }
+        ball.spin-=11*h;
+        this.ballTravel.set(f.vx*h,f.vy*h,-f.vz*h).applyQuaternion(this.rimInverse);
         this.center.set(ball.x,ball.y-rimHeight(),-ball.z).applyQuaternion(this.rimInverse);
-      }else if(dropping&&f){
+        this.predicted.copy(this.center);
+      }else if(dropping&&f&&!f.inNet){
         bounceBall(f,h);
         this.center.set(ball.x,ball.y-rimHeight(),-ball.z).applyQuaternion(this.rimInverse);
       }
-      const load=this.step(h,(LITE||!FX.on)?4:6,near);
+      const load=this.step(h,(LITE||!FX.on)?4:6,near,coupled);
       pressure+=load;
-      if(f?.inNet){
-        // Aufwärtsimpuls nur solange die Schnüre tatsächlich weggedrückt werden.
-        if(load>0)f.vy=Math.min(-.65,f.vy+Math.min(62*h,load*4));
-        if(ball.y<rimHeight()-.46-BALL_RADIUS){
-          f.inNet=false;f.vx=rand(-.65,.65);f.vz=-1.65;
+      if(coupled){
+        const correction=this.delta.subVectors(this.center,this.predicted).applyQuaternion(rimG.quaternion);
+        ball.x+=correction.x;ball.y+=correction.y;ball.z-=correction.z;
+        f.vx+=correction.x/h;f.vy+=correction.y/h;f.vz-=correction.z/h;
+        if(f.entry){
+          const flight=f.entry,s=flight.motion;
+          if(ball.y>rimHeight()&&f.vy>0){
+            Object.assign(s,{x:ball.x,y:ball.y-rimHeight(),z:ball.z,vx:f.vx,vy:f.vy,vz:f.vz,inside:false});
+            ball.fl=flight;ball.free=null;
+          }else if(ball.y<rimHeight()-BALL_RADIUS-.025){
+            f.entry=null;f.afterScore=()=>flight.end?.(true,s.hits);score();
+          }
         }
+        if(ball.y<rimHeight()-.46-BALL_RADIUS)f.inNet=false;
       }
       steps++;
     }

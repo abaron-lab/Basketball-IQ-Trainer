@@ -499,7 +499,8 @@ function poseGLB(p,dt){
   // Arme: Ziele in Spielkoordinaten (x, y, z) relativ zur Blickrichtung
   const loc=(sx,y,f)=>[p.x+lx*sx+fx*f,y,p.z+lz*sx+fz*f];
   const T=[null,null];let track=false;
-  const onBall=sd=>[ball.x+lx*sd*.16-fx*.03,ball.y-.02,ball.z+lz*sd*.16-fz*.03];
+  const wristReach=BALL_RADIUS+.038;
+  const onBall=sd=>[ball.x+lx*sd*wristReach-fx*.03,ball.y-.02,ball.z+lz*sd*wristReach-fz*.03];
   if(A&&A.k==='block'||p.armsUp>0&&(def||!has('shot'))){T[0]=loc(-.24,2.2+jy,.18);T[1]=loc(.24,2.2+jy,.18);}
   else if(A&&A.k==='shoot'){if(ball.owner===p){track=true;T[sb>0?1:0]=[ball.x-fx*.08,ball.y-.1,ball.z-fz*.08];T[sb>0?0:1]=onBall(-sb);}
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
@@ -512,7 +513,7 @@ function poseGLB(p,dt){
   else if(ball.owner===p&&ball.hold){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
   else if(ball.owner===p){
     track=true;const i=sb>0?1:0;
-    T[i]=[ball.x,Math.max(ball.y+.16,.67),ball.z];
+    T[i]=[ball.x,Math.max(ball.y+wristReach,.67),ball.z];
     let nearest=2;
     for(const q of players)if(q.team!==p.team)nearest=Math.min(nearest,Math.hypot(q.x-p.x,q.z-p.z));
     const pressure=smooth(clamp((1.85-nearest)/1.08,0,1));
@@ -575,7 +576,7 @@ function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShad
 const ballTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#e0661c';g.fillRect(0,0,w,h);for(let i=0;i<1400;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.strokeStyle='#1d0c02';g.lineWidth=5;g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.moveTo(w/4,0);g.lineTo(w/4,h);g.moveTo(w*3/4,0);g.lineTo(w*3/4,h);g.stroke();
   g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*2)*h*.38);g.stroke();});
-const BALL_RADIUS=.122;
+const BALL_RADIUS=.113; // Größe 5, Umfang 71 cm
 const ballMesh=new T3.Mesh(new T3.SphereGeometry(BALL_RADIUS,28,20),new T3.MeshStandardMaterial({map:ballTex,roughness:.65}));ballMesh.castShadow=true;scene.add(ballMesh);
 const ball={x:0,y:1,z:0,owner:null,hold:false,fl:null,free:null,spin:0,lastSpin:0,spinAxis:new T3.Vector3(1,0,0)};
 
