@@ -86,7 +86,7 @@ if args.render:
     cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=2.38
     bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.013))
     floor=bpy.data.materials.new('Studio floor');floor.diffuse_color=(.19,.25,.31,1);floor.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=floor.diffuse_color;bpy.context.object.data.materials.append(floor)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=.113,segments=32,ring_count=16)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=.122,segments=32,ring_count=16)
     prop=bpy.context.object;prop.name='Vorschau-Ball'
     leather=bpy.data.materials.new('Ballleder');leather.diffuse_color=(.78,.175,.038,1);leather.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=leather.diffuse_color;prop.data.materials.append(leather)
     rgba=lambda rgb:(*rgb,1)

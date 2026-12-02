@@ -184,7 +184,7 @@ class Player:
                         ball=world(hand).inverted()@center
                         near=min((closest_point_on_tri(ball,*tri) for tri in palm),key=lambda p:(p-ball).length_squared)
                         gap=(near-ball).length
-                        push=max(0,.113/MODEL_SCALE+.001-gap)
+                        push=max(0,.122/MODEL_SCALE+.001-gap)
                         if push>0:
                             target=H+qh@((near-ball).normalized()*push)
                             axis=(target-U).normalized()
