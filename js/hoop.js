@@ -173,7 +173,7 @@ class CordNet {
     const ballInv=coupled ? .11 : 0;
     for(let k=0;k<iterations;k++){
       for(let j=0;j<this.edges.length;j++){
-        const edge=this.edges[j],a=edge[0],b=edge[1],A=p[a],B=p[b];
+        const edge=this.edges[k%2?this.edges.length-1-j:j],a=edge[0],b=edge[1],A=p[a],B=p[b];
         d.subVectors(B,A);
         const length2=d.lengthSq(),limit=edge[2]*1.012;
         if(length2>limit*limit){
@@ -186,13 +186,13 @@ class CordNet {
           const n=this.offset.subVectors(this.center,A);
           const t=clamp(n.dot(d)/(d.lengthSq()||1),0,1);
           n.multiplyScalar(-1).addScaledVector(d,t);
-          const r=BALL_RADIUS+.0025,dist2=n.lengthSq();
+          const r=BALL_RADIUS+.006,dist2=n.lengthSq();
           if(dist2>=r*r||dist2<1e-14)continue;
           const wa=(1-t)*this.free[a],wb=t*this.free[b],weight=wa*(1-t)+wb*t;
           if(weight<.02)continue;
           const distance=Math.sqrt(dist2),depth=r-distance;
           n.multiplyScalar(1/distance);
-          const correction=depth/(weight+ballInv);
+          const correction=Math.min(.025,depth/(weight+ballInv));
           A.addScaledVector(n,wa*correction);B.addScaledVector(n,wb*correction);
           if(coupled){
             this.center.addScaledVector(n,-ballInv*correction);
@@ -276,12 +276,16 @@ class CordNet {
         bounceBall(f,h);
         this.center.set(ball.x,ball.y-rimHeight(),-ball.z).applyQuaternion(this.rimInverse);
       }
-      const load=this.step(h,(LITE||!FX.on)?4:6,near,coupled);
+      const load=this.step(h,(LITE||!FX.on)?5:8,near,coupled);
       pressure+=load;
       if(coupled){
         const correction=this.delta.subVectors(this.center,this.predicted).applyQuaternion(rimG.quaternion);
         ball.x+=correction.x;ball.y+=correction.y;ball.z-=correction.z;
         f.vx+=correction.x/h;f.vy+=correction.y/h;f.vz-=correction.z/h;
+        // Die gegenüberliegende Netzwand nimmt seitlichen Schwung auf.
+        // Der Druck am Seil bestimmt die Dämpfung auch beim schrägen Einwurf.
+        const lateral=Math.exp(-Math.min(load,.16)*8);
+        f.vx*=lateral;f.vz*=lateral;
         if(f.entry){
           const flight=f.entry,s=flight.motion;
           if(ball.y>rimHeight()&&f.vy>0){
