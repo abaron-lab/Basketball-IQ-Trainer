@@ -384,7 +384,8 @@ function updTrail(dt){if(ball.fl&&ball.fl.shot){trailAcc+=dt;if(trailAcc>.018){t
 const BALLF={g:9.81,e:.76,fr:.82,vmax:8.3,r:BALL_RADIUS,roll:1.1,wx:9.6,wz0:-26,wz1:3.6};
 function bounceBall(f,dt){const F=BALLF;
   const by=ball.y-rimHeight();
-  if(cordNet&&Math.abs(by)<.16+(Math.abs(f.vy)+F.g*dt)*dt&&Math.hypot(ball.x,ball.z)<.4+Math.hypot(f.vx,f.vz)*dt){
+  const nearBoard=Math.abs(ball.z-.375)<.14+Math.abs(f.vz)*dt&&Math.abs(ball.x)<1.1&&by>-.35&&by<1.1;
+  if(cordNet&&(nearBoard||Math.abs(by)<.16+(Math.abs(f.vy)+F.g*dt)*dt&&Math.hypot(ball.x,ball.z)<.4+Math.hypot(f.vx,f.vz)*dt)){
     const s={x:ball.x,y:by,z:ball.z,vx:f.vx,vy:f.vy,vz:f.vz},r=rimFrame();
     let hits=0;
     for(let left=dt;left>1e-8;left-=1/240)hits+=moveAtRim(s,Math.min(left,1/240),F.g,r);

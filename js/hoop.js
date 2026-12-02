@@ -6,17 +6,27 @@ function rimFrame(){
   Object.assign(ringFrame,{x:ringUp.x,y:ringUp.y,z:-ringUp.z,r:cordNet ? .234 : .225,tube:cordNet ? .009 : .018});
   return ringFrame;
 }
+// Glasscheibe in Spielkoordinaten, relativ zur Ringmitte (1,80 × 1,05 m).
+function boardImpact(s,dx,dy,dz){
+  if(!dz)return 1;
+  const front=dz>0, plane=front?.36-BALL_RADIUS:.39+BALL_RADIUS;
+  const t=(plane-s.z)/dz;
+  if(t<0||t>=1)return 1;
+  const x=s.x+dx*t,y=s.y+dy*t;
+  return Math.abs(x)<=.90&&y>=-.15&&y<=.90?t:1;
+}
 // Conservative advancement along the chord. The distance to the expanded torus
 // is a lower bound on travel to impact, including grazing and high-speed shots.
 function moveAtRim(s,h,g,r){
   let hits=0;
   for(let impact=0;impact<4&&h>1e-8;impact++){
     const dx=s.vx*h,dy=(s.vy-.5*g*h)*h,dz=s.vz*h;
+    const board=boardImpact(s,dx,dy,dz);
     let u=0;
     if(Math.min(s.y,s.y+dy)>.16||Math.max(s.y,s.y+dy)<-.16||
         Math.hypot(s.x,s.z)>.4+Math.hypot(dx,dz))u=1;
     const length=Math.hypot(dx,dy,dz);
-    while(u<1){
+    while(u<board){
       const x=s.x+dx*u,y=s.y+dy*u,z=s.z+dz*u;
       const axial=x*r.x+y*r.y+z*r.z,px=x-axial*r.x,py=y-axial*r.y,pz=z-axial*r.z;
       const radius=Math.hypot(px,py,pz),dist=Math.hypot(radius-r.r,axial);
@@ -36,6 +46,11 @@ function moveAtRim(s,h,g,r){
       }
       h*=1-u;
       break;
+    }
+    if(board<1&&u>=board){
+      s.x+=dx*board;s.y+=dy*board;s.z+=dz*board-Math.sign(dz)*.0001;
+      s.vy=(s.vy-g*h*board)*.9;s.vx*=.9;s.vz*=-.48;
+      s.boards=(s.boards||0)+1;h*=1-board;continue;
     }
     if(u>=1){s.x+=dx;s.y+=dy;s.z+=dz;s.vy-=g*h;break;}
   }
