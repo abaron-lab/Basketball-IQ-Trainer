@@ -50,7 +50,15 @@ CAPTURE = """([age,kind])=>{
     const x=kind==='leger-links'?-.6:.6;
     Hd.x=x;Hd.z=-.9;setPath(Hd,[[0,x,-.9],[2,x,-.9]]);
     layShot(Hd,()=>{});
-  }else shootFrom(Hd,kind!=='ring-aus',()=>{},kind==='ring-ein');
+  }else{
+    // Wie im Spiel: erst der Anlauf, geworfen wird von der Position im Entscheidungsmoment.
+    beginApproach();
+    window.__ffUntil(()=>G.phase==='decide',15,1/120);
+    if(G.phase!=='decide')throw Error('Entscheidung fehlt');
+    Object.assign(G,{phase:'outcome',ts:1,slowT:0,timers:[]});
+    const d=Math.hypot(Hd.x,Hd.z);if(d<3||d>7.5)throw Error('Wurfdistanz '+d.toFixed(2));
+    shootFrom(Hd,kind!=='ring-aus',()=>{},kind==='ring-ein');
+  }
   take(()=>ball.fl?.motion&&ball.fl.motion.vy<0&&ball.y<rimHeight()+.28);
   if(kind==='ring-ein'||kind==='ring-aus')take(()=>NET.rim>.8);
   if(kind==='ring-aus'){
