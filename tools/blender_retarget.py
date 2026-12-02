@@ -19,8 +19,17 @@ def read_glb(data):
     return json.loads(data[20:20+n]), data[28+n:]
 
 
+def historic_glb():
+    """Altes player.glb mit den fertigen Clips aus der Git-Historie (braucht einen vollständigen Checkout)."""
+    try:
+        return subprocess.check_output(['git', 'cat-file', 'blob', SOURCE], cwd=ROOT, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError:
+        raise SystemExit(f'Historisches player.glb ({SOURCE[:10]}) fehlt in der Git-Historie. '
+                         'Flacher Checkout? Erst "git fetch --unshallow" ausführen, dann neu starten.')
+
+
 def reference():
-    return read_glb(subprocess.check_output(['git', 'cat-file', 'blob', SOURCE], cwd=ROOT))
+    return read_glb(historic_glb())
 
 
 def rest_frames(doc):

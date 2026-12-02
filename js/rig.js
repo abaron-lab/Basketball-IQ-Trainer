@@ -136,11 +136,18 @@ function makeRig(team,num,look){
 // Einmal geladen über GLTFLoader (Modul am Ende der Seite), jeder Spieler bekommt einen Klon (SkeletonUtils.clone)
 // mit eigenem AnimationMixer. Beine und Körper kommen aus den Clips, die Arme greifen per IK zum Ball,
 // der Kopf schaut zum Ball. Ohne Datei/Netz oder mit ?rig=alt bleiben die alten Figuren (makeRig/poseP).
-const GLB={ok:false,want:!/[?&]rig=alt\b/.test(location.search)};
-window.initGLB=function(GLTFLoader,skClone){
+// GLB.s = Maßstab der Figur (Knoten „Rig“ im GLB, aus tools/blender_retarget.py MODEL_SCALE). Schrittlänge und Fußkontakte
+// der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
+const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
+window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
   if(!GLB.want||GLB.ok)return;
-  new GLTFLoader().load('player.glb',g=>{
-    if(!g.scene.getObjectByName('Near_jersey'))return; // Übergang von einem älteren Offline-Cache
+  new GLTFLoader().load(url,g=>{
+    // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
+    if(!g.scene.getObjectByName('Near_jersey')){
+      if(url==='player.glb')window.initGLB(GLTFLoader,skClone,'player.glb?neu='+Date.now());
+      else console.warn('player.glb veraltet, alte Figuren');
+      return;}
+    GLB.s=g.scene.getObjectByName('Rig')?.scale.y||1;
     preparePlayer(g.scene);GLB.src=g.scene;GLB.clips={};g.animations.forEach(a=>GLB.clips[a.name]=a);GLB.clone=skClone;GLB.ok=true;
     // Oberkörper-Fassungen von Pass und Fangen: Im Laufen laufen die Beine weiter
     // Dribbeln im Gehen: nur der Oberkörper aus dem Dribbel-Clip, die Beine laufen mit (sonst schleifen die Füße)
@@ -255,7 +262,7 @@ function makeGLBRig(team,num,look){
   const head=anchor(B.head),chest=anchor(B.spine003),crown=new T3.Object3D();
   const hairstyle=body.getObjectByName(hair).geometry;
   if(!hairstyle.boundingBox)hairstyle.computeBoundingBox();
-  crown.position.copy(head.worldToLocal(_v1.set(0,.91*hairstyle.boundingBox.max.y,0)));
+  crown.position.copy(head.worldToLocal(_v1.set(0,GLB.s*hairstyle.boundingBox.max.y,0)));
   head.add(crown);
   const mx=new T3.AnimationMixer(body),A={};
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
@@ -303,7 +310,8 @@ function ik2(a,T,pole,w){
 // Zwei-Knochen-IK zieht das Bein dorthin, der Fuß behält die Drehung aus dem Clip. Wird der Abstand zu groß,
 // entlastet ein kleiner Schritt den Fuß, während das andere Bein trägt.
 // Nach dem Abheben baut sich der Abstand in einer S-Kurve ab (FOOT.rel Sekunden).
-const FOOT={flat:.123,toe:.0455,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
+// flat/toe/ground/swing in Metern der unskalierten Clips, im Gebrauch mal GLB.s
+const FOOT={flat:.135,toe:.05,groundF:.105,groundT:.025,swing:.104,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
 const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fPole=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
 function footIK(p,r,c,dt,s,busy){
   if(!r.legs)r.legs=['L','R'].map(k=>({k,up:r.B['thigh'+k],lo:r.B['shin'+k],hand:r.B['foot'+k],toe:r.B['toe'+k]}));
@@ -322,13 +330,13 @@ function footIK(p,r,c,dt,s,busy){
     if(f.px!==undefined&&dt>0){const vx=(lo.x-f.px)/dt,vz=(lo.z-f.pz)/dt,q=1-Math.exp(-dt*30);f.vx=lerp(f.vx||0,vx,q);f.vz=lerp(f.vz||0,vz,q);}
     f.px=lo.x;f.pz=lo.z;
     const along=bs>.3?(f.vx*bx+f.vz*bz)/bs:Math.hypot(f.vx||0,f.vz||0),swing=along>(bs>.3?.45:.6);
-    const flat=!swing&&_fA.y<FOOT.flat&&_fT.y<FOOT.toe,toe=!swing&&!flat&&_fT.y<FOOT.toe*.8,m=flat?'f':toe?'t':'';
+    const flat=!swing&&_fA.y<FOOT.flat*GLB.s&&_fT.y<FOOT.toe*GLB.s,toe=!swing&&!flat&&_fT.y<FOOT.toe*GLB.s*.8,m=flat?'f':toe?'t':'';
     const P=flat?_fA:_fT;
     if(f.st>=0){ // kleiner Schritt: Abstand weich auf null, Fuß im Bogen
       f.st+=dt/FOOT.stepT;const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
       if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;}}
     else if(m){
-      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?.0955:.0228)*r.root.scale.y);f.m=m;}
+      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?FOOT.groundF:FOOT.groundT)*GLB.s*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
       if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
@@ -339,7 +347,7 @@ function footIK(p,r,c,dt,s,busy){
       f.rt=Math.min(1,f.rt+dt/FOOT.rel);const e=1-f.rt*f.rt*(3-2*f.rt);f.ox=f.rx*e;f.oz=f.rz*e;}
     // Schwungbein, das im Clip-Gemisch über den Boden schleift (Überblenden, flacher Seitschritt): etwas anheben
     f.h=lerp(f.h||0,swing?FOOT.lift*.8*clamp((along-.3)/1.2,0,1):0,1-Math.exp(-dt*18));
-    const lift=(f.st>=0?FOOT.lift*Math.sin(Math.PI*Math.min(1,f.st)):0)+Math.max(0,f.h-Math.max(0,_fA.y-.095));
+    const lift=(f.st>=0?FOOT.lift*Math.sin(Math.PI*Math.min(1,f.st)):0)+Math.max(0,f.h-Math.max(0,_fA.y-FOOT.swing*GLB.s));
     const ground=m&&f.st<0&&!busy?clamp((f.groundY??P.y)-P.y,-.055,.055):0;
     if(Math.abs(f.ox)+Math.abs(f.oz)+lift+Math.abs(ground)<.002)continue;
     // Ziel des Knöchels; Knie bleibt in seiner Ebene (Pole vor dem Knie)
@@ -404,7 +412,7 @@ function poseGLB(p,dt){
   yawT*=1-slideWeight;
   // Am Standbein entscheidet der zurückgelegte Seitenweg über die Clip-Phase.
   const sideTravel=(p.x-p.startX)*lx+(p.z-p.startZ)*lz;
-  c.slidePhase=((c.slidePhase||0)+sideTravel/(.64*.91))%1;
+  c.slidePhase=((c.slidePhase||0)+sideTravel/(.64*GLB.s))%1;
   const phase=(c.slidePhase+1)%1;
   c.bk=lerp(c.bk||0,c.bm||0,1-Math.exp(-dt*8));
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
@@ -418,7 +426,7 @@ function poseGLB(p,dt){
   const driving=kickComparison?.version!=='before'&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
   // Beim langsamen Andribbeln mischt der Gehclip mit der Grundstellung:
   // Seine kürzeren Schritte brauchen entsprechend weniger Weg pro Zyklus.
-  const stride=.91*(sl>.001?sw/sl:STRIDE.walk);
+  const stride=GLB.s*(sl>.001?sw/sl:STRIDE.walk);
   // Weg, den die Figur in diesem Bild wirklich zurücklegt (p.spd ist geglättet und hinkt hinterher)
   const distance=driving||p.path&&dt>0?(p.travel||0):dt*s;
   r.ph=(r.ph+distance/(driving?stride*Math.max(.35,sl):stride))%1;

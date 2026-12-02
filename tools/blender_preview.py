@@ -9,8 +9,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from blender_retarget import ROOT, SOURCE, read_glb, reference
-import subprocess
+from blender_retarget import ROOT, read_glb, reference, historic_glb
 
 parser=argparse.ArgumentParser()
 for flag in ('reference','render','cpu','quick'):
@@ -19,7 +18,7 @@ args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv els
 dest=ROOT/'shots/blender'
 dest.mkdir(exist_ok=True,parents=True)
 old=args.reference
-data=subprocess.check_output(['git','cat-file','blob',SOURCE],cwd=ROOT) if old else (ROOT/'player.glb').read_bytes()
+data=historic_glb() if old else (ROOT/'player.glb').read_bytes()
 g,buf=read_glb(data)
 def values(i):
     a=g['accessors'][i];v=g['bufferViews'][a['bufferView']]
