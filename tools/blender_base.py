@@ -53,7 +53,7 @@ def rebind(skin,lod,asset,rig,original):
     bm=bmesh.new();bm.from_mesh(source.data)
     # Discard covered hips, feet and the source head before simplification.
     # Boundaries sit inside jersey, shorts and socks.
-    inside=lambda v: (.243<v.co.z<.64 or 1.275<v.co.z<1.547)
+    inside=lambda v: (.16<v.co.z<.64 or 1.275<v.co.z<1.547)
     bmesh.ops.delete(bm,geom=[v for v in bm.verts if not inside(v)],context='VERTS')
     bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.00005)
     bm.to_mesh(source.data);bm.free()

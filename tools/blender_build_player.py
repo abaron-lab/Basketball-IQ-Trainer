@@ -201,8 +201,13 @@ def build(lod):
         shorts.loft(22 if not lod else 14,[(.547,.084,.093,0),(.558,.085,.094,0),(.56,.085,.094,0),(.57,.085,.094,0),(.572,.084,.094,0),(.64,.082,.097,0),(.75,.084,.104,0),(.82,.085,.11,.14),(.89,.088,.12,.69),(.94,.088,.12,1),(.977,.088,.12,1),(.984,.088,.12,1),(1.007,.086,.117,1)],hose)
         def stocking(row,a,i):
             y,w,d=row
-            return (sign*.089+w*sin(a),y,-.025+.006*clamp((y-.10)/.17)+(d+.004)*cos(a)),shin,(1,0),((.58 if .247<y<.268 else 1),1,1),ZERO
-        sock.loft(16 if not lod else 10,[(.086,.043,.046),(.16,.047,.049),(.235,.051,.056),(.249,.052,.057),(.254,.052,.057),(.261,.052,.057),(.266,.052,.057),(.277,.052,.057)],stocking)
+            # Follow the swept calf, then bend with the shoe below the ankle.
+            rise=clamp((y-.14)/.17)
+            center_x=sign*(.089+.007*rise)
+            center_z=-.025-.030*rise
+            influence=weights(y,[(.10,foot),(.187,shin)])
+            return (center_x+w*sin(a),y,center_z+d*cos(a)),influence,(1,0),((.58 if .28<y<.301 else 1),1,1),ZERO
+        sock.loft(16 if not lod else 10,[(.074,.039,.043),(.12,.044,.048),(.17,.045,.049),(.23,.049,.054),(.282,.058,.062),(.293,.059,.063),(.306,.06,.065),(.316,.061,.065)],stocking)
         def sneaker(row,a,i):
             y,w,front,back,mask=row
             c=cos(a);s=sin(a)
