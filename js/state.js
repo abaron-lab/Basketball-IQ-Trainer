@@ -410,7 +410,7 @@ function advanceShotFlight(f,dt){
     ball.x=s.x;ball.y=rimHeight()+s.y;ball.z=s.z;ball.spin-=11/240;
     f.t=Math.min(f.d,s.time);
     if(s.hits>hits){
-      sfx.rim();rimHit();G.slowT=Math.max(G.slowT,.35);
+      sfx.rim();rimHit();if(G.phase==='outcome')G.slowT=Math.max(G.slowT,.35);
       // Fest terminierter Rebound im Anlauf beginnt am ersten Stahlkontakt.
       if(f.make===undefined){ball.fl=null;f.end?.();return;}
     }
