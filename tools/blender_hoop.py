@@ -2,6 +2,7 @@
 import json
 import math
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -74,7 +75,11 @@ def bake_map(mat, name, rgb, normal=False):
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:,:,:3] = rgb
     image.pixels.foreach_set(rgba.ravel())
-    image.pack()
+    with tempfile.TemporaryDirectory() as tmp:
+        image.file_format = 'PNG' if normal else 'JPEG'
+        image.filepath_raw = str(Path(tmp) / ('normal.png' if normal else 'leder.jpg'))
+        image.save()
+        image.pack()
     tree = mat.node_tree
     tex = tree.nodes.new('ShaderNodeTexImage')
     tex.image = image
@@ -115,12 +120,15 @@ def ball():
     dist2 = ((cell%1-.5-shift[:,:,0])**2 + ((v*rows)%1-.5-shift[:,:,1])**2)
     grain = np.maximum(0,1-dist2/.16)**2
     color = np.array([.145,.080,.045]) + ink[:,:,None]*np.array([.65,.32,.073])
-    bake_map(mat,'Acht Lederfelder',color + (ink*grain*.015)[:,:,None])
+    bake_map(mat,'Acht Lederfelder',color)
     height = .011*ink + .0022*ink*grain
     dx = (np.roll(height,-1,1)-np.roll(height,1,1))*512/(4*np.pi*np.maximum(c,.075))
     dy = np.gradient(height,axis=0)*512/np.pi
     n = np.stack((-dx,-dy,np.ones_like(dx)),axis=-1)
-    bake_map(mat,'Rillen und Lederkorn',.5+.5*n/np.linalg.norm(n,axis=-1,keepdims=True),True)
+    n /= np.linalg.norm(n,axis=-1,keepdims=True)
+    n = n.reshape(256,2,256,2,3).mean(axis=(1,3))
+    normal = .5+.5*n/np.linalg.norm(n,axis=-1,keepdims=True)
+    bake_map(mat,'Rillen und Lederkorn',np.round(normal*63)/63,True)
     export('ball')
     portrait('ball', (0,0,0), (1.7,-4,1.3), 2.55)
 
