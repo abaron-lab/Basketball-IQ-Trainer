@@ -205,6 +205,10 @@ def net():
         for i in range(12):
             a = (i + .5*(row%2))*math.tau/12
             radius = .234 - .103*math.sin(row/5*math.pi/2)
+            # Die vorletzte Knotenreihe gibt beim Swish nach. Die offenen
+            # Schnurenden darunter spreizen sich wieder auf 13,1 cm Radius.
+            if row == 4:
+                radius -= .018
             nodes.append(Vector((radius*math.cos(a),radius*math.sin(a),-.018-.42*row/5)))
     def ring(a,b,t,offsets):
         start = len(verts)

@@ -68,5 +68,15 @@ run(0,0,height-.15,.3,.28,true,false,f=>{
   ball.fl=null;f.netAge=.599;
   ball.free={vx:0,vy:0,vz:0,inNet:true,entry:f,flight:f};
 });
+// Mittiger Swish ohne seitlichen Anflug: Kontakt, freier Austritt, Nachschwingen.
+Object.assign(ball,{fl:null,x:0,z:0,y:height,free:{vx:0,vy:-4,vz:0,inNet:true}});
+cordNet.p.forEach((v,i)=>{v.copy(cordNet.rest[i]);cordNet.prev[i].copy(v);});
+rimG.rotation.set(0,0,0);
+let pressure=0;
+for(let i=0;i<72&&ball.free.inNet;i++){
+  cordNet.update(1/120);pressure=Math.max(pressure,cordNet.contact);
+}
+assert.ok(!ball.free.inNet&&pressure>0);
+assert.ok(cordNet.p.some((v,i)=>v.distanceTo(cordNet.rest[i])>.005));
 console.log(count+' Würfe mit gezählten score- und end-Aufrufen');
 `,context);
