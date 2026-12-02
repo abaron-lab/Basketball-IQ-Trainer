@@ -55,7 +55,10 @@ function stepShot(s,dt,r){
   const before=s.y;
   const hits=moveAtRim(s,dt,s.hits?BALLF.g:s.gravity,r);
   s.hits+=hits;s.time+=dt;
-  if(hits&&s.vy>.8)s.bouncedUp=true;
+  if(hits&&s.vy>.8){
+    s.bouncedUp=true;
+    if(s.bank)s.vy=Math.min(s.vy,2.8); // Gesteuerter Ring-Ein: Scheitel höchstens 40 cm über Kontakt.
+  }
   if(before>=0&&s.y<=0)s.inside=Math.hypot(s.x,s.z)<r.r-r.tube;
   // Erst wenn die ganze Kugel unter dem Rohr ist, steht der Treffer fest.
   if(s.y<-(BALL_RADIUS+r.tube+.02)&&s.vy<0)return s.inside?'score':'miss';
@@ -86,7 +89,8 @@ function chooseShot(f,make,bank){
   }
   if(bank){
     for(let i=0;i<=100;i++){
-      const shot=launch(.19+i*.002),trial=forecast(shot);
+      const shot=launch(.19+i*.002);shot.bank=true;
+      const trial=forecast(shot);
       if(trial.result==='score'&&trial.bounced)return shot;
     }
   }
@@ -99,7 +103,7 @@ function chooseShot(f,make,bank){
 }
 // Nur zur Korrektur einer abweichenden Bahn: erst über das Rohr heben,
 // dort nach innen bzw. außen führen und anschließend senkrecht fallen lassen.
-function guideShot(s,make,h){
+function guideShot(s,make){
   const radius=Math.hypot(s.x,s.z),target=make?0:.46;
   const safe=make?radius<.045:radius>.405;
   if(s.y>.19||safe){

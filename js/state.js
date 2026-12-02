@@ -411,6 +411,9 @@ function releaseShot(f){
   if(made){
     ball.x=0;ball.z=0;ball.y=rimHeight()-.46-BALL_RADIUS;
     if(!f.scored){f.scored=true;score();}
+  }else if(Math.hypot(ball.x,ball.z)<.41){
+    const angle=Math.atan2(ball.x,ball.z);
+    ball.x=.41*Math.sin(angle);ball.z=.41*Math.cos(angle);
   }
   ball.fl=null;ball.free={vx:made?0:f.motion.vx,vy:-1.6,vz:made?0:f.motion.vz};
   finishShot(f);
@@ -420,7 +423,7 @@ function advanceShotFlight(f,dt){
   f.remainder+=dt;
   while(f.remainder>=1/240){
     f.remainder-=1/240;
-    if(s.guided)guideShot(s,f.make,1/240);
+    if(s.guided)guideShot(s,f.make);
     const hits=s.hits,result=stepShot(s,1/240,r);
     ball.x=s.x;ball.y=rimHeight()+s.y;ball.z=s.z;ball.spin-=11/240;
     f.t=Math.min(f.d,s.time);
@@ -440,7 +443,7 @@ function advanceShotFlight(f,dt){
       ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:true,entry:f,flight:f,netDelay:Math.max(0,dt-f.remainder)};
       return;
     }
-    if(result&&(!s.guided||(result==='score')===f.make)){
+    if(result&&(!s.guided||(result==='score')===f.make&&(f.make||Math.hypot(s.x,s.z)>.405))){
       ball.fl=null;
       if(f.make===undefined){f.end?.();return;}
       const made=result==='score';
