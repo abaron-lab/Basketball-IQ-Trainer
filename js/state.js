@@ -402,6 +402,19 @@ function bounceBall(f,dt){const F=BALLF;
       f.vy=v*F.e;f.vx*=F.fr;f.vz*=F.fr;if(f.vy<.7)f.vy=0;}}
   else{const k=Math.exp(-dt*F.roll);f.vx*=k;f.vz*=k;if(Math.hypot(f.vx,f.vz)<.04)ball.free=null;}
   ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;}
+function finishShot(f){
+  const end=f.end;f.end=null;
+  end?.(f.make,f.motion.hits);
+}
+function releaseShot(f){
+  const made=f.make===true;
+  if(made){
+    ball.x=0;ball.z=0;ball.y=rimHeight()-.46-BALL_RADIUS;
+    if(!f.scored){f.scored=true;score();}
+  }
+  ball.fl=null;ball.free={vx:made?0:f.motion.vx,vy:-1.6,vz:made?0:f.motion.vz};
+  finishShot(f);
+}
 function advanceShotFlight(f,dt){
   const r=rimFrame(),s=f.motion;
   f.remainder+=dt;
@@ -412,25 +425,27 @@ function advanceShotFlight(f,dt){
     ball.x=s.x;ball.y=rimHeight()+s.y;ball.z=s.z;ball.spin-=11/240;
     f.t=Math.min(f.d,s.time);
     if(s.hits>hits){
+      f.firstHit??=s.time;
       sfx.rim();rimHit();if(G.phase==='outcome')G.slowT=Math.max(G.slowT,.35);
       // Fest terminierter Rebound im Anlauf beginnt am ersten Stahlkontakt.
       if(f.make===undefined){ball.fl=null;f.end?.();return;}
     }
+    if(f.make!==undefined&&s.time>=(f.firstHit??f.d)+1.5){releaseShot(f);return;}
     if(f.make!==undefined&&!s.guided&&((s.inside&&f.make===false)||
         (result==='miss'&&f.make)||s.time>f.d+.85)){
       s.guided=true;s.inside=false;continue;
     }
     if(f.make===true&&s.inside&&s.y<=0&&s.vy<0){
       ball.fl=null;
-      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:true,entry:f,netDelay:Math.max(0,dt-f.remainder)};
+      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:true,entry:f,flight:f,netDelay:Math.max(0,dt-f.remainder)};
       return;
     }
     if(result&&(!s.guided||(result==='score')===f.make)){
       ball.fl=null;
       if(f.make===undefined){f.end?.();return;}
       const made=result==='score';
-      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:made&&!!cordNet,netDelay:Math.max(0,dt-f.remainder),afterScore:()=>f.end?.(made,s.hits)};
-      if(made)score();
+      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:made&&!!cordNet,netDelay:Math.max(0,dt-f.remainder),afterScore:()=>finishShot(f),flight:f};
+      if(made){f.scored=true;score();}
       return;
     }
   }
@@ -457,6 +472,12 @@ function updBall(dt){
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(o);o.lastCos=c;}}
   else if(ball.free&&!ball.free.inNet){
     const f=ball.free;bounceBall(f,dt);
+    if(f.flight&&f.afterScore){
+      f.flight.motion.time+=dt;
+      if(f.flight.motion.time>=(f.flight.firstHit??f.flight.d)+1.5){
+        const done=f.afterScore;f.afterScore=null;done();return;
+      }
+    }
     if(f.afterScore&&ball.y<=BALLF.r){const after=f.afterScore;f.afterScore=null;after();}
   }
 }

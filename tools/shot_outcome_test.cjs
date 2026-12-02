@@ -40,6 +40,7 @@ function run(x,z,y,d,h,make,bank,alter){
     if(!make&&f.motion.inside)throw Error('Fehlwurf im Ring');
     if(calls&&i>240)break;
   }
+  if(make&&!alter)assert.ok(f.netAge>0&&f.netAge<.6,'Netzfrist bei normalem Treffer');
   assert.deepEqual([scores,calls,verdict],[+make,1,make],JSON.stringify({height,x,z,y,d,h,make,bank}));
 }
 let count=0;
@@ -50,5 +51,12 @@ for(height of [2.6,3.05])for(const distance of [.65,1.3,3,5,8])
    run(distance*Math.sin(angle),-distance*Math.cos(angle),y,lay?.3:.75+distance*.04,
      lay?.28:1.1+distance*.13,make,bank);count++;
  }
+for(const make of [true,false]){
+  run(0,-.7,height+.004,.3,.28,make,false,f=>{
+    Object.assign(f.motion,{x:.234,y:BALL_RADIUS+.009,z:0,vx:0,vy:0,vz:0,hits:1});
+    f.firstHit=0;
+  });
+}
+run(0,0,height+.001,.3,.001,true,false,f=>Object.assign(f.motion,{vx:0,vy:0,vz:0}));
 console.log(count+' Würfe mit gezählten score- und end-Aufrufen');
 `,context);

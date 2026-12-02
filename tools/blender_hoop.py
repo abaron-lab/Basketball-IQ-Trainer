@@ -193,7 +193,7 @@ def net():
     for row in range(6):
         for i in range(12):
             a = (i + .5*(row%2))*math.tau/12
-            radius = .234 - .140*math.sin(row/5*math.pi/2)
+            radius = .234 - .103*math.sin(row/5*math.pi/2)
             nodes.append(Vector((radius*math.cos(a),radius*math.sin(a),-.018-.42*row/5)))
     def ring(a,b,t,offsets):
         start = len(verts)

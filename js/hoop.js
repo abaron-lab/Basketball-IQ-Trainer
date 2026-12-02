@@ -249,12 +249,19 @@ class CordNet {
       const coupled=f?.inNet&&!(f.netDelay>0);
       if(f?.netDelay>0)f.netDelay=Math.max(0,f.netDelay-h);
       if(coupled){
+        if(f.flight){
+          const flight=f.flight;
+          flight.netAge=(flight.netAge||0)+h;flight.motion.time+=h;
+          if(flight.netAge>=.6||flight.motion.time>=(flight.firstHit??flight.d)+1.5){
+            releaseShot(flight);break;
+          }
+        }
         if(f.entry){
           const s=f.entry.motion;
           s.x=ball.x;s.y=ball.y-rimHeight();s.z=ball.z;
           s.vx=f.vx;s.vy=f.vy;s.vz=f.vz;
           const hits=moveAtRim(s,h,BALLF.g,rimFrame());
-          if(hits){s.hits+=hits;sfx.rim();rimHit();}
+          if(hits){f.entry.firstHit??=s.time;s.hits+=hits;sfx.rim();rimHit();}
           ball.x=s.x;ball.y=s.y+rimHeight();ball.z=s.z;
           f.vx=s.vx;f.vy=s.vy;f.vz=s.vz;
         }else{
@@ -281,10 +288,13 @@ class CordNet {
             Object.assign(s,{x:ball.x,y:ball.y-rimHeight(),z:ball.z,vx:f.vx,vy:f.vy,vz:f.vz,inside:false});
             ball.fl=flight;ball.free=null;
           }else if(ball.y<rimHeight()-BALL_RADIUS-.025){
-            f.entry=null;f.afterScore=()=>flight.end?.(true,s.hits);score();
+            f.entry=null;flight.scored=true;score();
           }
         }
-        if(ball.y<rimHeight()-.46-BALL_RADIUS)f.inNet=false;
+        if(ball.y<rimHeight()-.46-BALL_RADIUS){
+          f.inNet=false;
+          if(f.flight){f.afterScore=null;finishShot(f.flight);}
+        }
       }
       steps++;
     }
