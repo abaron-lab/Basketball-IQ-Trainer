@@ -83,7 +83,7 @@ function randLook(r=Math.random){const si=(r()*SKINC.length)|0;return{skin:si,ha
 const TOON_G=(()=>{const t=new T3.DataTexture(new Uint8Array([54,100,164,213,244]),5,1,T3.RedFormat);t.minFilter=t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 const toonC=new Map();
 function toonMat(m){if(!m||!m.isMeshStandardMaterial)return m;let t=toonC.get(m);if(t)return t;
-  t=new T3.MeshToonMaterial({gradientMap:TOON_G,map:m.map,emissiveMap:m.emissiveMap,alphaMap:m.alphaMap,transparent:m.transparent,alphaTest:m.alphaTest,
+  t=new T3.MeshToonMaterial({gradientMap:TOON_G,normalMap:m.normalMap,normalScale:m.normalScale,map:m.map,emissiveMap:m.emissiveMap,alphaMap:m.alphaMap,transparent:m.transparent,alphaTest:m.alphaTest,
     side:m.side,depthWrite:m.depthWrite,toneMapped:m.toneMapped,vertexColors:m.vertexColors,fog:m.fog});
   t.name=m.name;t.color=m.color;t.emissive=m.emissive;t.polygonOffset=m.polygonOffset;t.polygonOffsetFactor=m.polygonOffsetFactor;t.polygonOffsetUnits=m.polygonOffsetUnits;
   for(const k of['opacity','emissiveIntensity','visible'])Object.defineProperty(t,k,{get:()=>m[k],set:v=>{m[k]=v;},configurable:true});
@@ -141,7 +141,9 @@ function makeRig(team,num,look){
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
 window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
   if(!GLB.want||GLB.ok)return;
-  new GLTFLoader().load(url,g=>{
+  const loader=new GLTFLoader();
+  if(url==='player.glb')loadHoopKit(loader);
+  loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
       if(url==='player.glb')window.initGLB(GLTFLoader,skClone,'player.glb?neu='+Date.now());
@@ -575,5 +577,5 @@ const ballTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#e0661c';g.fillRect(0,0,w
   g.beginPath();for(let x=0;x<=w;x+=4)g.lineTo(x,h/2+Math.sin(x/w*Math.PI*2)*h*.38);g.stroke();});
 const BALL_RADIUS=.122;
 const ballMesh=new T3.Mesh(new T3.SphereGeometry(BALL_RADIUS,28,20),new T3.MeshStandardMaterial({map:ballTex,roughness:.65}));ballMesh.castShadow=true;scene.add(ballMesh);
-const ball={x:0,y:1,z:0,owner:null,hold:false,fl:null,free:null,spin:0};
+const ball={x:0,y:1,z:0,owner:null,hold:false,fl:null,free:null,spin:0,lastSpin:0,spinAxis:new T3.Vector3(1,0,0)};
 

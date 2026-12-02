@@ -355,10 +355,19 @@ function finishBallContact(){
       ball.x=lerp(ball.x,palm.x,grip);ball.y=lerp(ball.y,palm.y-BALL_RADIUS,grip);ball.z=lerp(ball.z,-palm.z,grip);
     }
   }
-  ballMesh.position.set(ball.x,ball.y,-ball.z);ballMesh.rotation.x=ball.spin;
+  ballMesh.position.set(ball.x,ball.y,-ball.z);if(cordNet){
+    ballMesh.rotateOnWorldAxis(ball.spinAxis,ball.spin-ball.lastSpin);ball.lastSpin=ball.spin;
+  }else ballMesh.rotation.x=ball.spin;
   ballMesh.visible=!!ball.fl?.shot||cam.position.distanceTo(ballMesh.position)>1.3;
 }
-function fly(to,d,h,end,o){if(o&&o.shot)sfx.release(ball.owner||shooter);ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});}
+function fly(to,d,h,end,o){if(o&&o.shot){
+    sfx.release(ball.owner||shooter);
+    // ball.spin nimmt beim Wurf ab. Oben dreht die Oberfläche zurück zum Werfer.
+    ball.spinAxis.set(ball.z-to.z,0,ball.x-to.x);
+    if(ball.spinAxis.lengthSq()<.0001)ball.spinAxis.set(-1,0,0);
+    ball.spinAxis.normalize();
+  }else ball.spinAxis.set(1,0,0);
+  ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});}
 // Leuchtspur hinter dem Ball bei Würfen
 const trail=[];{const tt=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,220,150,1)');r.addColorStop(.4,'rgba(255,140,40,.6)');r.addColorStop(1,'rgba(255,90,0,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
   for(let i=0;i<18;i++){const sp=new T3.Sprite(new T3.SpriteMaterial({map:tt,blending:T3.AdditiveBlending,depthWrite:false,transparent:true,opacity:0,toneMapped:false}));sp.scale.setScalar(.4);sp.visible=false;scene.add(sp);trail.push({sp,a:0});}}
@@ -383,8 +392,8 @@ function updBall(dt){
     ball.x=lerp(f.a.x,f.b.x,u);ball.z=lerp(f.a.z,f.b.z,u);ball.y=lerp(f.a.y,f.b.y,u)+f.h*4*u*(1-u);ball.spin+=dt*(f.shot?-11:14);
     // Landet der Flug am Boden (nach dem Korb, Fehlwurf, Block), springt der Ball von dort frei weiter (bounceBall)
     if(u>=1&&!f.receiver){ball.fl=null;if(f.b.y<.3){sfx.bounce(ball);const vy=Math.max((f.b.y-f.a.y-4*f.h)/f.d,-BALLF.vmax);
-      ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end&&f.end();}}
-  else if(ball.owner){ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
+      ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}if(f.end){if(f.shot)f.end(f);else f.end();}}}
+  else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
     if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);}
     else{ball.x=o.x+lx*o.dside*.36+fx*.3;ball.z=o.z+lz*o.dside*.36+fz*.3;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
       ball.y=.13+.84*4*phase*(1-phase);ball.spin+=dt*8;
@@ -396,6 +405,9 @@ function updBall(dt){
         if(u===1)o.drop=null;
       }
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(o);o.lastCos=c;}}
-  else if(ball.free)bounceBall(ball.free,dt);
+  else if(ball.free&&!ball.free.inNet){
+    const f=ball.free;bounceBall(f,dt);
+    if(f.afterScore&&ball.y<=BALLF.r){const after=f.afterScore;f.afterScore=null;after();}
+  }
 }
 
