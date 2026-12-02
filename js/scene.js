@@ -202,15 +202,21 @@ function updHall(dt,rdt){
     b.m.rotation.z=on*.35*Math.sin(gclock*2.4+b.ph);b.m.rotation.x=on*.25*Math.cos(gclock*2+b.ph);});
   spots.forEach((s,i)=>s.intensity=.55+on*.5*(.5+.5*Math.sin(gclock*8+i*2)));}
 // ================= Korb =================
+let cordNet=null;
 const NR=6,NS=20,netGeo=new T3.BufferGeometry();
 {const pos=new Float32Array((NR+1)*(NS+1)*3),uv=new Float32Array((NR+1)*(NS+1)*2),idx=[];
   for(let r=0;r<=NR;r++)for(let i=0;i<=NS;i++){const k=r*(NS+1)+i;uv[k*2]=i/NS*7;uv[k*2+1]=1-r/NR*1.6;
     if(r<NR&&i<NS){const a=k,b=k+1,c=k+NS+1,d=k+NS+2;idx.push(a,c,b,b,c,d);}}
   netGeo.setAttribute('position',new T3.BufferAttribute(pos,3));netGeo.setAttribute('uv',new T3.BufferAttribute(uv,2));netGeo.setIndex(idx);}
 const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0};
-function netKick(vx,vz){NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
-function rimHit(){NET.rim=1;NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
+function netKick(vx,vz){if(cordNet){cordNet.kick(vx,-vz,.11);return;}NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
+function rimHit(){NET.rim=1;if(cordNet){cordNet.kick(rand(-.55,.55),rand(-.4,.4),.15);return;}NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
 function updNet(dt,t){const N=NET;
+  if(cordNet){
+    N.rim=Math.max(0,N.rim-dt*2.2);
+    rimG.rotation.set(Math.sin(t*46)*N.rim*.06,0,Math.cos(t*39)*N.rim*.04);
+    cordNet.update(dt);return;
+  }
   if(dt>0){for(const[x,v,k,c]of[['st','stV',140,7],['bu','buV',170,9],['ox','oxV',90,5],['oz','ozV',90,5]]){N[v]+=(-k*N[x]-c*N[v])*dt;N[x]+=N[v]*dt;}
     N.wob=Math.max(0,N.wob-dt*1.2);N.rim=Math.max(0,N.rim-dt*2.2);}
   const p=netGeo.attributes.position.array;let k=0;

@@ -355,10 +355,25 @@ function finishBallContact(){
       ball.x=lerp(ball.x,palm.x,grip);ball.y=lerp(ball.y,palm.y-BALL_RADIUS,grip);ball.z=lerp(ball.z,-palm.z,grip);
     }
   }
-  ballMesh.position.set(ball.x,ball.y,-ball.z);ballMesh.rotation.x=ball.spin;
+  const vis=ball.vis;ball.vis=null;
+  ballMesh.position.set(ball.x+(vis?.x||0),ball.y+(vis?.y||0),-ball.z-(vis?.z||0));if(cordNet){
+    ballMesh.rotateOnWorldAxis(ball.spinAxis,ball.spin-ball.lastSpin);ball.lastSpin=ball.spin;
+  }else ballMesh.rotation.x=ball.spin;
   ballMesh.visible=!!ball.fl?.shot||cam.position.distanceTo(ballMesh.position)>1.3;
 }
-function fly(to,d,h,end,o){if(o&&o.shot)sfx.release(ball.owner||shooter);ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});}
+function fly(to,d,h,end,o){if(o&&o.shot){
+    sfx.release(ball.owner||shooter);
+    // ball.spin nimmt beim Wurf ab. Oben dreht die Oberfläche zurück zum Werfer.
+    ball.spinAxis.set(ball.z-to.z,0,ball.x-to.x);
+    if(ball.spinAxis.lengthSq()<.0001)ball.spinAxis.set(-1,0,0);
+    ball.spinAxis.normalize();
+  }else ball.spinAxis.set(1,0,0);
+  ball.pass=null;ball.owner=null;ball.hold=false;ball.free=null;ball.fl=Object.assign({a:{x:ball.x,y:ball.y,z:ball.z},b:to,d,h,t:0,end},o||{});
+  if(o?.shot&&cordNet&&!o.legacy){
+    ball.fl.motion=o.make===undefined?shotLaunch(to,d,h):chooseShot(ball.fl,o.make,o.bank);
+    ball.fl.remainder=0;
+  }
+}
 // Leuchtspur hinter dem Ball bei Würfen
 const trail=[];{const tt=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,220,150,1)');r.addColorStop(.4,'rgba(255,140,40,.6)');r.addColorStop(1,'rgba(255,90,0,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
   for(let i=0;i<18;i++){const sp=new T3.Sprite(new T3.SpriteMaterial({map:tt,blending:T3.AdditiveBlending,depthWrite:false,transparent:true,opacity:0,toneMapped:false}));sp.scale.setScalar(.4);sp.visible=false;scene.add(sp);trail.push({sp,a:0});}}
@@ -367,8 +382,19 @@ function updTrail(dt){if(ball.fl&&ball.fl.shot){trailAcc+=dt;if(trailAcc>.018){t
   trail.forEach(t=>{if(!t.sp.visible)return;t.a-=dt*2.4;if(t.a<=0){t.sp.visible=false;return;}t.sp.material.opacity=t.a;t.sp.scale.setScalar(.12+t.a*.4);});}
 // Freier Ball: Schwerkraft, Aufprall mit Energieverlust (Basketball springt aus 1,8 m etwa 1,2 m hoch), danach rollen.
 // Banden hinter Grundlinie und Seitenlinien werfen ihn zurück, damit er nicht durch die Zuschauer rollt.
-const BALLF={g:9.81,e:.76,fr:.82,vmax:8.3,r:.13,roll:1.1,wx:9.6,wz0:-26,wz1:3.6};
-function bounceBall(f,dt){const F=BALLF;ball.x+=f.vx*dt;ball.z+=f.vz*dt;
+const BALLF={g:9.81,e:.76,fr:.82,vmax:8.3,r:BALL_RADIUS,roll:1.1,wx:9.6,wz0:-26,wz1:3.6};
+function bounceBall(f,dt){const F=BALLF;
+  const by=ball.y-rimHeight();
+  const nearBoard=Math.abs(ball.z-.375)<.14+Math.abs(f.vz)*dt&&Math.abs(ball.x)<1.1&&by>-.35&&by<1.1;
+  if(cordNet&&(nearBoard||Math.abs(by)<.16+(Math.abs(f.vy)+F.g*dt)*dt&&Math.hypot(ball.x,ball.z)<.4+Math.hypot(f.vx,f.vz)*dt)){
+    const s={x:ball.x,y:by,z:ball.z,vx:f.vx,vy:f.vy,vz:f.vz},r=rimFrame();
+    let hits=0;
+    for(let left=dt;left>1e-8;left-=1/240)hits+=moveAtRim(s,Math.min(left,1/240),F.g,r);
+    if(hits){sfx.rim();rimHit();}
+    ball.x=s.x;ball.z=s.z;ball.y=s.y+rimHeight();f.vx=s.vx;f.vy=s.vy;f.vz=s.vz;
+    ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;return;
+  }
+  ball.x+=f.vx*dt;ball.z+=f.vz*dt;
   if(Math.abs(ball.x)>F.wx){ball.x=Math.sign(ball.x)*F.wx;f.vx*=-.5;}
   if(ball.z>F.wz1){ball.z=F.wz1;f.vz*=-.5;}else if(ball.z<F.wz0){ball.z=F.wz0;f.vz*=-.5;}
   if(f.vy!==0||ball.y>F.r){f.vy-=F.g*dt;ball.y+=f.vy*dt;
@@ -377,17 +403,72 @@ function bounceBall(f,dt){const F=BALLF;ball.x+=f.vx*dt;ball.z+=f.vz*dt;
       f.vy=v*F.e;f.vx*=F.fr;f.vz*=F.fr;if(f.vy<.7)f.vy=0;}}
   else{const k=Math.exp(-dt*F.roll);f.vx*=k;f.vz*=k;if(Math.hypot(f.vx,f.vz)<.04)ball.free=null;}
   ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;}
+function finishShot(f){
+  const end=f.end;f.end=null;
+  end?.(f.make,f.motion.hits);
+}
+function releaseShot(f){
+  const made=f.make===true;
+  if(made){
+    ball.x=0;ball.z=0;ball.y=rimHeight()-.46-BALL_RADIUS;
+    if(!f.scored){f.scored=true;score();}
+  }else if(Math.hypot(ball.x,ball.z)<.41){
+    const angle=Math.atan2(ball.x,ball.z);
+    ball.x=.41*Math.sin(angle);ball.z=.41*Math.cos(angle);
+  }
+  ball.fl=null;ball.free={vx:made?0:f.motion.vx,vy:-1.6,vz:made?0:f.motion.vz};
+  finishShot(f);
+}
+function advanceShotFlight(f,dt){
+  const r=rimFrame(),s=f.motion;
+  f.remainder+=dt;
+  while(f.remainder>=1/240){
+    f.remainder-=1/240;
+    if(s.guided)guideShot(s,f.make);
+    const hits=s.hits,result=stepShot(s,1/240,r);
+    ball.x=s.x;ball.y=rimHeight()+s.y;ball.z=s.z;ball.spin-=11/240;
+    f.t=Math.min(f.d,s.time);
+    if(s.hits>hits){
+      f.firstHit??=s.time;
+      sfx.rim();rimHit();if(G.phase==='outcome')G.slowT=Math.max(G.slowT,.35);
+      // Fest terminierter Rebound im Anlauf beginnt am ersten Stahlkontakt.
+      if(f.make===undefined){ball.fl=null;f.end?.();return;}
+    }
+    if(f.make!==undefined&&s.time>=(f.firstHit??f.d)+1.5){releaseShot(f);return;}
+    if(f.make!==undefined&&!s.guided&&((s.inside&&f.make===false)||
+        (result==='miss'&&f.make)||s.time>f.d+.85)){
+      s.guided=true;s.inside=false;continue;
+    }
+    if(f.make===true&&s.inside&&s.y<=0&&s.vy<0){
+      ball.fl=null;
+      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:true,entry:f,flight:f,netDelay:Math.max(0,dt-f.remainder)};
+      return;
+    }
+    if(result&&(!s.guided||(result==='score')===f.make&&(f.make||Math.hypot(s.x,s.z)>.405))){
+      ball.fl=null;
+      if(f.make===undefined){f.end?.();return;}
+      const made=result==='score';
+      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:made&&!!cordNet,netDelay:Math.max(0,dt-f.remainder),afterScore:()=>finishShot(f),flight:f};
+      if(made){f.scored=true;score();}
+      return;
+    }
+  }
+  // Die Physik rechnet in festen Schritten. Angezeigt wird der Ball um den Rest weitergeschoben,
+  // sonst springt er in der Zeitlupe abwechselnd ein und zwei Schritte (bzw. steht still).
+  ball.vis={x:s.vx*f.remainder,y:s.vy*f.remainder,z:s.vz*f.remainder};
+}
 function updBall(dt){
   if(ball.pass)ball.pass.t+=dt;
+  if(ball.fl?.motion){advanceShotFlight(ball.fl,dt);return;}
   if(ball.fl){const f=ball.fl;f.t+=dt;const u=clamp(f.t/f.d,0,1);
-    ball.x=lerp(f.a.x,f.b.x,u);ball.z=lerp(f.a.z,f.b.z,u);ball.y=lerp(f.a.y,f.b.y,u)+f.h*4*u*(1-u);ball.spin+=dt*(f.shot?-11:14);
+    ball.x=lerp(f.a.x,f.b.x,u);ball.z=lerp(f.a.z,f.b.z,u);ball.y=lerp(f.a.y,f.b.y,u)+f.h*4*u*(1-u);ball.spin+=dt*14;
     // Landet der Flug am Boden (nach dem Korb, Fehlwurf, Block), springt der Ball von dort frei weiter (bounceBall)
     if(u>=1&&!f.receiver){ball.fl=null;if(f.b.y<.3){sfx.bounce(ball);const vy=Math.max((f.b.y-f.a.y-4*f.h)/f.d,-BALLF.vmax);
-      ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end&&f.end();}}
-  else if(ball.owner){ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
+      ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end?.();}}
+  else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
     if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);}
     else{ball.x=o.x+lx*o.dside*.36+fx*.3;ball.z=o.z+lz*o.dside*.36+fz*.3;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
-      ball.y=.13+.84*4*phase*(1-phase);ball.spin+=dt*8;
+      ball.y=BALL_RADIUS+.84*4*phase*(1-phase);ball.spin+=dt*8;
       if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
       if(o.drop){
         const hand=o.drop;hand.t+=dt;
@@ -396,6 +477,15 @@ function updBall(dt){
         if(u===1)o.drop=null;
       }
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(o);o.lastCos=c;}}
-  else if(ball.free)bounceBall(ball.free,dt);
+  else if(ball.free&&!ball.free.inNet){
+    const f=ball.free;bounceBall(f,dt);
+    if(f.flight&&f.afterScore){
+      f.flight.motion.time+=dt;
+      if(f.flight.motion.time>=(f.flight.firstHit??f.flight.d)+1.5){
+        const done=f.afterScore;f.afterScore=null;done();return;
+      }
+    }
+    if(f.afterScore&&ball.y<=BALLF.r){const after=f.afterScore;f.afterScore=null;after();}
+  }
 }
 

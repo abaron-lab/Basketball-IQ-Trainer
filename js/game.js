@@ -40,10 +40,20 @@ function updCam(dt,snap){
   if(camMode&&(G.phase==='outcome'||G.phase==='feedback')){const m=camMode;m.t+=dt;
     // Hochformat: Blick folgt dem Ball (am Anfang ganz, zum Korb hin weniger), damit er schon beim Abwurf im Bild ist
     const fl=ball.fl,u=fl&&fl.shot?clamp(fl.t/fl.d,0,1):1,w=m.track?(fl&&fl.shot?.85-.5*u:.35):.15;
-    const L=m.look,tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],push=Math.min(.12,m.t*.05),pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
+    const L=m.look,push=Math.min(.12,m.t*.05);
+    let tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
+    // Hochformat nach dem Ringkontakt: Der Abpraller fliegt frei weg. Blick auf die Mitte zwischen Korb und Ball,
+    // die Kamera geht mit dem Abstand zurück, damit im schmalen Bild beide zu sehen bleiben.
+    // Weich überblenden (m.rb), sonst ruckt die Kamera beim ersten Ringkontakt los.
+    const rebound=m.track&&(fl?.motion?.hits>0||ball.free?.flight?.make===false);
+    m.rb=clamp((m.rb||0)+(rebound?dt:-dt)*4,0,1);
+    if(m.rb>0){
+      const sep=Math.hypot(ball.x,ball.z),k=1+clamp(sep*.3,0,1.4),b=smooth(m.rb);
+      const rt=[ball.x*.5,lerp(rimHeight(),ball.y,.5),ball.z*.5],rp=[pos[0]*k,pos[1]+(k-1)*.6,pos[2]*k];
+      for(let i=0;i<3;i++){tgt[i]=lerp(tgt[i],rt[i],b);pos[i]=lerp(pos[i],rp[i],b);}}
     if(m.snap){camPos={p:pos.slice(),l:tgt.slice()};m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;cam.fov=W<H?60:46;cam.updateProjectionMatrix();}
-    const kp=1-Math.exp(-dt*6),kl=1-Math.exp(-dt*(m.track?14:9));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
+    const kp=1-Math.exp(-dt*(6+4*m.rb)),kl=1-Math.exp(-dt*(m.track?14:9));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
@@ -112,22 +122,32 @@ function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.he
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
 function act(p,k,d,o){if(p)p.act=Object.assign({k,t:0,d},o||{});if(p&&k==='catch')sfx.catch(p);if(p&&k==='pass'&&!o?.soundAtRelease)sfx.pass(p);}
 let shooter=null;
-function score(after){sfx.swish();netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
+function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
   if(G.phase==='outcome'&&!G.replay&&G.streak>=3)G.wave=gclock;
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t):0;
       if(rest>0)later(rest,()=>{if(p.act===A||!p.act)act(p,'cheer',2.2,{dl:.05});});else act(p,'cheer',2.2,{dl:p===shooter?.15:.25+Math.random()*.4});}
     else if(Math.random()<.7)act(p,'sad',2.4);});
-  fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,()=>after&&after()));}
-function shootFrom(S,make,after){S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
-  later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
-    if(make)score(()=>after&&after(true));else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after&&after(false));}},{shot:true});});}
+  if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
+}
+function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32){
+  S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
+  later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);
+    if(!cordNet){
+      fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
+        if(make)score(()=>after?.(true),true);
+        else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
+      },{shot:true,legacy:true});return;
+    }
+    fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank});});
+}
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
 function layShot(S,after){S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
   // mit eigenem Korbleger-Clip: Ball bleibt bis zum Abwurf (0,28 s) in der Hand
-  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,()=>score(after),{shot:true}));}
-  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,()=>score(after),{shot:true});}}
+  const end=cordNet?after:()=>score(after,true),options={shot:true,make:true,legacy:!cordNet};
+  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,end,options));}
+  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,end,options);}}
 function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
   goTo(S,[[du,tx,tz]],true);later(du,()=>layShot(S,after));}
 // Kamera-Moment: Schnitt auf eine tiefe Kamera neben dem Korb
@@ -163,7 +183,7 @@ function passBad(Wp,finish,D){
 function blocked(S,B,finish,msg){const mx=lerp(S.x,B.x,.6),mz=Math.min(B.z-.2,lerp(S.z,0,.4));
   ball.hold=false;goTo(S,[[.55,lerp(S.x,mx,.75),lerp(S.z,mz,.75)-.3]],true);goTo(B,[[.45,mx,mz]]);
   later(.42,()=>act(B,'block',.85));
-  later(.55,()=>{B.armsUp=1.2;G.slowT=.5;sfx.catch(B);sfx.bad();const sx=Math.sign(S.x)||1;fly({x:sx*6.5,y:.13,z:mz-2.5},.8,2.2,()=>{});flash(msg||'Geblockt!','#ff7b72');finish(1.3);});}
+  later(.55,()=>{B.armsUp=1.2;G.slowT=.5;sfx.catch(B);sfx.bad();const sx=Math.sign(S.x)||1;fly({x:sx*6.5,y:BALL_RADIUS,z:mz-2.5},.8,2.2,()=>{});flash(msg||'Geblockt!','#ff7b72');finish(1.3);});}
 function animateOutcome(choice,ok){
   const sc=G.sc,finish=d=>later(d,showFeedback);
   if(choice===null&&sc.def){sfx.buzz();flash('Zu langsam!','#ff7b72');later(.5,()=>defRun(sc.slowRes,finish));return;}
@@ -180,7 +200,7 @@ function animateOutcome(choice,ok){
     else blocked(Hd,blocker(),finish);
     return;}
   if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);
-    if(ok)shootFrom(Hd,true,()=>{flash('Swish!','#7ff0ad');sfx.good();finish(.7);});
+    if(ok)shootFrom(Hd,true,(made,hits)=>{flash(made?(hits?'Treffer!':'Swish!'):'Daneben','#7ff0ad');sfx.good();finish(.7);});
     else{const N=nearestDef(Hd.x-Hd.x*.2,Hd.z-Hd.z*.2);const d=Math.hypot(Hd.x,Hd.z);goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
       later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});shootFrom(Hd,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}
   }
