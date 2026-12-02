@@ -40,10 +40,17 @@ function updCam(dt,snap){
   if(camMode&&(G.phase==='outcome'||G.phase==='feedback')){const m=camMode;m.t+=dt;
     // Hochformat: Blick folgt dem Ball (am Anfang ganz, zum Korb hin weniger), damit er schon beim Abwurf im Bild ist
     const fl=ball.fl,u=fl&&fl.shot?clamp(fl.t/fl.d,0,1):1,w=m.track?(fl&&fl.shot?.85-.5*u:.35):.15;
-    const L=m.look,tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],push=Math.min(.12,m.t*.05),pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
+    const L=m.look,push=Math.min(.12,m.t*.05);
+    let tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
+    // Hochformat nach dem Ringkontakt: Der Abpraller fliegt frei weg. Blick auf die Mitte zwischen Korb und Ball,
+    // die Kamera geht mit dem Abstand zurück, damit im schmalen Bild beide zu sehen bleiben.
+    const rebound=m.track&&(fl?.motion?.hits>0||ball.free?.flight?.make===false);
+    if(rebound){
+      const sep=Math.hypot(ball.x,ball.z),k=1+clamp(sep*.3,0,1.4);
+      tgt=[ball.x*.5,lerp(rimHeight(),ball.y,.5),ball.z*.5];pos=[pos[0]*k,pos[1]+(k-1)*.6,pos[2]*k];}
     if(m.snap){camPos={p:pos.slice(),l:tgt.slice()};m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;cam.fov=W<H?60:46;cam.updateProjectionMatrix();}
-    const kp=1-Math.exp(-dt*6),kl=1-Math.exp(-dt*(m.track?14:9));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
+    const kp=1-Math.exp(-dt*(rebound?10:6)),kl=1-Math.exp(-dt*(m.track?14:9));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
