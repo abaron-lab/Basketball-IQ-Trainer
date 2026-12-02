@@ -119,6 +119,7 @@ class CordNet {
     this.rest=grid.nodes.map(v=>new T3.Vector3(...v));
     this.p=this.rest.map(v=>v.clone());
     this.prev=this.rest.map(v=>v.clone());
+    this.drawA=new T3.Vector3();this.drawB=new T3.Vector3();this.ahead=0;
     this.free=this.p.map(()=>1);
     grid.fixed.forEach(i=>this.free[i]=0);
     this.edges=grid.edges;
@@ -219,7 +220,8 @@ class CordNet {
   deform(){
     const attrs=this.mesh.geometry.attributes,v=this.offset;
     for(const segment of this.groups){
-      const {a,b,axis,vertices}=segment,A=this.p[a],B=this.p[b];
+      const {a,b,axis,vertices}=segment,k=this.ahead||0,
+        A=this.drawA.copy(this.p[a]).lerp(this.prev[a],-k),B=this.drawB.copy(this.p[b]).lerp(this.prev[b],-k);
       if(a!==b)this.rotation.setFromUnitVectors(axis,this.direction.subVectors(B,A).normalize());
       for(const i of vertices){
         const t=attrs._t.getX(i);
@@ -311,7 +313,11 @@ class CordNet {
     if(this.quiet>=1.6){
       this.p.forEach((v,i)=>{v.copy(this.rest[i]);this.prev[i].copy(v);});this.elapsed=0;
     }
-    if(steps||this.quiet>=1.6)this.deform();
+    // Wie beim Ballflug: Netz und Ball im Netz um den Rest bis zum nächsten Schritt weiterschieben.
+    this.ahead=this.elapsed/h;
+    const f=ball.free;
+    if(f&&(f.inNet||dropping)&&ball.fl==null)ball.vis={x:f.vx*this.elapsed,y:f.vy*this.elapsed,z:f.vz*this.elapsed};
+    this.deform();
     this.lastMs=performance.now()-start;this.totalMs+=this.lastMs;this.frames++;
   }
 }

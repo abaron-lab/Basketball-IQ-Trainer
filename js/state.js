@@ -355,7 +355,8 @@ function finishBallContact(){
       ball.x=lerp(ball.x,palm.x,grip);ball.y=lerp(ball.y,palm.y-BALL_RADIUS,grip);ball.z=lerp(ball.z,-palm.z,grip);
     }
   }
-  ballMesh.position.set(ball.x,ball.y,-ball.z);if(cordNet){
+  const vis=ball.vis;ball.vis=null;
+  ballMesh.position.set(ball.x+(vis?.x||0),ball.y+(vis?.y||0),-ball.z-(vis?.z||0));if(cordNet){
     ballMesh.rotateOnWorldAxis(ball.spinAxis,ball.spin-ball.lastSpin);ball.lastSpin=ball.spin;
   }else ballMesh.rotation.x=ball.spin;
   ballMesh.visible=!!ball.fl?.shot||cam.position.distanceTo(ballMesh.position)>1.3;
@@ -452,6 +453,9 @@ function advanceShotFlight(f,dt){
       return;
     }
   }
+  // Die Physik rechnet in festen Schritten. Angezeigt wird der Ball um den Rest weitergeschoben,
+  // sonst springt er in der Zeitlupe abwechselnd ein und zwei Schritte (bzw. steht still).
+  ball.vis={x:s.vx*f.remainder,y:s.vy*f.remainder,z:s.vz*f.remainder};
 }
 function updBall(dt){
   if(ball.pass)ball.pass.t+=dt;
