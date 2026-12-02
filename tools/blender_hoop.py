@@ -105,10 +105,13 @@ def ball():
     phi, lat = 2*np.pi*u, np.pi*(v-.5)
     c = np.cos(lat)
     x,y,z = c*np.cos(phi),c*np.sin(phi),np.sin(lat)
-    side = abs(x) - (.33+.38*y*y)
-    # Convert the implicit side curve to approximate angular distance on the sphere.
-    gradient = np.sqrt(np.maximum(.05,1+(.76*y)**2-(abs(x)-.76*y*y)**2))
-    distance = np.minimum.reduce([abs(x),abs(z),abs(side)/gradient])
+    # Equator z=0 and the orthogonal great circle y=0. Each side seam
+    # loops around one end of the y-axis, crossing the equator twice.
+    # The standard side view is along x (horizontal coordinate y).
+    width = .30 + .55*z*z
+    side = abs(y) - width
+    gradient = np.sqrt(np.maximum(.04,1+(1.10*z)**2-(abs(y)-1.10*z*z)**2))
+    distance = np.minimum.reduce([abs(y),abs(z),abs(side)/gradient])
     ink = np.clip((distance-.017)/.010,0,1)
     # Periodic jittered leather pebbles, staggered across adjacent rows.
     rng = np.random.default_rng(42)
