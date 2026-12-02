@@ -500,7 +500,18 @@ function poseGLB(p,dt){
     else{T[0]=loc(-.15,1.22,.45);T[1]=loc(.15,1.22,.45);}}
   else if(A&&(A.k==='cheer'||A.k==='sad')){}
   else if(ball.owner===p&&ball.hold){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
-  else if(ball.owner===p){track=true;const i=sb>0?1:0;T[i]=[ball.x,Math.max(ball.y+.16,.67),ball.z];if(drib<.5)T[1-i]=loc(-sb*.34,1.05,.32);}
+  else if(ball.owner===p){
+    track=true;const i=sb>0?1:0;
+    T[i]=[ball.x,Math.max(ball.y+.16,.67),ball.z];
+    let nearest=2;
+    for(const q of players)if(q.team!==p.team)nearest=Math.min(nearest,Math.hypot(q.x-p.x,q.z-p.z));
+    const pressure=smooth(clamp((1.85-nearest)/1.08,0,1));
+    c.guard=lerp(c.guard??pressure,pressure,k);
+    const pace=clamp(s/3,0,1),step=sb*Math.sin(r.ph*2*Math.PI);
+    const swing=pace*step+(1-pace)*.24*Math.sin((p.drib||0)*2);
+    T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
+      .10+.15*c.guard+.17*swing*(1-.65*c.guard));
+  }
   else if(def&&s<3.5){T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}
   else if(!def&&s<1.2&&p!==Hd){T[0]=loc(-.2,1.2,.36);T[1]=loc(.2,1.2,.36);}
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
@@ -513,7 +524,8 @@ function poseGLB(p,dt){
       continue;
     }
     const iw=c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
-    const tt=c[tk],pl=loc(sd*.7,.6,-.35);
+    const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
+    const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-p.ang),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);

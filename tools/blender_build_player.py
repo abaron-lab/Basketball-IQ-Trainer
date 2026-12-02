@@ -215,7 +215,12 @@ def build(lod):
     # Head profile: broad temples, soft cheeks, narrower jaw, tucked chin.
     profile=[(1.565,.030,.047,.014),(1.579,.063,.080,.016),(1.606,.093,.106,.017),(1.638,.115,.120,.014),(1.679,.132,.131,.010),(1.724,.138,.136,.004),(1.77,.135,.134,-.002),(1.805,.12,.119,-.006),(1.831,.088,.092,-.008),(1.85,.044,.05,-.008),(1.853,.012,.014,-.008)]
     def face(row,a,i):
-        y,w,d,zc=row;x=w*sin(a);z=zc+d*cos(a)
+        y,w,d,zc=row
+        # All eight styles cover the crown. Recess the hidden scalp so the
+        # flat facets of either LOD cannot expose skin through the hair.
+        inset=1-.32*clamp((y-1.752)/.064)
+        x=w*inset*sin(a);z=zc+d*inset*cos(a)
+        y-=.012*clamp((y-1.79)/.04)
         # Texture origin is the upper left in glTF.
         uv=(clamp(.5+x/.266),clamp((1.845-y)/.277)) if cos(a)>.28 else (0,0)
         return (x,y,z),HEAD,uv,WHITE,ZERO
@@ -260,7 +265,7 @@ def build(lod):
             def band(t,a,i):
                 y=1.715+.05*cos(a)+t*.022
                 rr=sqrt(1-((y-1.715)/.158)**2)
-                return (.150*rr*sin(a),y,-.004+.150*rr*cos(a)),HEAD,(1,0),WHITE,ZERO
+                return (.157*rr*sin(a),y,-.003+.157*rr*cos(a)),HEAD,(1,0),WHITE,ZERO
             hair.loft(32 if not lod else 20,[0,.12,.88,1],band)
         if style==3:
             ball(hair,(0,1.835,-.082),(.068,.070,.062),HEAD,18,8)
