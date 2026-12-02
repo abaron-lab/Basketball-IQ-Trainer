@@ -132,7 +132,7 @@ function makeRig(team,num,look){
 }
 
 // ================= Figur aus player.glb =================
-// Mannequin aus der „Universal Animation Library“ von Quaternius (CC0), gebaut mit tools/build_player.mjs.
+// Teenager-Figur aus Blender. Aufbau und Quellen stehen in CLAUDE.md.
 // Einmal geladen über GLTFLoader (Modul am Ende der Seite), jeder Spieler bekommt einen Klon (SkeletonUtils.clone)
 // mit eigenem AnimationMixer. Beine und Körper kommen aus den Clips, die Arme greifen per IK zum Ball,
 // der Kopf schaut zum Ball. Ohne Datei/Netz oder mit ?rig=alt bleiben die alten Figuren (makeRig/poseP).
@@ -140,7 +140,8 @@ const GLB={ok:false,want:!/[?&]rig=alt\b/.test(location.search)};
 window.initGLB=function(GLTFLoader,skClone){
   if(!GLB.want||GLB.ok)return;
   new GLTFLoader().load('player.glb',g=>{
-    GLB.src=g.scene;GLB.clips={};g.animations.forEach(a=>GLB.clips[a.name]=a);GLB.clone=skClone;GLB.ok=true;
+    if(!g.scene.getObjectByName('Near_jersey'))return; // Übergang von einem älteren Offline-Cache
+    preparePlayer(g.scene);GLB.src=g.scene;GLB.clips={};g.animations.forEach(a=>GLB.clips[a.name]=a);GLB.clone=skClone;GLB.ok=true;
     // Oberkörper-Fassungen von Pass und Fangen: Im Laufen laufen die Beine weiter
     // Dribbeln im Gehen: nur der Oberkörper aus dem Dribbel-Clip, die Beine laufen mit (sonst schleifen die Füße)
     ['pass','passO','catch','dribble','dribbleM'].forEach(n=>{const c=GLB.clips[n];if(c)GLB.clips[n+'U']=new T3.AnimationClip(n+'U',c.duration,c.tracks.filter(t=>UPPER.test(t.name)));});
@@ -157,299 +158,117 @@ const ACTC={shoot:'shot',layup:'layup',block:'block',pass:'pass',catch:'catch'},
 const UPPER=/spine|neck|head|shoulder|arm|hand|f_|thumb|BALL/,BL={x:0,y:0,z:0};
 const _v1=new T3.Vector3(),_v2=new T3.Vector3(),_v3=new T3.Vector3(),_v4=new T3.Vector3(),_v5=new T3.Vector3(),
   _q1=new T3.Quaternion(),_q2=new T3.Quaternion(),_q3=new T3.Quaternion(),UPV=new T3.Vector3(0,1,0);
-function makeJersey(team,num){const kit=TEAM[team];
-  // ?look=stil: Trikotstoff mit Glanz an den Kanten (sheen) und offener Innenseite (Armausschnitt, Saum)
-  const material=STIL?new T3.MeshPhysicalMaterial({color:kit.jersey,roughness:.72,envMapIntensity:.45,sheen:1,sheenRoughness:.45,sheenColor:new T3.Color(.42,.42,.46),side:T3.DoubleSide})
-    :new T3.MeshStandardMaterial({color:kit.jersey,roughness:.55,envMapIntensity:.55});
-  const trim=new T3.Color(kit.trim),collar=new T3.Color(kit.collar);
-  // ?look=stil: glatter Schnitt im Shader; der Stoff gewinnt dicht an der Haut gegen die Haut darunter
-  if(STIL){material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-2;}
-  material.customProgramCacheKey=()=>'jersey'+(STIL?'S':'')+(num===undefined?'':'N'); // gleicher Code, anderer Shader je nach Nummer
-  material.onBeforeCompile=shader=>{
-    if(STIL)CUT_GLSL(shader);
-    // Die Position im Ruhemodell hält Seitenstreifen und Kragen bei der Animation auf dem Trikot.
-    shader.uniforms.clubTrim={value:trim};
-    shader.uniforms.clubCollar={value:collar};
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 jerseyRest;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\njerseyRest = position;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 jerseyRest;\nuniform vec3 clubTrim;\nuniform vec3 clubCollar;')
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        float lateral = abs(jerseyRest.x);
-        float depth = abs(jerseyRest.z + 0.025);
-        float side = depth / max(lateral, 0.001);
-        float stripe = (1.0 - smoothstep(0.19, 0.28, side))
-          * smoothstep(0.13, 0.16, jerseyRest.y) * (1.0 - smoothstep(0.46, 0.49, jerseyRest.y));
-        float neckHeight = 0.51 + 0.5 * lateral;
-        float collarBand = (1.0 - smoothstep(0.012, 0.022, abs(jerseyRest.y - neckHeight)))
-          * smoothstep(0.035, 0.065, depth) * (1.0 - smoothstep(0.13, 0.17, lateral));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, clubTrim, stripe), clubCollar, collarBand);`+(STIL?`
-        float edgeTrim=1.-smoothstep(.007,.018,vCut);
-        diffuseColor.rgb=mix(diffuseColor.rgb,clubCollar,edgeTrim*.88);`:'')+(num===undefined?'':`
-        // Rückennummer und Brustnummer liegen auf dem Stoff (Projektion in Ruhekoordinaten), statt als flache Tafel davor
-        vec2 nF=vec2(jerseyRest.x-numF.x,jerseyRest.y-numF.y)/numF.z+.5,nB=vec2(numB.x-jerseyRest.x,jerseyRest.y-numB.y)/numB.z+.5;
-        vec2 nUV=jerseyRest.z>numZ?nF:nB;
-        if(nUV.x>0.&&nUV.x<1.&&nUV.y>0.&&nUV.y<1.){vec4 nc=texture2D(numTex,nUV);diffuseColor.rgb=mix(diffuseColor.rgb,nc.rgb,nc.a);}`));
-    if(num!==undefined){shader.uniforms.numTex={value:numMat(team,num).map};shader.uniforms.numF={value:NUMP.f};shader.uniforms.numB={value:NUMP.b};shader.uniforms.numZ={value:NUMP.z};
-      shader.fragmentShader=shader.fragmentShader.replace('uniform vec3 clubCollar;','uniform vec3 clubCollar;\nuniform sampler2D numTex;uniform vec3 numF;uniform vec3 numB;uniform float numZ;');}
+// All clothes use the authored rest UVs. Red vertex values mark piping and outsoles.
+const NUMP={width:.17,front:.25,back:.75,height:.66};
+const playerMats=new Map();
+function playerMaterial(key,base,shade,uniforms={},map=null){
+  if(playerMats.has(key))return playerMats.get(key);
+  const m=new T3.MeshStandardMaterial({color:base,roughness:.8,vertexColors:true,map});
+  m.name=key;m.customProgramCacheKey=()=>shade;
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,uniforms);
+    sh.vertexShader='varying vec2 kitUV;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;');
+    sh.fragmentShader='varying vec2 kitUV; uniform vec3 accent, kitBinding, sole; uniform vec2 cell; uniform sampler2D digits;\n'+sh.fragmentShader
+      .replace('#include <map_fragment>','').replace('#include <color_fragment>',shade+'\ndiffuseColor.rgb*=vColor.g;');
   };
-  return material;}
-const glbJerseys=Object.fromEntries(Object.keys(TEAM).map(team=>[team,makeJersey(team)]));
-// ?look=stil: Trikot je Spieler mit aufgedruckter Nummer. Lage in Ruhekoordinaten des Trikots wie bei den alten Nummern-Tafeln
-// (Brust 1,30 m, Rücken 1,32 m; Breite 0,19 bzw. 0,21 m), Vorder- und Rückseite getrennt an der Körpermitte. Die Punkte im
-// Netz sind quantisiert (gltfpack, Bereich ±1), deshalb Welt → Netz über einen Knochen in der Ruhepose.
-const NUMP={},jerseyNums={};
-function jerseyNum(team,num){const k=team+'_'+num;if(jerseyNums[k])return jerseyNums[k];
-  if(!NUMP.f){let J=null;GLB.src.traverse(o=>{if(o.isSkinnedMesh&&o.material.name==='jersey')J=o;});GLB.src.updateMatrixWorld(true);
-    const sk=J.skeleton,bi=sk.bones.findIndex(b=>/spine003/.test(b.name)),
-      m=new T3.Matrix4().multiplyMatrices(sk.bones[bi].matrixWorld,sk.boneInverses[bi]).invert(),sc=new T3.Vector3().setFromMatrixScale(m).x,f=new T3.Vector3(0,1.30,.15).applyMatrix4(m),b=new T3.Vector3(0,1.32,-.18).applyMatrix4(m),z=new T3.Vector3(0,1.3,-.025).applyMatrix4(m);
-    NUMP.f=new T3.Vector3(f.x,f.y,.23*sc);NUMP.b=new T3.Vector3(b.x,b.y,.29*sc);NUMP.z=z.z;}
-  return jerseyNums[k]=makeJersey(team,num);}
-// Farben in Ruhekoordinaten: Die Besätze bleiben auch bei gebeugten Knien am Stoff.
-function kitMaterial(team,part,color,roughness,pattern){
-  const material=matC(part+team,{color,roughness});
-  const cut=STIL&&part==='shoe'; // ?look=stil: glatter Schuhrand (cut aus partIdx), Schuh liegt über Socke und Haut
-  material.customProgramCacheKey=()=>part+(cut?'C':'');
-  if(cut){material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-2;}
-  material.onBeforeCompile=shader=>{
-    if(cut)CUT_GLSL(shader);
-    shader.uniforms.kitAccent={value:new T3.Color(TEAM[team].trim)};
-    shader.uniforms.soleColor={value:new T3.Color(TEAM[team].sole)};
-    shader.vertexShader='varying vec3 kitRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitRest=position;');
-    shader.fragmentShader='varying vec3 kitRest; uniform vec3 kitAccent; uniform vec3 soleColor;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern);
-  };
-  return material;
+  playerMats.set(key,m);return m;
 }
-const teamGear=Object.fromEntries(Object.entries(TEAM).map(([team,kit])=>[team,{
-  shorts:kitMaterial(team,'shorts',kit.shorts,.82,`
-    float panel=(1.0-smoothstep(.035,.06,abs(kitRest.z+.027)))*smoothstep(.08,.14,abs(kitRest.x));
-    float hem=1.0-smoothstep(.008,.018,abs(kitRest.y+.385));
-    diffuseColor.rgb=mix(diffuseColor.rgb,kitAccent,max(panel*.85,hem));`),
-  shoe:kitMaterial(team,'shoe',kit.shoe,.5,`
-    float sole=1.0-smoothstep(-.917,-.903,kitRest.y);
-    float heel=(1.0-smoothstep(-.085,-.06,kitRest.z))*smoothstep(-.91,-.88,kitRest.y);
-    diffuseColor.rgb=mix(mix(diffuseColor.rgb,kitAccent,heel),soleColor,sole);`)
-}]));
-// ?look=stil: weite Hose mit Farbstreifen am Saum (Attribut hemU: 0 an der Hüfte, 1 am Saum, aus youthGeo) und an der Seite
-function stilSock(){if(MAT.sockS)return MAT.sockS;const m=matC('sockS',{color:0xffffff,roughness:.5});
-  m.customProgramCacheKey=()=>'stilSock';m.onBeforeCompile=CUT_GLSL;return m;}
-function stilShorts(team){const k='shortsS'+team;if(MAT[k])return MAT[k];const m=matC(k,{color:TEAM[team].shorts,roughness:.82,side:T3.DoubleSide});
-  m.customProgramCacheKey=()=>'stilShorts';m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-2;
-  m.onBeforeCompile=sh=>{CUT_GLSL(sh);sh.uniforms.kitAccent={value:new T3.Color(TEAM[team].trim)};
-    sh.vertexShader='attribute float hemU;varying float vHem;varying vec3 kitRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHem=hemU;kitRest=position;');
-    sh.fragmentShader='varying float vHem;varying vec3 kitRest;uniform vec3 kitAccent;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float hem=smoothstep(.84,.86,vHem)*(1.-smoothstep(.935,.95,vHem));
-      float panel=(1.0-smoothstep(.035,.06,abs(kitRest.z+.027)))*smoothstep(.08,.14,abs(kitRest.x))*step(.02,vHem);
-      diffuseColor.rgb=mix(diffuseColor.rgb,kitAccent,max(hem,panel*.85));`);};
-  return m;}
+function jerseyNum(team,num){
+  const c=TEAM[team];
+  return playerMaterial('jersey'+team+num,c.jersey,`
+    float back=step(.5,kitUV.x);
+    vec2 printUV=vec2((kitUV.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(kitUV.y-${NUMP.height})/.37)+.5;
+    float edgeTrim=1.-smoothstep(.26,.86,vColor.r);
+    diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
+    float stripe=1.-smoothstep(.006,.014,abs(abs(kitUV.x-mix(.25,.75,back))-.145));
+    diffuseColor.rgb=mix(diffuseColor.rgb,accent,stripe*(1.-edgeTrim));
+    if(all(greaterThan(printUV,vec2(0.)))&&all(lessThan(printUV,vec2(1.)))){
+      vec4 ink=texture2D(digits,printUV);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);
+    }`,{accent:{value:new T3.Color(c.trim)},kitBinding:{value:new T3.Color(c.collar)},digits:{value:numMat(team,num).map}});
+}
+// Sock and shoe share one draw. Both have the same bind space and vertex layout.
+function joinFootwear(shoe,sock){
+  const g=new T3.BufferGeometry();
+  for(const name of Object.keys(shoe.attributes)){
+    const a=shoe.attributes[name],b=sock.attributes[name];
+    const raw=new a.array.constructor(a.array.length+b.array.length);
+    raw.set(a.array);raw.set(b.array,a.array.length);
+    g.setAttribute(name,new T3.BufferAttribute(raw,a.itemSize,a.normalized));
+  }
+  const offset=shoe.attributes.position.count;
+  const idx=Array.from(shoe.index.array).concat(Array.from(sock.index.array,i=>i+offset));
+  g.setIndex(idx);return g;
+}
+function preparePlayer(src){
+  // LOD shares the near mesh's skeleton and materials. Keep just one object per draw.
+  const meshes=[];
+  src.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o);});
+  for(const tier of ['Near','Far']){
+    const shoe=src.getObjectByName(tier+'_shoe'),sock=src.getObjectByName(tier+'_sock');
+    shoe.geometry=joinFootwear(shoe.geometry,sock.geometry);sock.removeFromParent();
+  }
+  GLB.far=new Map();
+  for(const o of meshes.filter(o=>o.name.startsWith('Far_')&&o.parent)){
+    const near=src.getObjectByName(o.name.replace('Far_','Near_'));
+    GLB.far.set(near.geometry,o.geometry);o.removeFromParent();
+  }
+}
 function makeGLBRig(team,num,look){
-  const C=TEAM[team],L=look||randLook(),si=L.skin;
-  // ?look=stil: Haut etwas weicher, mit warmem Eigenleuchten (wirkt wie Licht, das in die Haut fällt, statt Plastik)
-  const MT={jersey:STIL&&partIdx()?jerseyNum(team,num):glbJerseys[team],shorts:STIL&&partIdx()?stilShorts(team):teamGear[team].shorts,skin:STIL?matC('ks'+si,{color:SKINC[si],roughness:.62,emissive:new T3.Color(SKINC[si]).multiplyScalar(COMIC?.02:.09),envMapIntensity:.35}):matC('k'+si,{color:SKINC[si],roughness:.55}),
-    sock:STIL&&partIdx()?stilSock():matC('t',{color:0xffffff,roughness:.5}),shoe:teamGear[team].shoe};
-  const hm=matC('h'+L.hairC,{color:HAIRC[L.hairC],roughness:.9}),em=matC('eye',{color:0x111111}),bm=matC('b'+L.hairC,{color:new T3.Color(HAIRC[L.hairC]).multiplyScalar(.7),roughness:.9}),tm=MT.sock;
-  const root=new T3.Group(),body=GLB.clone(GLB.src);root.add(body);
-  const B={};
-  const gg=youthGeo(GIRL);
-  body.traverse(o=>{if(o.isMesh){o.material=MT[o.material.name]||MT.skin;if(gg&&gg[o.geometry.uuid])o.geometry=gg[o.geometry.uuid];o.castShadow=true;o.frustumCulled=false;}if(o.isBone)B[o.name.replace('DEF-','')]=o;});
+  const L=look||randLook(),c=TEAM[team],root=new T3.Group(),body=GLB.clone(GLB.src);
+  root.add(body);
+  const B={},lod=[],omit=[],sway=[],hair='Near_Hair'+L.hair;
+  const dye=(k,color)=>playerMaterial(k,color,'');
+  const ink=new T3.Color(c.trim);
+  const materials={
+    jersey:jerseyNum(team,num),
+    shorts:playerMaterial('shorts'+team,c.shorts,'diffuseColor.rgb=mix(diffuseColor.rgb,accent,1.-smoothstep(.32,.89,vColor.r));',{accent:{value:ink}}),
+    skin:dye('skin'+L.skin,SKINC[L.skin]),
+    shoe:playerMaterial('shoes'+team,c.shoe,`if(kitUV.x>.5){diffuseColor.rgb=mix(accent,vec3(.97),smoothstep(.58,.93,vColor.r));}
+      else{diffuseColor.rgb=mix(sole,diffuseColor.rgb,smoothstep(.22,.85,vColor.r));}`,{accent:{value:ink},sole:{value:new T3.Color(c.sole)}}),
+    hair:playerMaterial('hair'+L.hairC+'_'+num%TIES.length,HAIRC[L.hairC],
+      'diffuseColor.rgb=mix(diffuseColor.rgb,accent,smoothstep(.45,.55,kitUV.x));',{accent:{value:new T3.Color(TIES[num%TIES.length])}})
+  };
+  let skeleton;
+  body.traverse(o=>{
+    if(o.isBone){B[o.name.replace('DEF-','')]=o;return;}
+    if(!o.isSkinnedMesh)return;
+    if(o.name.startsWith('Near_Hair')&&o.name!==hair){omit.push(o);return;}
+    const part=o.material.name;
+    if(part==='face'){
+      const cell=new T3.Vector2(num%2,GIRL?1:0);
+      o.material=playerMaterial('face'+L.skin+':'+cell.x+cell.y,SKINC[L.skin],
+        'vec4 ink=texture2D(map,(kitUV+cell)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);',
+        {cell:{value:cell}},o.material.map);
+    }else o.material=materials[part];
+    if(o.morphTargetDictionary?.girl!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.girl]=GIRL?1:0;
+    o.skeleton=skeleton||(skeleton=o.skeleton);
+    o.castShadow=true;o.frustumCulled=false;
+    lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
+  });
+  for(const o of omit)o.removeFromParent();
+  for(const [name,bone] of Object.entries(B))if(name.startsWith('HairPivot'+L.hair))
+    sway.push({pv:bone,th:0,side:name.endsWith('L')?1:name.endsWith('R')?-1:0});
   root.updateMatrixWorld(true);
-  // Anker an einem Knochen, ausgerichtet wie die ganze Figur (für Haare, Gesicht, Nummer)
-  const anchor=(bone,x,y,z)=>{const a=new T3.Group();bone.add(a);a.quaternion.copy(bone.getWorldQuaternion(_q1).invert());a.position.copy(bone.worldToLocal(_v1.set(x,y,z)));return a;};
-  const M=(g,m,parent,x=0,y=0,z=0)=>{const o=new T3.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;};
-  const head=anchor(B.head,0,HEADC.y,HEADC.z);let sway;
-  if(STIL&&partIdx()){
-    // ?look=stil/comic/lowpoly: eigener runder Comic-Kopf statt des langen Mannequin-Kopfs (dessen Dreiecke blendet partIdx
-    // aus): großer Hinterkopf, schmales Kinn, Ohren. Frisuren und Gesicht wie bei den alten Figuren (Kugelkopf, r .118).
-    M(headGeo(),MT.skin,head);for(const sx of[-1,1])M(GEO.ear,MT.skin,head,sx*.112,-.004,-.004).scale.set(.55,.95,.9);
-    addFace(M,head,MT.skin,em,bm,.106,.106,.116);
-    sway=addHair(M,head,L.hair,hm,tm,1.03,null,matC('tie'+num%TIES.length,{color:TIES[num%TIES.length],roughness:.5}));}
-  else{head.scale.set(.75,1.12,.97);
-    addFace(M,head,MT.skin,em,bm,.112,.11,.118);
-    // Kappe etwas größer, sonst schaut der Mannequin-Kopf oben durch
-    sway=addHair(M,head,L.hair,hm,tm,1.08,head.scale,matC('tie'+num%TIES.length,{color:TIES[num%TIES.length],roughness:.5}));}
-  const chest=anchor(B.spine003,0,1.30,0);
-  const cz=STIL?.026:0; // weites Trikot: Nummer sitzt weiter außen
-  if(!(STIL&&partIdx())){ // ?look=stil: Nummer auf dem Trikot (jerseyNum)
-    const nf=new T3.Mesh(GEO.num,numMat(team,num));nf.position.set(0,0,.14+cz);nf.scale.setScalar(.72);chest.add(nf);
-    const nb=new T3.Mesh(GEO.num,numMat(team,num));nb.position.set(0,.02,-.175-cz);nb.rotation.y=Math.PI;nb.scale.setScalar(.8);chest.add(nb);}
-  // ?look=stil: Kinder-Proportionen, größerer Kopf (nach dem Setzen der Anker, damit Gesicht und Haare mitwachsen)
-  if(STIL){B.head.scale.setScalar(HEADC.s);B.neck&&B.neck.scale.set(.96,1,.96);}
+  function anchor(bone){
+    const a=new T3.Group();bone.add(a);a.quaternion.copy(bone.getWorldQuaternion(_q1).invert());return a;
+  }
+  const head=anchor(B.head),chest=anchor(B.spine003),crown=new T3.Object3D();
+  const hairstyle=body.getObjectByName(hair).geometry;
+  if(!hairstyle.boundingBox)hairstyle.computeBoundingBox();
+  crown.position.copy(head.worldToLocal(_v1.set(0,.91*hairstyle.boundingBox.max.y,0)));
+  head.add(crown);
   const mx=new T3.AnimationMixer(body),A={};
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway};
+  const r={glb:true,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown};
   // Bezug für calmNeck aus der Grundstellung (die Ruhepose des Mannequins steht anders als alle Clips)
   const nc=A.ready||A.idle;if(nc&&B.head&&B.spine003){nc.setEffectiveWeight(1);nc.time=0;mx.update(0);root.updateMatrixWorld(true);r.nref=neckRef(r).o;nc.setEffectiveWeight(0);}
   root.rotation.order='YXZ';
-  const build=(num*7+si*3)%5-2;
-  root.scale.set(1+.024*build,1+.019*((num+si)%5-2),1+.018*build);
+  const build=(num*7+L.skin*3)%5-2;
+  root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
   return r;
 }
-// Mädchen-Figur: Der Mannequin ist ein muskulöser Erwachsener. Für Mädchen einmal eine schlankere Fassung der Geometrie
-// berechnen (in der Ruhepose): Punkte werden je nach Knochen-Gewicht zur Knochenachse gezogen, also schmalere Schultern,
-// dünnere Ober- und Unterarme, schmalere Brust und Beine, Becken etwas breiter. Gilt auch für Trikot und Hose.
-const GIRL_F={shoulder:['upper_arm',.66],upper_arm:['forearm',.70],forearm:['hand',.74],neck:['head',.8],spine003:['neck',.8],spine002:['spine003',.87],
-  spine001:['spine002',.94],hips:['spine001',1.06],thigh:['shin',.9],shin:['foot',.9]};
-const GC=['getX','getY','getZ','getW'];
-const YOUTH_F={...GIRL_F,shoulder:['upper_arm',.77],upper_arm:['forearm',.76],forearm:['hand',.8],
-  spine003:['neck',.9],spine002:['spine003',.94],hips:['spine001',1],thigh:['shin',.95]};
-// Comic-Kopf: Mitte in der Ruhepose (Welt), Kopfknochen-Faktor (?look=stil) und Form wie headGeo, als Abstand zur Oberfläche
-// (ungefähr Meter, > 0 = außen). Für den Übergang Hals → Kopf in youthGeo.
-const HEADC={y:1.70,z:.005,s:1.16,r:.118},NECKR={rx:.043,rz:.047,z:-.03,y0:1.505,y1:1.56};
-function headDist(p,C){const R=HEADC.r,S=HEADC.s,x=(p.x-C.x)/S,y=(p.y-C.y)/S,z=(p.z-C.z)/S,lo=y<0,t=Math.min(1,Math.abs(y)/(lo?R*1.06:R)),a=Math.pow(t,1.5);
-  const sx=R*(lo?1-.24*a:1.04),sy=R*(lo?1.06:1),sz=R*(lo?1-.12*a:1.03)*(z>0?.95:1);return(Math.hypot(x/sx,y/sy,z/sz)-1)*R*S;}
-// ?look=stil: Der Mannequin-Kopf fällt weg (partIdx). Der obere Rand des Halses endete dann 2–5 cm unter dem Comic-Kopf
-// (Nacken, unter dem Kinn), der Kopf saß wie auf einem Stab. Hier wandern die Punkte am Rand (viel Kopf-Gewicht) nach oben
-// bis in den Kopf und hängen danach nur noch am Kopf (bleiben auch beim Drehen drin). Die Punkte darunter folgen weich
-// (Verschiebung über die Nachbarn ausgeglichen, Punkte ohne Kopf-Gewicht bleiben): Der Hals bleibt so dick, läuft aber ohne
-// Zacken in den Kopf.
-function neckBlend(g,o,hi,NF){const pos=g.attributes.position,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,I=g.index,n=pos.count;
-  const W=new Float32Array(n),use=new Uint8Array(n),p=[],D=[],nb=new Map(),B=o.bindMatrix,Bi=o.bindMatrixInverse;
-  for(let t=0;t<I.count;t++)use[I.getX(t)]=1;
-  // Punkte an Nähten (gleiche Lage, eigene Normale/UV) zusammenfassen, sonst reißt der Hals dort auf
-  const R=new Int32Array(n).fill(-1),key=new Map(),k3=new T3.Vector3();
-  for(let i=0;i<n;i++){if(!use[i])continue;k3.fromBufferAttribute(pos,i);const k=Math.round(k3.x*2e3)+','+Math.round(k3.y*2e3)+','+Math.round(k3.z*2e3);
-    if(!key.has(k))key.set(k,i);R[i]=key.get(k);}
-  const top=new Uint8Array(n); // vom Kopfknochen dominiert: gehört in den Kopf
-  // Hals schlanker: Der Mannequin-Hals wird oben (Kieferansatz) 15 cm breit und 16 cm tief, unter dem Comic-Kopf wirkte
-  // er wie eine Halskrause. Über dem Kragen weich auf eine Ellipse um die Halsachse (NECKR) ziehen; der Kragen bleibt.
-  const ni=o.skeleton.bones.findIndex(b=>b.name.replace('DEF-','')==='neck'),q0=new T3.Vector3();
-  for(let i=0;i<n;i++){if(R[i]!==i)continue;let nh=0;for(let k=0;k<4;k++){const b=si[GC[k]](i);if(b===hi||b===ni)nh+=sw[GC[k]](i);}if(nh<=0)continue;
-    q0.fromBufferAttribute(pos,i).applyMatrix4(B).applyMatrix4(NF.M);const ram=smooth(clamp((q0.y-NECKR.y0)/(NECKR.y1-NECKR.y0),0,1))*smooth(clamp(nh/.6,0,1));if(ram<=0)continue;
-    const dx=q0.x/NECKR.rx,dz=(q0.z-NECKR.z)/NECKR.rz,e=Math.hypot(dx,dz);if(e<=.75)continue;
-    const e2=.75+.25*Math.tanh((e-.75)/.25),f=1+(e2/e-1)*ram;q0.x*=f;q0.z=NECKR.z+(q0.z-NECKR.z)*f;
-    q0.applyMatrix4(NF.Mi).applyMatrix4(Bi);for(let j=0;j<n;j++)if(R[j]===i)pos.setXYZ(j,q0.x,q0.y,q0.z);}
-  for(let i=0;i<n;i++){if(R[i]!==i)continue;let mw=0,mb=-1;for(let k=0;k<4;k++){const w=sw[GC[k]](i),b=si[GC[k]](i);if(b===hi)W[i]+=w;if(w>mw){mw=w;mb=b;}}top[i]=mb===hi;
-    if(W[i]>0){p[i]=new T3.Vector3().fromBufferAttribute(pos,i).applyMatrix4(B).applyMatrix4(NF.M);D[i]=new T3.Vector3();nb.set(i,new Set());}}
-  for(let t=0;t<I.count;t+=3){const a=[R[I.getX(t)],R[I.getX(t+1)],R[I.getX(t+2)]];for(const x of a)if(nb.has(x))for(const y of a)if(y!==x)nb.get(x).add(y);}
-  const T=new T3.Vector3(NF.C.x,NF.C.y-.05,NF.C.z),dv=new T3.Vector3(),q=new T3.Vector3(),e=new T3.Vector3(),fix=new Set();
-  const up=new T3.Vector3(0,1,0);
-  for(const [i] of nb){if(W[i]<.5&&!top[i])continue;fix.add(i);const w=W[i];
-    // Abstand zur Kopfoberfläche (16 mm Rand), wenn der Punkt um u in Richtung dir läge; der Kopfknochen wächst um HEADC.s
-    const out=(dir,u)=>{q.copy(p[i]).addScaledVector(dir,u);q.addScaledVector(e.copy(q).sub(NF.Ph),w*(HEADC.s-1));return headDist(q,NF.C)+.016;};
-    // erst senkrecht nach oben (der Hals trifft dann steil auf den Kopf, die Kante bleibt glatt), sonst Richtung T
-    const enter=(dir,max,st)=>{if(out(dir,0)<=0)return 0;for(let u=st;u<=max;u+=st)if(out(dir,u)<=0){let lo=u-st,h=u;for(let it=0;it<10;it++){const m=(lo+h)/2;if(out(dir,m)>0)lo=m;else h=m;}return h;}return -1;};
-    let u=enter(up,.16,.004);if(u>=0)D[i].copy(up).multiplyScalar(u);
-    else{dv.subVectors(T,p[i]);u=enter(dv,1,.02);D[i].copy(dv).multiplyScalar(u<0?1:u);}}
-  // unten (wenig Kopf-Gewicht, Halsausschnitt) bleibt alles, wo es ist, sonst klafft der Kragen
-  const pin=i=>W[i]<.2||p[i].y<NF.Pn.y+.03;
-  for(let it=0;it<80;it++)for(const [i,N] of nb){if(fix.has(i)||pin(i))continue;e.set(0,0,0);for(const j of N)if(D[j])e.add(D[j]);D[i].copy(e).divideScalar(N.size);}
-  for(let i=0;i<n;i++){const r=R[i];if(r<0||!nb.has(r))continue;q.copy(p[r]).add(D[r]).applyMatrix4(NF.Mi).applyMatrix4(Bi);pos.setXYZ(i,q.x,q.y,q.z);
-    if(fix.has(r)){si.setXYZW(i,hi,0,0,0);sw.setXYZW(i,1,0,0,0);}}}
-function youthGeo(girl){
-  const key=(girl?'girlGeometry':'boyGeometry')+(STIL?'S':''), factors=girl?GIRL_F:YOUTH_F;
-  if(GLB[key])return GLB[key];
-  const gg=GLB[key]={};GLB.src.updateMatrixWorld(true);
-  // ?look=stil: Punkte, die Trikot und Haut gemeinsam haben (Hals, Armausschnitt): dort liegt das Trikot an, sonst sähe man
-  // die Dreieckskante als Zacken. Neuaufteilung: partIdx; Saumstreifen: Attribut hemU und stilShorts.
-  const PI_=STIL?partIdx():null;
-
-  const v=new T3.Vector3(),d=new T3.Vector3(),ab=new T3.Vector3(),pr=new T3.Vector3();
-  GLB.src.traverse(o=>{if(!o.isSkinnedMesh||gg[o.geometry.uuid])return;const sk=o.skeleton,nm=sk.bones.map(b=>b.name.replace('DEF-',''));
-    const P=sk.boneInverses.map(m=>new T3.Vector3().setFromMatrixPosition(m.clone().invert()));
-    const spec=nm.map(n=>{const m=n.match(/^(.*?)([LR]?)$/),f=factors[m[1]];if(!f)return null;const t=nm.indexOf(f[0]+m[2]);return t<0?null:{a:P[nm.indexOf(n)],b:P[t],f:f[1]};});
-    const g=o.geometry.clone(),pos=g.attributes.position,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,inv=o.bindMatrixInverse;
-    // ?look=stil: Trikot und Hose stehen als weiter Stoff vom Körper ab, nach außen weg von der Körperachse (Beinachse bzw.
-    // senkrechte Achse durch den Rumpf; nicht entlang der Normalen, die reißen an harten Kanten auf). Die Hose wird zum Knie
-    // hin immer weiter, das Trikot unten weiter und etwas länger, damit es über den Hosenbund fällt.
-    const part=STIL&&o.material&&o.material.name,nv=new T3.Vector3(),q=new T3.Vector3();
-    const by=n=>{const k=nm.indexOf(n);return k<0?0:P[k].y;},hipY=by('hips'),chestY=by('spine002');
-    const legs=['L','R'].map(k=>({a:P[nm.indexOf('thigh'+k)],b:P[nm.indexOf('shin'+k)],k})).filter(l=>l.a&&l.b),shins=['L','R'].map(k=>({a:P[nm.indexOf('shin'+k)],b:P[nm.indexOf('foot'+k)]})).filter(l=>l.a&&l.b),cz=(P[nm.indexOf('spine001')]||new T3.Vector3()).z;
-    let edge=null,near=null;
-    // ?look=stil: Übergang Hals → Comic-Kopf (neckBlend)
-    const hi=PI_&&part==='skin'?nm.indexOf('head'):-1,NF=hi>=0&&{M:sk.bones[hi].matrixWorld.clone().multiply(sk.boneInverses[hi])};
-    if(NF){NF.Mi=NF.M.clone().invert();NF.Ph=P[hi].clone().applyMatrix4(NF.M);NF.Pn=P[nm.indexOf('neck')].clone().applyMatrix4(NF.M);NF.C=new T3.Vector3(0,HEADC.y,HEADC.z).sub(NF.Ph).multiplyScalar(HEADC.s).add(NF.Ph);}
-    if(PI_&&PI_[part])g.setIndex(PI_[part].clone());
-    if(PI_&&PI_.cut[part])g.setAttribute('cut',new T3.BufferAttribute(PI_.cut[part],1));
-    // Trikot liegt an Hals und Armausschnitt an (Abstand zum Schnitt, hug), sonst steht es als weiter Stoff ab
-    if(part==='jersey'&&PI_)near=i=>Math.max(0,PI_.hug[i]);
-    let leg=-1,legT=0;const hemU=part==='shorts'&&PI_?new Float32Array(pos.count):null; // Saumstreifen im Shader (stilShorts)
-    for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(o.bindMatrix);d.set(0,0,0);
-      leg=-1;
-      if(part==='shorts'&&legs.length){let best=1e9,tt=0;
-        for(let j=0;j<legs.length;j++){const l=legs[j];ab.subVectors(l.b,l.a);const u=clamp(pr.subVectors(v,l.a).dot(ab)/ab.lengthSq(),0,1);q.copy(l.a).addScaledVector(ab,u);const dd=v.distanceTo(q);if(dd<best){best=dd;tt=u;leg=j;nv.subVectors(v,q);}}
-        // oben (Hüfte) waagerecht von der Rumpfachse weg, zum Bein hin von der Beinachse weg, bis zum Saum immer weiter
-        const hip=1-smooth(clamp(tt/.25,0,1));nv.normalize().lerp(q.set(v.x,0,v.z-cz).normalize(),hip).normalize();
-        const ht=PI_?PI_.hemT[leg]:SH_CUT;
-        legT=tt;d.addScaledVector(nv,.018+.05*Math.pow(Math.min(tt,ht),1.15));}
-      else if(part==='sock'&&shins.length){ // Socke am Bund 3 mm über der Haut
-        let best=1e9,bu=0;for(const l of shins){ab.subVectors(l.b,l.a);const u=clamp(pr.subVectors(v,l.a).dot(ab)/ab.lengthSq(),0,1);q.copy(l.a).addScaledVector(ab,u);const dd=v.distanceTo(q);if(dd<best){best=dd;bu=u;nv.subVectors(v,q);}}
-        // nur am Bund (dort liegt noch Haut darunter); weiter unten nicht, sonst sticht die Socke oben aus dem Schuh
-        d.addScaledVector(nv.normalize(),.003*(1-smooth(clamp((bu-PI_.sockT)/.12,0,1))));}
-      else if(part==='jersey'){const t=clamp((chestY-v.y)/(chestY-hipY),0,1);nv.set(v.x,0,v.z-cz).normalize();
-        const f=near?.04+.96*smooth(clamp(near(i)/.11,0,1)):1;
-        d.addScaledVector(nv,(.019+.022*smooth(t))*f);}
-      for(let k=0;k<4;k++){const w=sw[GC[k]](i),S=w&&spec[si[GC[k]](i)];if(!S)continue;
-        ab.subVectors(S.b,S.a);const t=clamp(pr.subVectors(v,S.a).dot(ab)/ab.lengthSq(),0,1);pr.copy(S.a).addScaledVector(ab,t);
-        d.addScaledVector(pr.subVectors(v,pr),w*(S.f-1));}
-      if(hemU)hemU[i]=leg>=0?clamp(legT/PI_.hemT[leg],0,1.3):0;
-      v.add(d).applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}
-    if(hemU)g.setAttribute('hemU',new T3.BufferAttribute(hemU,1));
-    if(NF)neckBlend(g,o,hi,NF);
-    pos.needsUpdate=true;g.computeBoundingSphere();gg[o.geometry.uuid]=g;});
-  return gg;}
-// ?look=stil: Hose, Trikot und Haut sauber neu aufteilen. Die Teilung nach Knochen-Gewicht (build_player.mjs) folgt den
-// Dreiecken und gibt ausgefranste Kanten (Knie, Schulter, Hals), die die Comic-Linien noch betonen. Hier entscheidet die Lage:
-// Bein = Anteil entlang des Oberschenkels (Hüfte 0, Knie 1, Schnitt bei SH_CUT); Rumpf = Armausschnitt vor dem Schultergelenk
-// (Anteil entlang des Oberarms) und Halsausschnitt unter dem Halsansatz. Die Ringe der Glieder stehen quer zum Knochen, der
-// Schnitt folgt deshalb einem Ring. Alle Teile teilen sich dieselben Punkte (gleiche Accessoren); Ergebnis: Index je Teil.
-// Comic-Kopf: Kugel (r .118 wie GEO.head), unten zum Kinn schmaler, oben etwas breiter, Gesicht leicht flacher.
-function headGeo(){if(GEO.cHead)return GEO.cHead;const g=new T3.SphereGeometry(.118,32,24),p=g.attributes.position;
-  for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const t=y/.118;
-    if(t<0){const k=1-.24*Math.pow(-t,1.5);x*=k;z*=1-.12*Math.pow(-t,1.5);y*=1.06;}else{x*=1.04;z*=1.03;}
-    if(z>0)z*=.95;p.setXYZ(i,x,y,z);}
-  g.computeVertexNormals();return GEO.cHead=g;}
-const SH_CUT=.82; // Hosenlänge: Anteil des Oberschenkels (Hüfte 0, Knie 1)
-function partIdx(){if(GLB.part!==undefined)return GLB.part;GLB.part=null;
-  const ms={};GLB.src.traverse(o=>{if(o.isSkinnedMesh)ms[o.material.name]=o;});const S=ms.shorts,K=ms.skin,J=ms.jersey,SO=ms.sock,SH=ms.shoe;
-  if(!S||!K||!J)return null;const pos=K.geometry.attributes.position;if([S,J,SO,SH].some(m=>m&&m.geometry.attributes.position!==pos))return null;
-  const sk=K.skeleton,nm=sk.bones.map(b=>b.name.replace('DEF-','')),P=sk.boneInverses.map(m=>new T3.Vector3().setFromMatrixPosition(m.clone().invert()));
-  const seg=(a,b)=>['L','R'].map(k=>({a:P[nm.indexOf(a+k)],b:P[nm.indexOf(b+k)]}));const legs=seg('thigh','shin'),arms=seg('upper_arm','forearm'),shins=seg('shin','foot');
-  const neck=P[nm.indexOf('neck')],hipB=P[nm.indexOf('hips')],sp1=P[nm.indexOf('spine001')];if([...legs,...arms,...shins].some(l=>!l.a||!l.b)||!neck||!hipB||!sp1)return null;
-  const hemY=hipB.y+(sp1.y-hipB.y)*.2; // Trikotsaum: gerade, knapp über der Hüfte (fällt über den Hosenbund)
-  const si=K.geometry.attributes.skinIndex,sw=K.geometry.attributes.skinWeight,n=pos.count;
-  const dom=i=>{let b=0,bw=-1;for(let k=0;k<4;k++){const w=sw[GC[k]](i);if(w>bw){bw=w;b=si[GC[k]](i);}}return nm[b];};
-  const c=new T3.Vector3(),v=new T3.Vector3(),ab=new T3.Vector3();
-  const along=L=>{let best=1e9,tt=0;for(const l of L){ab.subVectors(l.b,l.a);const u=v.subVectors(c,l.a).dot(ab)/ab.lengthSq();
-    const q=c.distanceTo(v.copy(l.a).addScaledVector(ab,clamp(u,0,1)));if(q<best){best=q;tt=u;}}return tt;};
-  const len=L=>L[0].a.distanceTo(L[0].b),lT=len(legs),lA=len(arms),lS=len(shins);
-  // Socke: Schnitt in der Mitte der alten Kante (Punkte, die Socke und Haut gemeinsam haben)
-  const dn=new Array(n);for(let i=0;i<n;i++)dn[i]=dom(i);
-  let sockT=.62;if(SO){const ks=new Set(),ss=new Set(),I=SO.geometry.index,IK=K.geometry.index;for(let t=0;t<I.count;t++)ss.add(I.getX(t));for(let t=0;t<IK.count;t++)ks.add(IK.getX(t));
-    let sum=0,m=0;for(const i of ss)if(ks.has(i)){c.fromBufferAttribute(pos,i).applyMatrix4(K.bindMatrix);sum+=along(shins);m++;}if(m)sockT=sum/m;}
-  // Schuhrand ebenso (Punkte, die Schuh und Socke gemeinsam haben)
-  let shoeT=.93;if(SH&&SO){const hs=new Set(),os=new Set(),I=SH.geometry.index,IO=SO.geometry.index;for(let t=0;t<I.count;t++)hs.add(I.getX(t));for(let t=0;t<IO.count;t++)os.add(IO.getX(t));
-    let sum=0,m=0;for(const i of hs)if(os.has(i)){c.fromBufferAttribute(pos,i).applyMatrix4(K.bindMatrix);sum+=along(shins);m++;}if(m)shoeT=sum/m;}
-  // Schnitt-Felder je Punkt (ungefähr in Metern, > 0 = innen). Der Shader verwirft Pixel mit Wert < 0: Die Kante folgt dann
-  // nicht mehr den Dreiecken (Zacken), sondern verläuft glatt durch sie hindurch.
-  const cut={shorts:new Float32Array(n),jersey:new Float32Array(n),sock:new Float32Array(n),shoe:new Float32Array(n)},hug=new Float32Array(n);
-  for(let i=0;i<n;i++){c.fromBufferAttribute(pos,i).applyMatrix4(K.bindMatrix);const y=c.y,tl=along(legs),ta=along(arms),ts=along(shins);
-    cut.shorts[i]=Math.min(hemY+.04-y,(SH_CUT-tl)*lT);
-    hug[i]=Math.min(neck.y+.02-y,(-.02-ta)*lA);cut.jersey[i]=Math.min(hug[i],y-hemY);
-    cut.sock[i]=(ts-sockT)*lS;cut.shoe[i]=(ts-shoeT)*lS;}
-  const out={shorts:[],skin:[],jersey:[],sock:[],shoe:[]},src=[[S,'shorts'],[K,'skin'],[J,'jersey']];if(SO)src.push([SO,'sock']);if(SH&&SO)src.push([SH,'shoe']);
-  for(const [m,own] of src){const I=m.geometry.index;
-    for(let t=0;t<I.count;t+=3){const ids=[I.getX(t),I.getX(t+1),I.getX(t+2)],ns=ids.map(i=>dn[i]);
-      if(ns.every(x=>x==='head'))continue; // eigener Comic-Kopf (headGeo) ersetzt den Mannequin-Kopf
-      const any=k=>ids.some(i=>cut[k][i]>0),all=k=>ids.every(i=>cut[k][i]>0);
-      // Stoff bekommt jedes Dreieck, das den Schnitt berührt; Haut alles, was nicht ganz unter Stoff liegt
-      let inside=false;
-      if(own==='shoe'){out.shoe.push(...ids);if(!all('shoe'))out.sock.push(...ids);continue;} // oben weggeschnitten: Socke darunter
-      if(own==='sock'||own==='skin'&&SH&&SO&&ns.every(x=>/^(shin|foot|toe)/.test(x)))if(any('shoe'))out.shoe.push(...ids);
-      if(own==='sock'){out.sock.push(...ids);if(!all('sock'))out.skin.push(...ids);continue;} // oben weggeschnitten: Haut darunter
-      if(ns.every(x=>/^(hips|spine)/.test(x))){if(any('jersey')){out.jersey.push(...ids);inside=all('jersey');}
-        if(any('shorts')){out.shorts.push(...ids);inside=inside||all('shorts');}}
-      else if(ns.every(x=>/^(hips|thigh|shin)/.test(x))){if(any('shorts')){out.shorts.push(...ids);inside=all('shorts');}
-        if(SO&&ns.every(x=>/^(shin|foot)/.test(x))&&any('sock')){out.sock.push(...ids);inside=inside||all('sock');}}
-      else if(SO&&ns.every(x=>/^(shin|foot)/.test(x))&&any('sock')){out.sock.push(...ids);inside=all('sock');}
-      else if(ns.every(x=>/^(spine|shoulder|upper_arm|neck|breast)/.test(x))&&any('jersey')){out.jersey.push(...ids);inside=all('jersey');}
-      if(!inside)out.skin.push(...ids);}}
-  const mk=a=>new T3.BufferAttribute(pos.count>65535?new Uint32Array(a):new Uint16Array(a),1);
-  return GLB.part={hemT:[SH_CUT,SH_CUT],hug,cut,sockT,shorts:mk(out.shorts),skin:mk(out.skin),jersey:mk(out.jersey),sock:SO?mk(out.sock):null,shoe:SH&&SO?mk(out.shoe):null};}
-// Stoff-Schnitt im Shader (Attribut cut aus partIdx): Pixel außerhalb verwerfen
-const CUT_GLSL=sh=>{sh.vertexShader='attribute float cut;varying float vCut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=cut;');
-  sh.fragmentShader='varying float vCut;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCut<0.)discard;');};
-// Zwei-Knochen-IK: Handgelenk zu T (Welt), Ellbogen Richtung pole, mit Gewicht w über die Clip-Pose geblendet
 function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
 function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));}
@@ -484,7 +303,7 @@ function ik2(a,T,pole,w){
 // Zwei-Knochen-IK zieht das Bein dorthin, der Fuß behält die Drehung aus dem Clip. Wird der Abstand zu groß,
 // entlastet ein kleiner Schritt den Fuß, während das andere Bein trägt.
 // Nach dem Abheben baut sich der Abstand in einer S-Kurve ab (FOOT.rel Sekunden).
-const FOOT={flat:.135,toe:.05,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
+const FOOT={flat:.123,toe:.0455,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
 const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fPole=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
 function footIK(p,r,c,dt,s,busy){
   if(!r.legs)r.legs=['L','R'].map(k=>({k,up:r.B['thigh'+k],lo:r.B['shin'+k],hand:r.B['foot'+k],toe:r.B['toe'+k]}));
@@ -509,7 +328,7 @@ function footIK(p,r,c,dt,s,busy){
       f.st+=dt/FOOT.stepT;const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
       if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;}}
     else if(m){
-      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?.105:.025)*r.root.scale.y);f.m=m;}
+      if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?.0955:.0228)*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
       if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
@@ -520,7 +339,7 @@ function footIK(p,r,c,dt,s,busy){
       f.rt=Math.min(1,f.rt+dt/FOOT.rel);const e=1-f.rt*f.rt*(3-2*f.rt);f.ox=f.rx*e;f.oz=f.rz*e;}
     // Schwungbein, das im Clip-Gemisch über den Boden schleift (Überblenden, flacher Seitschritt): etwas anheben
     f.h=lerp(f.h||0,swing?FOOT.lift*.8*clamp((along-.3)/1.2,0,1):0,1-Math.exp(-dt*18));
-    const lift=(f.st>=0?FOOT.lift*Math.sin(Math.PI*Math.min(1,f.st)):0)+Math.max(0,f.h-Math.max(0,_fA.y-.104));
+    const lift=(f.st>=0?FOOT.lift*Math.sin(Math.PI*Math.min(1,f.st)):0)+Math.max(0,f.h-Math.max(0,_fA.y-.095));
     const ground=m&&f.st<0&&!busy?clamp((f.groundY??P.y)-P.y,-.055,.055):0;
     if(Math.abs(f.ox)+Math.abs(f.oz)+lift+Math.abs(ground)<.002)continue;
     // Ziel des Knöchels; Knie bleibt in seiner Ebene (Pole vor dem Knie)
@@ -558,7 +377,10 @@ function calmNeck(r){if(!r.nref||window.__neckOff)return;r.root.updateMatrixWorl
   capElev(r.B.head,_nv.set(0,0,1).applyQuaternion(r.headA.getWorldQuaternion(_q1)),cu,R.h+NECK.up);}
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
-
+  const viewZ=-_v1.set(p.x,.8,-p.z).applyMatrix4(cam.matrixWorldInverse).z;
+  const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
+  const far=1.68*ppm<(c.far?126:108);
+  if(far!==c.far){for(const item of r.lod)item.mesh.geometry=far?item.far:item.near;c.far=far;}
   let A=p.act;if(A){A.t+=dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen
@@ -582,7 +404,7 @@ function poseGLB(p,dt){
   yawT*=1-slideWeight;
   // Am Standbein entscheidet der zurückgelegte Seitenweg über die Clip-Phase.
   const sideTravel=(p.x-p.startX)*lx+(p.z-p.startZ)*lz;
-  c.slidePhase=((c.slidePhase||0)+sideTravel/.64)%1;
+  c.slidePhase=((c.slidePhase||0)+sideTravel/(.64*.91))%1;
   const phase=(c.slidePhase+1)%1;
   c.bk=lerp(c.bk||0,c.bm||0,1-Math.exp(-dt*8));
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
@@ -596,7 +418,7 @@ function poseGLB(p,dt){
   const driving=kickComparison?.version!=='before'&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
   // Beim langsamen Andribbeln mischt der Gehclip mit der Grundstellung:
   // Seine kürzeren Schritte brauchen entsprechend weniger Weg pro Zyklus.
-  const stride=sl>.001?sw/sl:STRIDE.walk;
+  const stride=.91*(sl>.001?sw/sl:STRIDE.walk);
   // Weg, den die Figur in diesem Bild wirklich zurücklegt (p.spd ist geglättet und hinkt hinterher)
   const distance=driving||p.path&&dt>0?(p.travel||0):dt*s;
   r.ph=(r.ph+distance/(driving?stride*Math.max(.35,sl):stride))%1;

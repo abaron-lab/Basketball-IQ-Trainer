@@ -85,7 +85,7 @@ function addP(r,team,num,o={}){
   }
   p.num=num;
   p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);ROLE[r]=p;return p;}
-function clearPlayers(){players.forEach(p=>{scene.remove(p.rig.root);p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
+function clearPlayers(){players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
 function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 function goTo(p,list,lin){setPath(p,[[0,p.x,p.z],...list],lin);}
 function evalPath(P,t,lin){const L=P[P.length-1];if(t<=P[0][0])return[P[0][1],P[0][2]];if(t>=L[0])return[L[1],L[2]];
