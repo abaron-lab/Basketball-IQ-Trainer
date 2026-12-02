@@ -1,14 +1,16 @@
-"""Aufnahmen aus der laufenden Wurfkamera: python3 tools/hoop_test.py --gpu --three package"""
+"""Aufnahmen aus der laufenden Wurfkamera: python3 tools/hoop_test.py --gpu --three package
+
+--three zeigt auf das ganze three.js-Paket (build und examples/jsm), nicht nur auf three.min.js.
+"""
 import argparse
 import base64
 import functools
-import http.server
 import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from browser import launch_kw
-from smoke_test import Quiet, ROOT
+from smoke_test import Quiet, ROOT, Server
 
 
 CAPTURE = """([age,kind])=>{
@@ -97,7 +99,7 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     serve = functools.partial(Quiet, directory=str(ROOT))
-    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve) as server, sync_playwright() as pw:
+    with Server(('127.0.0.1', 0), serve) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(**launch_kw(args.chrome))
         page = browser.new_page(viewport={'width': 720, 'height': 960})

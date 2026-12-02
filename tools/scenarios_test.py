@@ -4,11 +4,10 @@ python tools/scenarios_test.py --three /pfad/zu/three.min.js --chrome /usr/bin/c
 """
 import argparse
 import functools
-import http.server
 import threading
 
 from playwright.sync_api import sync_playwright
-from smoke_test import Quiet, ROOT
+from smoke_test import Quiet, ROOT, Server
 from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 
 
@@ -100,7 +99,7 @@ def main():
     hook = 'window.__G=G;'
     assert main_js.count(hook) == 1
     handler = functools.partial(Quiet, directory=str(ROOT))
-    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+    with Server(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(**launch_kw(args.chrome))
         page = browser.new_page()

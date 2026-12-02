@@ -32,9 +32,12 @@ QUIZ_XY = '''()=>{const G=window.__G,q=G.quiz,m=document.getElementById('mini'),
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # sonst verliert macOS Verbindungen beim Laden vieler Dateien (ERR_CONNECTION_RESET)
+
 async def run(a):
     three = open(a.three, 'rb').read()
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
+    srv = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
     w, h = map(int, a.size.split('x'))
