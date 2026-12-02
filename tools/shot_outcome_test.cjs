@@ -1,0 +1,54 @@
+// node tools/shot_outcome_test.cjs (three r149 im Verzeichnis package)
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const T3 = require('../package/build/three.cjs');
+const grid = JSON.parse(fs.readFileSync('net_nodes.json'));
+const context = vm.createContext({T3, grid, assert, performance, console});
+const read = file => fs.readFileSync(file, 'utf8');
+vm.runInContext(`
+const BALL_RADIUS=.122, BALLF={g:9.81,r:BALL_RADIUS},ball={},G={phase:'outcome',slowT:0};
+const rimG=new T3.Group(),sfx={rim(){}},FX={on:true},LITE=false;
+let height, scores, calls, verdict,cordNet;
+function rimHeight(){return height;}
+function score(){scores++;}
+function rimHit(){rimG.rotation.x=.07;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),smooth=v=>v*v*(3-2*v),lerp=(a,b,t)=>a+(b-a)*t;
+`, context);
+vm.runInContext(read('js/hoop.js'), context);
+const state=read('js/state.js');
+vm.runInContext(state.slice(state.indexOf('function bounceBall'),state.indexOf('function updBall')),context);
+vm.runInContext(`
+function run(x,z,y,d,h,make,bank,alter){
+  Object.assign(ball,{x,z,y,free:null,spin:0});scores=0;calls=0;
+  const geometry=new T3.BufferGeometry();
+  for(const key of ['position','normal','_nodea','_nodeb','_t'])
+    geometry.setAttribute(key,new T3.Float32BufferAttribute([],key==='position'||key==='normal'?3:1));
+  cordNet=new CordNet(new T3.Mesh(geometry),grid);
+  const end=made=>{calls++;verdict=made;};
+  const f={d,h,make,t:0,remainder:0,end};
+  f.motion=chooseShot(f,make,bank);ball.fl=f;
+  if(alter)alter(f);
+  for(let i=0;i<600;i++){
+    const dt=1/60;
+    if(ball.fl)advanceShotFlight(ball.fl,dt);
+    else if(ball.free&&!ball.free.inNet&&ball.free.afterScore){
+      bounceBall(ball.free,dt);
+      if(ball.y<=BALLF.r){let cb=ball.free.afterScore;ball.free.afterScore=null;cb();}
+    }
+    cordNet.update(dt);
+    if(!make&&f.motion.inside)throw Error('Fehlwurf im Ring');
+    if(calls&&i>240)break;
+  }
+  assert.deepEqual([scores,calls,verdict],[+make,1,make],JSON.stringify({height,x,z,y,d,h,make,bank}));
+}
+let count=0;
+for(height of [2.6,3.05])for(const distance of [.65,1.3,3,5,8])
+ for(const angle of [-1.4,-.7,0,.7,1.4])for(const y of [1.65,2.36])
+ for(const make of [false,true])for(const bank of [false,true]){
+   const lay=distance<1.4;
+   run(distance*Math.sin(angle),-distance*Math.cos(angle),y,lay?.3:.75+distance*.04,
+     lay?.28:1.1+distance*.13,make,bank);count++;
+ }
+console.log(count+' Würfe mit gezählten score- und end-Aufrufen');
+`,context);

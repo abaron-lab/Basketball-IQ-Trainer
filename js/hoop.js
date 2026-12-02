@@ -1,11 +1,6 @@
-// Spielkoordinaten, Ringmitte als Höhenursprung. Dieselbe Kontaktfläche dient der
-// Wurfauswahl und der sichtbaren Bewegung, auch beim wackelnden Ersatzkorb.
-const ringFrame={x:0,y:1,z:0,r:.234,tube:.009},ringUp=new T3.Vector3();
-function rimFrame(){
-  ringUp.set(0,1,0).applyQuaternion(rimG.quaternion);
-  Object.assign(ringFrame,{x:ringUp.x,y:ringUp.y,z:-ringUp.z,r:cordNet ? .234 : .225,tube:cordNet ? .009 : .018});
-  return ringFrame;
-}
+// Geplanter Flug und Vorschau verwenden dieselbe ruhende Ringebene.
+const ringFrame={x:0,y:1,z:0,r:.234,tube:.009};
+function rimFrame(){return ringFrame;}
 // Glasscheibe in Spielkoordinaten, relativ zur Ringmitte (1,80 × 1,05 m).
 function boardImpact(s,dx,dy,dz){
   if(!dz)return 1;
@@ -71,48 +66,48 @@ function shotLaunch(target,d,h){
     vy:(rimHeight()-ball.y+4*h)/d,vz:(target.z-ball.z)/d,
     gravity:8*h/(d*d),time:0,hits:0,inside:false};
 }
-function advanceToRim(s,d){
-  const peak=Math.max(0,s.vy/s.gravity);
-  const entry=peak+Math.sqrt(Math.max(0,2*(s.y+s.vy*peak-.5*s.gravity*peak*peak-.17)/s.gravity));
-  const t=Math.floor(Math.min(d,entry)*240)/240;
-  s.x+=s.vx*t;s.z+=s.vz*t;s.y+=(s.vy-.5*s.gravity*t)*t;s.vy-=s.gravity*t;
-}
-function chooseShot(f,make,ringBounce){
-  const d=Math.hypot(ball.x,ball.z),ux=d?-ball.x/d:0,uz=d?-ball.z/d:1,r=rimFrame();
-  const launch=offset=>shotLaunch({x:offset*ux,z:offset*uz},f.d,f.h);
-  if(!make)return launch(-.29);
-  if(!ringBounce)return launch(0);
-  // Am hinteren Ring einen Abwurfwinkel suchen, dessen physikalischer
-  // Rückprall beim nächsten Abstieg die Mitte trifft. Nur vor dem Abwurf.
-  function landing(offset){
-    const s=launch(offset);advanceToRim(s,f.d);
-    for(let i=0;i<80;i++){
-      if(stepShot(s,1/240,r))break;
-      if(s.hits){
-        if(s.vy<.8)break;
-        const t=(s.vy+Math.sqrt(s.vy*s.vy+2*BALLF.g*s.y))/BALLF.g;
-        return (s.x+s.vx*t)*ux+(s.z+s.vz*t)*uz;
-      }
-    }
-    return NaN;
+function forecast(s){
+  const trial={...s};
+  for(let i=0;i<960;i++){
+    const result=stepShot(trial,1/240,ringFrame);
+    if(result)return {result,hits:trial.hits,bounced:trial.bouncedUp};
   }
-  let previous=NaN;
-  for(let i=0;i<=60;i++){
-    const offset=.22+i*.004,value=landing(offset);
-    if(Math.abs(value)<.018)return launch(offset);
-    if(previous*value<0){
-      let lo=offset-.004,hi=offset;
-      for(let j=0;j<12;j++){
-        const mid=(lo+hi)/2,error=landing(mid);
-        if(Math.abs(error)<.018)return launch(mid);
-        if(previous*error>0)lo=mid;else hi=mid;
-      }
-    }
-    previous=value;
-  }
-  return launch(0);
+  return {};
 }
-
+function chooseShot(f,make,bank){
+  const distance=Math.hypot(ball.x,ball.z),ux=distance?-ball.x/distance:0,uz=distance?-ball.z/distance:1;
+  const launch=(offset,height=f.h)=>shotLaunch({x:offset*ux,z:offset*uz},f.d,height);
+  if(!make){
+    for(const offset of [-.29,-.32,-.35,-.38,-.41]){
+      const shot=launch(offset),trial=forecast(shot);
+      if(trial.result==='miss'&&trial.hits)return shot;
+    }
+    return launch(-.48);
+  }
+  if(bank){
+    for(let i=0;i<=100;i++){
+      const shot=launch(.19+i*.002),trial=forecast(shot);
+      if(trial.result==='score'&&trial.bounced)return shot;
+    }
+  }
+  // Ein flacher Korbleger braucht bei großer seitlicher Reichweite mehr Höhe.
+  for(const height of [f.h,Math.max(f.h,.6),Math.max(f.h,1+distance*.22)]){
+    const shot=launch(0,height);
+    if(forecast(shot).result==='score')return shot;
+  }
+  return launch(0,1.3+distance*.55);
+}
+// Nur zur Korrektur einer abweichenden Bahn: erst über das Rohr heben,
+// dort nach innen bzw. außen führen und anschließend senkrecht fallen lassen.
+function guideShot(s,make,h){
+  const radius=Math.hypot(s.x,s.z),target=make?0:.46;
+  const safe=make?radius<.045:radius>.405;
+  if(s.y>.19||safe){
+    const dx=(radius?s.x/radius:0)*target-s.x,dz=(radius?s.z/radius:1)*target-s.z;
+    s.vx=dx*15;s.vz=dz*15;
+  }else{s.vx=0;s.vz=0;}
+  s.vy=safe?Math.min(-.9,s.vy):Math.max(.4,(.25-s.y)*12);
+}
 // Alle Koordinaten im Ringraum (Y nach oben). Die 12 Aufhängungen erben rimG.
 class CordNet {
   constructor(mesh,grid){

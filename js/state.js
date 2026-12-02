@@ -407,6 +407,7 @@ function advanceShotFlight(f,dt){
   f.remainder+=dt;
   while(f.remainder>=1/240){
     f.remainder-=1/240;
+    if(s.guided)guideShot(s,f.make,1/240);
     const hits=s.hits,result=stepShot(s,1/240,r);
     ball.x=s.x;ball.y=rimHeight()+s.y;ball.z=s.z;ball.spin-=11/240;
     f.t=Math.min(f.d,s.time);
@@ -415,12 +416,16 @@ function advanceShotFlight(f,dt){
       // Fest terminierter Rebound im Anlauf beginnt am ersten Stahlkontakt.
       if(f.make===undefined){ball.fl=null;f.end?.();return;}
     }
-    if(cordNet&&f.make!==undefined&&s.inside&&s.y<=0&&s.vy<0){
+    if(f.make!==undefined&&!s.guided&&((s.inside&&f.make===false)||
+        (result==='miss'&&f.make)||s.time>f.d+.85)){
+      s.guided=true;s.inside=false;continue;
+    }
+    if(f.make===true&&s.inside&&s.y<=0&&s.vy<0){
       ball.fl=null;
       ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:true,entry:f,netDelay:Math.max(0,dt-f.remainder)};
       return;
     }
-    if(result){
+    if(result&&(!s.guided||(result==='score')===f.make)){
       ball.fl=null;
       if(f.make===undefined){f.end?.();return;}
       const made=result==='score';
