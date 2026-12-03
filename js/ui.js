@@ -523,6 +523,16 @@ for(const id of ['age','wAge'])selGroup(id,'age',age=>{
 selGroup('pos','v',v=>{G.pos=v;store.set('pgt_pos',v);renderPlayChips();demo();});
 {showAge(PROFILE.age);
  const p=store.get('pgt_pos');if(p&&POS[p])G.pos=p;markSel('pos','v',G.pos);renderPlayChips();}
+const venueSelect=$('venue');
+venueSelect.value=venue;
+if(venue==='club')loadClubHall();
+venueSelect.onchange=()=>{
+  venue=venueSelect.value;
+  store.set('pgt_venue',venue);
+  venueStatus('');
+  setClubHall(venue==='club');
+  if(venue==='club'&&!clubHall)loadClubHall();
+};
 $('noLimit').onchange=e=>{G.noLimit=e.target.checked;refreshBest();};
 $('tipsBtn').onclick=()=>$('tips').classList.remove('hidden');$('tipsInfo').onclick=()=>{$('tips').classList.add('hidden');$('coachBtn').click();coachTab('in');};$('tipsClose').onclick=$('tipsX').onclick=()=>$('tips').classList.add('hidden');
 document.querySelectorAll('#tipTabs .lvb').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tipTabs .lvb').forEach(x=>x.classList.toggle('sel',x===b));document.querySelectorAll('.tpane').forEach(p=>p.classList.toggle('on',p.dataset.t===b.dataset.t));});
@@ -532,21 +542,49 @@ function confetti(n){const fx=$('fx'),cols=['#ffc83d','#2ecc71','#4a86ff','#ff8a
     fx.appendChild(d);setTimeout(()=>d.remove(),1600);}}
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
 function ptsPop(t){const e=$('ptsPop');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go');}
-function newGame(){ac();G.round=0;G.score=0;G.streak=0;G.bestStreak=0;G.results=[];G.win=WIN[G.level-1];G.bag=makeBag();
+let waitingForVenue=false;
+async function newGame(){
+  if(waitingForVenue)return;
+  ac();
+  if(venue==='club'&&!kickComparison&&!clubHall&&clubHallPending){
+    // Die Halle lädt noch: Taste zeigt das an, nach höchstens 8 s geht es in der Arena los.
+    waitingForVenue=true;
+    const btn=$('startBtn'),label=btn.innerHTML;
+    btn.disabled=true;btn.textContent='Halle lädt …';
+    await Promise.race([clubHallPending,new Promise(r=>setTimeout(r,8000))]);
+    btn.disabled=false;btn.innerHTML=label;
+    waitingForVenue=false;
+    if(!clubHall)venueStatus('Die Vereinshalle lädt noch. Diese Runde spielst du in der Arena.');
+  }
+  if(!kickComparison)setClubHall(venue==='club');
+  G.round=0;G.score=0;G.streak=0;G.bestStreak=0;G.results=[];G.win=WIN[G.level-1];G.bag=makeBag();
   $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();}
+function showKickSwitch(){
+  if(!kickComparison||G.replay||(HALL_COMPARE&&!clubHall))return;
+  const before=kickComparison.version==='before',button=$('kickSwitch');
+  button.textContent=HALL_COMPARE?(before?'Vereinshalle zeigen':'Arena zeigen'):(before?'Nachher ansehen':'Vorher ansehen');
+  button.classList.remove('hidden');
+}
 $('kickSwitch').onclick=()=>{
-  if(!kickComparison||G.phase!=='decide'||G.replay)return;
+  if(!kickComparison||G.replay||(G.phase!=='decide'&&!hallShotPaused))return;
   const {seed,play,variant}=G.sc;
   kickComparison.version=kickComparison.version==='before'?'after':'before';
-  G.sc=buildScenario(seed,play,variant);
-  beginApproach();
+  if(HALL_COMPARE){
+    setClubHall(kickComparison.version==='after');
+    showKickSwitch();
+  }else{
+    G.sc=buildScenario(seed,play,variant);
+    beginApproach();
+  }
 };
+$('hallContinue').onclick=()=>{clearHallShotPause();$('quitBtn').focus();};
 function startKickComparison(version){
   const saved={};
   for(const key of ['level','mode','rounds','pos','noLimit'])saved[key]=G[key];
   kickComparison={version,saved};
+  if(HALL_COMPARE)setClubHall(version==='after');
   $('hud').classList.add('comparing');
-  Object.assign(G,{level:1,mode:4,rounds:2,pos:'pg',noLimit:true});
+  Object.assign(G,{level:1,mode:4,rounds:HALL_COMPARE?1:2,pos:'pg',noLimit:true});
   $('kickCompare').close();newGame();
 }
 $('kickBefore').onclick=()=>startKickComparison('before');
@@ -555,8 +593,10 @@ $('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.nextLv){G.level=G.
 function toMenu(){hush();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
+    clearHallShotPause();
     $('hud').classList.remove('comparing');$('kickCompare').showModal();
   }
+  setClubHall(venue==='club');
   if(G.theme){G.theme=null;G.rounds=10;const sp=store.get('pgt_pos');G.pos=sp&&POS[sp]&&sp!=='mix'?sp:'pg';markSel('pos','v',G.pos);renderPlayChips();}
   if(G.first){G.first=false;G.rounds=10;}
   tape(false);G.phase='menu';G.timers=[];renderStrip();endCam();G.ts=1;G.slowT=0;['summary','feedback','hud','bottom'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');clearBubbles();$('vig').classList.remove('on');refreshBest();demo();drawBoard();}

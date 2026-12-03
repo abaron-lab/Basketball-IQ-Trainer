@@ -69,7 +69,7 @@ function updCam(dt,snap){
 
 // ================= Ablauf =================
 function makeBag(){
-  if(kickComparison)return [['dkick','lay'],['dkick','kickL']];
+  if(kickComparison)return HALL_COMPARE?[['dkick','kickL']]:[['dkick','lay'],['dkick','kickL']];
   if(window.__bag)return window.__bag.slice(); // nur für Tests
   const plays=G.plays.slice();for(let i=plays.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[plays[i],plays[j]]=[plays[j],plays[i]];}
   const bag=[],last={};
@@ -83,6 +83,7 @@ function startRound(){hush();
 }
 function beginApproach(){
   tape(false);FX.dof=0;G.stopElapsed=null;
+  clearHallShotPause();hallShotShown=false;
   G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;players.forEach(p=>p.act=null);
   computeFit();camDir=startDir();updCam(0,true);
   buildButtons();setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -94,11 +95,7 @@ function startDecide(){
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
   setControls(true);$('prompt').classList.add('on');$('vig').classList.add('on');
   $('timer').classList.toggle('on',!G.noLimit&&!G.replay);$('timerFill').style.transform='scaleX(1)';
-  if(kickComparison&&!G.replay){
-    const button=$('kickSwitch');
-    button.textContent=kickComparison.version==='before'?'Nachher ansehen':'Vorher ansehen';
-    button.classList.remove('hidden');
-  }
+  showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
   if(G.replay){const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
     if(a.startsWith('pass:')){const t=document.querySelector(`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
@@ -159,6 +156,20 @@ function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(
   later(t,()=>layShot(S,after));}
 // Kamera-Moment: Schnitt auf eine tiefe Kamera neben dem Korb
 let camMode=null;
+let hallShotPaused=false,hallShotShown=false;
+function clearHallShotPause(){
+  hallShotPaused=false;
+  $('hallContinue').classList.add('hidden');
+  $('kickSwitch').classList.add('hidden');
+}
+function pauseHallShot(){
+  if(!HALL_COMPARE||!kickComparison||!clubHall||G.replay||hallShotShown||!camMode)return;
+  const flight=ball.fl;
+  if(!flight?.motion||flight.motion.vy>=0||ball.y>rimHeight()+.28)return;
+  hallShotShown=hallShotPaused=true;
+  showKickSwitch();
+  $('hallContinue').classList.remove('hidden');
+}
 function rimCam(S){if(G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
   let px=uz,pz=-ux;if(pz>0||(Math.abs(pz)<.05&&px*(S.x||1)>0)){px=-px;pz=-pz;}
   if(W>H*1.1){const qx=px-ux,qz=pz-uz,qn=Math.hypot(qx,qz)||1,Rw=6.3; // Querformat: seitlich an der Grundlinie, Werfer und Korb im Bild
@@ -171,7 +182,7 @@ function passOk(Wp,finish){
     const t=goTo(Wp,[[du,tx,tz]],true);
     passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})),undefined,false);
   }else{
-    const gather=kickComparison?.version!=='before';
+    const gather=!oldKickPresentation();
     passTo(Wp,()=>{
       if(gather){
         if(G.sc.featured)flash(Wp.role==='K'?'Freie Ecke gefunden!':'Freien Flügel gefunden!','#7ff0ad');

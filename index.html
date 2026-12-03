@@ -72,10 +72,11 @@
   <div id="hud" class="hidden">
     <div id="hudStats">
       <div class="pill" id="hRound">4:4 · 1/10</div>
-      <div class="pill">Punkte <b id="hScore">0</b></div>
+      <div class="pill" id="hPoints">Punkte <b id="hScore">0</b></div>
       <div class="pill" id="hStreak"><svg class="i fill"><use href="#i-flame"/></svg> 0</div>
     </div>
     <button type="button" class="pill hidden" id="kickSwitch"></button>
+    <button type="button" class="pill hidden" id="hallContinue">Weiter</button>
     <div id="hudActions">
       <button class="ibtn" id="voiceBtn" title="Sprache an/aus" aria-label="Sprache an/aus"><svg class="i"><use href="#i-voice"/></svg></button>
       <button class="ibtn" id="muteBtn" title="Ton an/aus" aria-label="Ton an/aus"><svg class="i"><use href="#i-sound"/></svg></button>
@@ -125,6 +126,13 @@
         <button class="lvb" data-v="center"><i class="pico" data-pos="center"></i><b>Center</b><span>Spiel am Korb</span></button>
         <button class="lvb" data-v="def"><i class="pico" data-pos="def"></i><b>Abwehr</b><span>Mann-Mann</span></button>
       </div>
+      <label class="tog venue-choice" for="venue"><span>Spielort</span>
+        <select id="venue" aria-describedby="venueStatus">
+          <option value="arena">Arena</option>
+          <option value="club">Vereinshalle</option>
+        </select>
+      </label>
+      <p class="hidden" id="venueStatus" role="status"></p>
       </div><div class="mcol">
       <div class="sec-t">Altersklasse</div>
       <div class="seg ageseg" id="age" role="group" aria-label="Altersklasse">
@@ -154,7 +162,8 @@
 <dialog class="card" id="kickCompare" aria-labelledby="kickTitle">
   <div class="body info">
     <div class="bhead"><h2 id="kickTitle">Durchbruch &amp; Kick-out</h2><form method="dialog"><button class="rbtn" aria-label="Schließen">×</button></form></div>
-    <p>Zwei Angriffe, dieselbe Aufstellung in beiden Fassungen. Spiele ohne Zeitlimit.</p>
+    <p id="kickIntro">Zwei Angriffe, dieselbe Aufstellung in beiden Fassungen. Spiele ohne Zeitlimit.</p>
+    <p id="hallStatus" role="status" hidden></p>
     <div class="seg">
       <button class="lvb" id="kickBefore"><b>Vorher spielen</b></button>
       <button class="lvb sel" id="kickAfter"><b>Nachher spielen</b></button>
@@ -543,9 +552,12 @@
 <!-- three.js-Erweiterungen als ES-Module (gleiche Version 0.149.0); "three" zeigt per Importmap auf die globale THREE-Variable.
      Schlägt das Laden fehl (offline, file://), bleiben die alten Figuren. -->
 <script type="module">
-import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';
-import {clone} from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/utils/SkeletonUtils.js';
-if(window.initGLB)window.initGLB(GLTFLoader,clone);
+const root='https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/';
+const gltf=import(root+'loaders/GLTFLoader.js');
+initClubHall(gltf);
+Promise.all([gltf,import(root+'utils/SkeletonUtils.js')])
+  .then(([{GLTFLoader},{clone}])=>window.initGLB?.(GLTFLoader,clone))
+  .catch(e=>console.warn('GLB-Module nicht geladen',e));
 </script>
 <!-- Bildeffekte (Bloom, Tiefenunschärfe in der Wurfkamera); eigenes Modul, damit die Figuren auch ohne laden -->
 <script type="module">
