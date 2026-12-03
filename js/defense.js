@@ -334,36 +334,37 @@ function buildDPick(v,T,L,M5){
 // --------- Abwehr 12: Gegenspieler läuft zum Ball (Flash-Cut verteidigen) ---------
 // Du bist Helfer, zwei Pässe vom Ball weg. Dein Gegenspieler läuft zum Ball. Geh mit und bleib auf der Ballseite.
 // high: Er kommt von unten hoch zur Freiwurflinie (Flash-Cut), noch weit weg vom Korb: zwischen ihn und den Ball, Hand im Passweg.
-// mid: Er schneidet vom Flügel gegenüber quer durch die Zone ans Brett auf der Ballseite. Dort stehen Ball, er und der Korb fast
-// auf einer Linie: Ganz vor ihm fliegt der Ball über dich (lob), hinter ihm bekommt er ihn am Brett. Richtig ist seitlich neben ihm,
-// zum Ball hin, ein Arm vor ihm (¾-Deny wie in der DBB-Spielkonzeption, Kap. 3.7, und wie bei dpass:post).
+// mid: Er läuft vom Flügel gegenüber quer durch die Zone zum Brett auf der Ballseite. Gefragt wird mitten im Schnitt:
+// Stell dich ihm in den Weg, bevor er am Brett ist (nie einen Schnitt von der Gegenseite frei durch die Zone lassen).
+// Steht er erst einmal am Brett, liegen Ball, er und der Korb auf einer Linie, und es gibt nur noch knifflige Lösungen (¾-Deny).
 function buildDFlash(v,T,L,M5){
   const s=R()<.5?-1:1,high=v==='high'; // Ball am Flügel auf Seite s
   const H=addP('H','def',5),Mp=addP('M','off',high?5:(s<0?2:3),{sel:false}),B=addP('B','off',s<0?3:2,{sel:false}),dB=addP('dB','def',6);
   const b=pt(s*rand(5.2,5.6),rand(-5.0,-4.4));setPath(B,[[0,b.x,b.z-1.2],[T*.3,b.x,b.z]]);
   const hb=homeOf(b,1.1,b);setPath(dB,[[0,hb.x,hb.z-1.0],[T*.3,hb.x,hb.z]]);
   const m0=high?pt(-s*rand(2.5,2.8),rand(-1.0,-.6)):pt(-s*rand(5.2,5.6),rand(-5.0,-4.4));
-  const mE=high?pt(s*rand(1.2,1.5),rand(-5.4,-5.0)):pt(s*rand(2.2,2.5),rand(-2.0,-1.6)); // mid: am Brett auf der Ballseite
-  const tC=T*.4;setPath(Mp,[[0,m0.x,m0.z-.6],[tC,m0.x,m0.z],[T,mE.x,mE.z]],true);
-  const h0=high?pt(-s*rand(.6,.9),rand(-1.9,-1.5)):pt(-s*rand(.9,1.2),rand(-3.2,-2.8)); // Helfer in der Zone
-  setPath(H,[[0,h0.x,h0.z-.6],[tC,h0.x,h0.z],[T,h0.x+s*(high?.15:.6),h0.z+(high?0:.2)]]); // schaut erst noch zum Ball, geht ein Stück mit
+  const mE=high?pt(s*rand(1.2,1.5),rand(-5.4,-5.0)):pt(s*rand(2.2,2.5),rand(-2.0,-1.6)); // mid: Ziel am Brett auf der Ballseite
+  const mM=high?mE:pt(lerp(m0.x,mE.x,.55),lerp(m0.z,mE.z,.55)); // mid: hier steht er im Entscheidungsmoment, mitten in der Zone
+  const tC=T*.4;setPath(Mp,high?[[0,m0.x,m0.z-.6],[tC,m0.x,m0.z],[T,mE.x,mE.z]]:[[0,m0.x,m0.z-.6],[tC,m0.x,m0.z],[T,mM.x,mM.z],[T+.7,mE.x,mE.z]],true);
+  const h0=high?pt(-s*rand(.6,.9),rand(-1.9,-1.5)):pt(-s*rand(.1,.4),rand(-1.2,-.9)); // Helfer in der Zone (mid: unter dem Korb, damit der Weg zu ihm ein deutlicher Pfeil ist)
+  setPath(H,[[0,h0.x,h0.z-.6],[tC,h0.x,h0.z],[T,h0.x+(high?s*.15:0),h0.z]]); // schaut erst noch zum Ball
   if(high)others(M5===5?[['T',1,9,-s*.9,-8.0],['O',s<0?2:3,8,-s*5.4,-4.6],['K',7,10,-s*6.6,.3]]:[['T',1,9,-s*.9,-8.0],['O',s<0?2:3,8,-s*5.4,-4.6]],b);
-  else others(M5===5?[['T',1,9,-s*.8,-8.0],['C',5,8,-s*2.7,-.4],['K',4,10,s*6.6,.3]]:[['T',1,9,-s*.8,-8.0],['C',5,8,-s*2.7,-.4]],b);
-  const[u0,u1]=unitV(-mE.x,-mE.z),[b0,b1]=unitV(b.x-mE.x,b.z-mE.z);
+  else others(M5===5?[['T',1,9,-s*1.2,-8.6],['C',5,8,-s*2.6,-5.8],['K',4,10,s*6.6,.3]]:[['T',1,9,-s*1.2,-8.6],['C',5,8,-s*2.6,-5.8]],b); // Center oben auf der Gegenseite, damit unten nur ihr zwei seid
   let good,spots;
   if(high){
+    const[u0,u1]=unitV(-mE.x,-mE.z),[b0,b1]=unitV(b.x-mE.x,b.z-mE.z);
     good={x:mE.x+u0*.45+b0*.95,z:mE.z+u1*.45+b1*.95,name:'zwischen ihm und dem Ball, Hand im Passweg',res:'steal'};
     spots=mkSpots([good,{x:mE.x+u0*1.0-b0*.25,z:mE.z+u1*1.0-b1*.25,name:'hinter ihm, zum Korb hin',res:'passShot',note:'Hinter ihm war der Passweg offen. Er hat den Ball an der Freiwurflinie bekommen und in Ruhe geworfen.'},
       {x:h0.x+s*.15,z:h0.z,name:'in der Zone bleiben',res:'passShot',note:'Du bist unten geblieben, aber dein Gegenspieler ist zum Ball gelaufen. Er war an der Freiwurflinie ganz frei.'}]);}
   else{
-    const[k0,k1]=-b0<0?[b1,-b0]:[-b1,b0]; // quer zum Passweg, zur hohen Seite (weg von der Grundlinie, z kleiner)
-    good={x:mE.x+b0*.4+k0*.7,z:mE.z+b1*.4+k1*.7,name:'seitlich neben ihm, Arm im Passweg',res:'steal'};
-    spots=mkSpots([good,{x:mE.x+b0*.95,z:mE.z+b1*.95,name:'ganz vor ihm',res:'lob',note:'Ganz vor ihm war der Weg zum Korb hinter dir frei. Der Ball ist einfach über dich hinweg zu ihm geflogen.'},
-      {x:mE.x+u0*.9,z:mE.z+u1*.9,name:'hinter ihm, zum Korb hin',res:'passDrive',note:'Hinter ihm war der Passweg offen. Er hat den Ball am Brett bekommen und sich zum Korb gedreht.'}]);}
-  return defRet(good,spots,{ballAt:'B',slowRes:high?'passShot':'passDrive',camFix:high?{x:s*.6,z:-10.4,dx:s*.03,dz:1}:{x:s*2.2,z:-9.6,dx:0,dz:1},q:{t:'Wo war dein Gegenspieler?',r:'M'},
+    const[w0,w1]=unitV(mE.x-mM.x,mE.z-mM.z); // seine Laufrichtung
+    good={x:mM.x+w0*1.0,z:mM.z+w1*1.0,name:'ihm in den Weg, auf der Ballseite',res:'steal'};
+    spots=mkSpots([good,{x:h0.x,z:h0.z,name:'in der Zone bleiben',res:'passDrive',note:'Du bist stehen geblieben. Er ist an dir vorbei ans Brett gelaufen, hat den Ball bekommen und den Korbleger gemacht.'},
+      {x:b.x-s*1.1,z:b.z+.7,name:'zum Ballführer',res:'passDrive',note:dblNote('Zu zweit auf den Ballführer gehen heißt Doppeln.')}]);}
+  return defRet(good,spots,{ballAt:'B',slowRes:high?'passShot':'passDrive',camFix:high?{x:s*.6,z:-10.4,dx:s*.03,dz:1}:{x:s*.3,z:-5.2,dx:s*.04,dz:1},q:{t:'Wo war dein Gegenspieler?',r:'M'},
     prompt:'Dein Gegenspieler läuft zum Ball. Wo stellst du dich hin?',
     why:high?'Du warst Helfer in der Zone. Dann ist dein Gegenspieler hoch zur Freiwurflinie gelaufen, zum Ball hin. Jetzt ist er nur noch einen Pass entfernt: Geh mit, stell dich zwischen ihn und den Ball und nimm eine Hand in den Passweg.'
-      :'Du warst Helfer in der Zone. Dann ist dein Gegenspieler quer durch die Zone gelaufen und steht jetzt am Brett, nah am Korb. Stell dich seitlich neben ihn, zum Ball hin, mit einem Arm vor ihm. So kommt der Pass nicht durch, und der Weg zum Korb ist trotzdem zu.',
+      :'Du warst Helfer in der Zone. Dann ist dein Gegenspieler losgelaufen, quer durch die Zone zum Ball hin. Stell dich ihm in den Weg, auf der Seite zum Ball, bevor er am Brett ist. Dann bekommt er den Ball nicht nah am Korb.',
     rule:'Bei jedem Schnitt mitgehen und den Ball sehen. Hand in den Passweg!'});
 }
 // --------- Abwehr 13: Einwurf verteidigen ---------
@@ -412,7 +413,6 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   else if(res==='openShot')withM(()=>shootFrom(Mp,true,bad));
   else if(res==='passShot')withM(()=>shootFrom(Mp,true,bad));
   else if(res==='driveM'||res==='passDrive')withM(()=>layup(Mp,bad));
-  else if(res==='lob'){H.armsUp=1;passTo(Mp,()=>layup(Mp,bad),1.0);} // hoher Pass über den Verteidiger, der ganz vorne steht
   else if(res==='delay'){const D=Hb;dribble(D);const sx=D.x,sz=D.z+1.0;goTo(D,[[.9,sx,sz]]); // Ballführer bremst ab, deine Mitspieler kommen zurück
     goTo(H,[[.6,lerp(H.x,sx,.25),lerp(H.z,sz,.25)]]);
     players.forEach(p=>{if(p.team!=='def'||p===H)return;const tx=p.role==='dB'?sx-Math.sign(sx||1)*.3:p.x*.8,tz=p.role==='dB'?sz+1.2:Math.min(-2.5,p.z+6.5);goTo(p,[[1.1,tx,tz]]);});
