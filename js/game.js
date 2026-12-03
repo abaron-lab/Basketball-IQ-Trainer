@@ -155,7 +155,8 @@ function layShot(S,after){S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shoot
   if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,end,options));}
   else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,end,options);}}
 function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
-  goTo(S,[[du,tx,tz]],true);later(du,()=>layShot(S,after));}
+  const t=goTo(S,[[du,tx,tz]],true);if(ball.owner===S)ball.hold=false; // zum Korb dribbeln, nicht mit dem Ball in den Händen laufen
+  later(t,()=>layShot(S,after));}
 // Kamera-Moment: Schnitt auf eine tiefe Kamera neben dem Korb
 let camMode=null;
 function rimCam(S){if(G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
@@ -167,8 +168,8 @@ function endCam(){camMode=null;document.body.classList.remove('cinema');}
 function passOk(Wp,finish){
   if(Wp.finish==='layup'){
     const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
-    goTo(Wp,[[du,tx,tz]],true);
-    passTo(Wp,()=>later(Math.max(.05,du-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})));
+    const t=goTo(Wp,[[du,tx,tz]],true);
+    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})),undefined,false);
   }else{
     const gather=kickComparison?.version!=='before';
     passTo(Wp,()=>{
@@ -184,8 +185,8 @@ function passOk(Wp,finish){
 function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
-  goTo(D,[[.38,ix,iz-.1]]);
-  passTo(D,()=>{G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');goTo(D,[[1.6,ix*.4,-13]]);finish(1.2);},.42,true,.4,Wp);}
+  const du=goTo(D,[[.38,ix,iz-.1]],true);
+  passTo(D,()=>{G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');ball.hold=false;goTo(D,[[1.6,ix*.4,-13]],true);finish(1.2);},Math.max(.42,du-PASS_SET),true,.4,Wp);}
 function blocked(S,B,finish,msg){const mx=lerp(S.x,B.x,.6),mz=Math.min(B.z-.2,lerp(S.z,0,.4));
   ball.hold=false;goTo(S,[[.55,lerp(S.x,mx,.75),lerp(S.z,mz,.75)-.3]],true);goTo(B,[[.45,mx,mz]]);
   later(.42,()=>act(B,'block',.85));
@@ -201,8 +202,8 @@ function animateOutcome(choice,ok){
   if(choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish);return;}
   if(choice==='drive'){
     if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(Hd.x-tx,Hd.z-tz)/6.3);
-      goTo(Hd,[[du,tx,tz]],true);const D=role('dH');goTo(D,[[du+.15,tx-sx*.7,tz-1.1]]);
-      later(du,()=>layShot(Hd,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+      const t=goTo(Hd,[[du,tx,tz]],true);const D=role('dH');goTo(D,[[t+.15,tx-sx*.7,tz-1.1]]);
+      later(t,()=>layShot(Hd,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
     else blocked(Hd,blocker(),finish);
     return;}
   if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);

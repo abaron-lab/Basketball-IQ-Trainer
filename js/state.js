@@ -88,7 +88,16 @@ function addP(r,team,num,o={}){
   p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);ROLE[r]=p;return p;}
 function clearPlayers(){players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
 function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
-function goTo(p,list,lin){setPath(p,[[0,p.x,p.z],...list],lin);}
+// Höchsttempo einer Figur in m/s (Spitze, nicht Durchschnitt). goTo streckt zu kurze Abschnitte, damit niemand schneller
+// läuft (sonst wirbeln die Beine und die Figur rutscht über das Parkett). Mit Glättung (lin=false) liegt die Spitze beim
+// 1,5-Fachen des Durchschnitts, bei linearen Wegen kommen Antritt und Bremsen dazu (evalPath). Rückgabe: Ankunftszeit,
+// damit Folgeaktionen (Korbleger, Ergebnis) erst dann starten.
+const RUN_MAX=7;
+function goTo(p,list,lin){let x=p.x,z=p.z,t0=0,t1=0;const pts=[[0,x,z]];
+  for(const[t,nx,nz]of list){const d=Math.hypot(nx-x,nz-z),need=lin?Math.max(d/RUN_MAX+.14,d*4/3/RUN_MAX):d*1.5/RUN_MAX;
+    t1+=Math.max(t-t0,d>.05?need:0);t0=t;x=nx;z=nz;pts.push([t1,nx,nz]);}
+  setPath(p,pts,lin);return t1;}
+// Dauer für einen Lauf zu (x, z) mit durchschnittlich v m/s, mindestens min Sekunden
 function evalPath(P,t,lin){const L=P[P.length-1];if(t<=P[0][0])return[P[0][1],P[0][2]];if(t>=L[0])return[L[1],L[2]];
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);if(!lin)u=smooth(u);
     else{
