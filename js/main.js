@@ -173,7 +173,9 @@ function draw(rdt){
   FX.C.render(rdt);}
 // Schwache Geräte: nach dem Start Bildeffekte, Schatten und Auflösung automatisch reduzieren
 let perfN=0,perfSum=0,perfDone=LITE;
-function perfCheck(dt){if(perfDone)return;perfN++;if(perfN<30)return;perfSum+=dt;if(perfN>=120){perfDone=true;const a=perfSum/90;
+function perfCheck(dt){if(perfDone)return;
+  // Lange Bilder (App gewechselt, Laden von player.glb und Shadern) nicht als langsames Gerät werten
+  if(dt>.25||document.hidden||GLB.want&&!GLB.ok&&clock<8)return;perfN++;if(perfN<30)return;perfSum+=dt;if(perfN>=120){perfDone=true;const a=perfSum/90;
   if(a>.03&&FX.on&&!FX.force){FX.on=false;if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
   else if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}}
 // Laufend nachregeln: Ist das Spiel (nicht das Menü) über ~30 Bilder zu langsam, eine Stufe herunter, dann wieder messen.
