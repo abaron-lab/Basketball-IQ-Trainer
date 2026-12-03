@@ -28,29 +28,30 @@ CROWD = """() => {
         mesh.getMatrixAt(index,matrix);
         return matrix.elements[0]===1;
     };
+    // Stirnseite: zwei Tribünen mit je drei Reihen zu fünf Plätzen (Blöcke 1 und 2).
     return [-1,1].every(side=>[0,1,2].every(row=>
-        people.filter((fan,index)=>Math.sign(fan.x)===side && fan.row===row &&
+        people.filter((fan,index)=>fan.section<=2 && Math.sign(fan.x)===side && fan.row===row &&
             (clubHall.visible&&visible(body,index))===clubHallVisible).length===5)) &&
-        visible(arenaCrowd.body,0)===!clubHallVisible &&
-        visible(arenaCrowd.body,endFanCount) &&
-        visible(arenaCrowd.body,fans.length-1);
+        people.some(fan=>fan.section>2) &&
+        [0,Math.floor(fans.length/2),fans.length-1].every(i=>visible(arenaCrowd.body,i)===!clubHallVisible);
 }"""
 
-OPEN_SIDES = """() => [-1,1].every(side => {
-    const ray=new T3.Raycaster(V(side*8.4,2,3.8),V(side,0,0),0,3);
-    return ray.intersectObject(clubHall,true).length===0;
-})"""
+# Die Vereinshalle ist rundum geschlossen: Seitenwände statt Arena-Tribünen.
+CLOSED_SIDES = """() => [-1,1].every(side => [3.8,-12,-24].every(z => {
+    const ray=new T3.Raycaster(V(side*8.4,2,z),V(side,0,0),0,3);
+    return ray.intersectObject(clubHall,true).length>0;
+}))"""
 
 
 def pair(page, out, name):
-    assert page.evaluate('arenaEnd.visible && !clubHall.visible')
+    assert page.evaluate('arenaDecor.visible && !clubHall.visible')
     assert page.evaluate(CROWD), 'Arena-Publikum oder Seitenränge fehlen'
     frame = page.evaluate(FRAME)
     page.screenshot(path=out / f'{name}-vorher.png', animations='disabled')
     page.locator('#kickSwitch').click()
-    assert page.evaluate('clubHall.visible && !arenaEnd.visible')
+    assert page.evaluate('clubHall.visible && !arenaDecor.visible')
     assert page.evaluate(CROWD), 'Vereinshallen-Publikum oder Seitenränge fehlen'
-    assert page.evaluate(OPEN_SIDES), 'Bauteile stehen vor den Seitenrängen'
+    assert page.evaluate(CLOSED_SIDES), 'Seitenwände der Vereinshalle fehlen'
     assert page.evaluate(FRAME) == frame, 'Spiel oder Kamera hat sich beim Umschalten verändert'
     page.screenshot(path=out / f'{name}-nachher.png', animations='disabled')
     page.locator('#kickSwitch').click()
@@ -98,21 +99,21 @@ def check_entry_points(browser, url, three):
     page = browser.new_page()
     route_assets(page, three)
     page.goto(f'{url}?halle=neu&fx=0')
-    page.wait_for_function('clubHallVisible && !arenaEnd.visible')
+    page.wait_for_function('clubHallVisible && !arenaDecor.visible')
     page.goto(f'{url}?kickout=vergleich&fx=0')
     page.locator('#kickBefore').click()
     advance_to(page, "G.phase==='decide'")
-    assert page.evaluate("G.sc.variant==='lay' && oldKickPresentation() && arenaEnd.visible && !clubHall")
+    assert page.evaluate("G.sc.variant==='lay' && oldKickPresentation() && arenaDecor.visible && !clubHall")
     page.locator('#kickSwitch').click()
     advance_to(page, "G.phase==='decide'")
-    assert page.evaluate("G.sc.variant==='lay' && !oldKickPresentation() && arenaEnd.visible && !clubHall")
+    assert page.evaluate("G.sc.variant==='lay' && !oldKickPresentation() && arenaDecor.visible && !clubHall")
     page.route('**/vereinshalle.glb', lambda route: route.fulfill(status=404, body=''))
     page.goto(f'{url}?halle=vergleich&fx=0')
     page.wait_for_function("$('hallStatus').textContent.includes('konnte nicht geladen werden')")
     assert page.locator('#kickAfter').is_disabled()
     page.locator('#kickBefore').click()
     advance_to(page, "G.phase==='decide'")
-    assert page.evaluate("G.sc.variant==='kickL' && arenaEnd.visible && !clubHall")
+    assert page.evaluate("G.sc.variant==='kickL' && arenaDecor.visible && !clubHall")
     page.close()
 
 
@@ -124,7 +125,7 @@ def check_venue_settings(browser, url, three, out):
     picker = page.get_by_label('Spielort')
     assert picker.input_value() == 'arena'
     page.wait_for_function('__glb()')
-    assert page.evaluate('arenaEnd.visible && !clubHall')
+    assert page.evaluate('arenaDecor.visible && !clubHall')
     assert picker.is_visible()
     assert page.locator('#startBtn').evaluate('el => el.getBoundingClientRect().bottom <= innerHeight')
     assert page.evaluate("""() => {
@@ -140,7 +141,7 @@ def check_venue_settings(browser, url, three, out):
         $('startBtn').click();
     }""")
     page.wait_for_function("G.phase!=='menu' && clubHallVisible")
-    assert page.evaluate("localStorage.getItem('pgt_venue')==='club' && !arenaEnd.visible")
+    assert page.evaluate("localStorage.getItem('pgt_venue')==='club' && !arenaDecor.visible")
     page.locator('#quitBtn').click()
     page.reload()
     page.wait_for_function("G.phase==='menu' && clubHallVisible")
@@ -149,17 +150,30 @@ def check_venue_settings(browser, url, three, out):
 
     picker.select_option('arena')
     page.locator('#startBtn').click()
-    assert page.evaluate("G.phase!=='menu' && !clubHallVisible && arenaEnd.visible")
+    assert page.evaluate("G.phase!=='menu' && !clubHallVisible && arenaDecor.visible")
     page.reload()
     assert picker.input_value() == 'arena'
-    assert page.evaluate('arenaEnd.visible && !clubHall')
+    assert page.evaluate('arenaDecor.visible && !clubHall')
 
     page.route('**/vereinshalle.glb', lambda route: route.fulfill(status=404, body=''))
     picker.select_option('club')
     page.wait_for_function("!$('venueStatus').classList.contains('hidden') && !clubHallPending")
     assert page.locator('#venueStatus').text_content().endswith('Arena ist spielbar.')
     page.locator('#startBtn').click()
-    assert page.evaluate("G.phase!=='menu' && arenaEnd.visible")
+    assert page.evaluate("G.phase!=='menu' && arenaDecor.visible")
+    page.close()
+
+    # Halle hängt beim Laden: Die Taste zeigt das an, nach 8 s startet die Arena.
+    page = browser.new_page(viewport={'width': 390, 'height': 664})
+    page.add_init_script("localStorage.setItem('pgt_welcome','1');localStorage.setItem('pgt_venue','club')")
+    route_assets(page, three)
+    page.route('**/vereinshalle.glb', lambda route: None)
+    page.goto(f'{url}?fx=0')
+    page.wait_for_function('__glb()')
+    page.locator('#startBtn').click()
+    assert page.evaluate("G.phase==='menu' && $('startBtn').disabled && $('startBtn').textContent.includes('Halle lädt')")
+    page.wait_for_function("G.phase!=='menu'", timeout=15000)
+    assert page.evaluate("arenaDecor.visible && !clubHallVisible && !$('startBtn').disabled")
     page.close()
 
 
