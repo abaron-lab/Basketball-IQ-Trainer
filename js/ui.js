@@ -248,19 +248,22 @@ function makeArrowShadow(outline){
   const size=bounds.getSize(new T3.Vector2()),center=bounds.getCenter(new T3.Vector2());
   const scale=64;
   const texture=canvasTex(Math.ceil(size.x*scale),Math.ceil(size.y*scale),(g,w,h)=>{
+    // Die Form liegt links außerhalb des Bildes, nur ihr Schatten (shadowBlur) fällt hinein.
+    // ctx.filter wäre einfacher, kennt Safari aber erst ab Version 18.
     g.beginPath();
     outline.forEach((p,i)=>{
-      const x=(p.x-bounds.min.x)*w/size.x;
+      const x=(p.x-bounds.min.x)*w/size.x-w*2;
       const y=(bounds.max.y-p.y)*h/size.y;
       if(i)g.lineTo(x,y);else g.moveTo(x,y);
     });
     g.closePath();
-    g.filter='blur(4px)';
-    g.fillStyle='rgba(25,17,35,.30)';
-    g.fill();
-    g.filter='blur(1.6px)';
-    g.fillStyle='rgba(25,17,35,.35)';
-    g.fill();
+    g.fillStyle='#000';
+    g.shadowOffsetX=w*2;
+    for(const [blur,alpha] of [[8,.30],[3.2,.35]]){
+      g.shadowBlur=blur;
+      g.shadowColor=`rgba(25,17,35,${alpha})`;
+      g.fill();
+    }
   });
   const material=new T3.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
   const shadow=new T3.Mesh(new T3.PlaneGeometry(size.x,size.y).rotateX(-Math.PI/2),material);
@@ -279,7 +282,7 @@ function makeDefenseArrows(){
   const runs=routes.filter(r=>r.length>=ARROW_START+MIN_OUTWARD_RUN);
   // Eng benachbarte Laufrichtungen am Ring auseinanderziehen, ohne die Ziele zu verschieben.
   runs.sort((a,b)=>a.angle-b.angle||a.length-b.length);
-  const minAngle=.55;
+  const minAngle=.85;
   runs.forEach((a,i)=>runs.slice(i+1).forEach(b=>{
     const gap=angleDelta(b.angle,a.angle);
     const spread=Math.max(0,minAngle-Math.abs(gap))/2;
@@ -296,7 +299,7 @@ function makeDefenseArrows(){
       const button=document.createElement('button');
       button.type='button';
       button.className='standOption';
-      button.textContent='Hier bleiben';
+      button.innerHTML=`<span class="no">${sp.id}</span>Hier bleiben`;
       button.dataset.c=choice;
       button.setAttribute('aria-keyshortcuts',String(i+1));
       button.disabled=G.replay;
@@ -348,20 +351,17 @@ function makeDefenseArrows(){
     scene.add(mesh,shadow);
     mesh.updateMatrixWorld();
     defenseArrows.push({mesh,shadow,choice,outline,shaft:[...shaft,tip]});
-    if(!G.replay){
-      const button=document.createElement('button');
-      button.className='arrowKey';
-      button.textContent=`Pfeil ${i+1} · Position ${sp.id}`;
-      button.setAttribute('aria-keyshortcuts',String(i+1));
-      button.addEventListener('focus',()=>{
-        const rect=cv.getBoundingClientRect();
-        const p=projectArrowPoint(shaft[Math.floor(shaft.length/2)],rect);
-        button.style.left=clamp(p.x,85,W-85)+'px';
-        button.style.top=p.y+'px';
-      });
-      button.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(choice);});
-      tagsEl.appendChild(button);
-    }
+    // Buchstabe an der Pfeilspitze: dieselben Namen A/B/C wie in der Auswertung, auch antippbar.
+    const tag=document.createElement('button');
+    tag.className='tag spotL'+(G.replay?' off hint':'');
+    tag.dataset.c=choice;
+    tag.setAttribute('aria-label','Position '+sp.id);
+    tag.setAttribute('aria-keyshortcuts',String(i+1)+' '+sp.id);
+    tag.innerHTML=`<span class="in"><span class="no">${sp.id}</span></span>`;
+    tag.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(choice);});
+    tag.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(choice);});
+    tagsEl.appendChild(tag);
+    bubbles.push({el:tag,p:{x:sp.x,z:sp.z,y:.25},w:0});
   });
 }
 
@@ -432,14 +432,16 @@ function passers(){return players.filter(p=>p.sel).sort((a,b)=>a.key-b.key);}
 function makeBubbles(){clearBubbles();
   if(G.sc.spots){
     makeDefenseArrows();
-    if(standOptions.childElementCount)$('promptB').textContent=G.replay?'Achte auf die Lösung.':'Tippe auf einen Pfeil oder wähle „Hier bleiben“.';
     const opponent=role('M');
     if(opponent){
+      // Keine Beschriftung im Feld: Der Fragetext sagt, was die türkisen Bögen bedeuten.
+      const q=G.sc.prompt||'Wo stellst du dich hin?';
+      $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
       opponentMark.position.copy(V(opponent.x,.014,opponent.z));
       opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
       opponentMark.visible=true;
     }
-    return;}
+    posBubbles(true);return;}
   passers().forEach(p=>{const b=document.createElement('button');b.className='tag'+(G.replay?' off':'');b.dataset.r=p.role;b.dataset.c='pass:'+p.role;b.setAttribute('aria-label','Pass zu '+(p.name||'Mitspieler'));
     b.innerHTML=`<span class="in"><span class="no">${p.key}</span><span class="tx"><span class="cap">Pass</span><span class="nm"></span></span></span>`;const nm=p.name||'Mitspieler';b.querySelector('.nm').textContent=nm;if(nm.length>10&&nm.includes(' '))b.classList.add('two');
     b.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(b.dataset.c);});tagsEl.appendChild(b);bubbles.push({el:b,p,w:0});});posBubbles(true);}
@@ -585,7 +587,7 @@ addEventListener('keydown',e=>{
     }
     if(e.key==='Enter'&&q.cursor){e.preventDefault();quizReveal(q.cursor===q.r);return;}
   }
-  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels;if(e.key==='ArrowUp'&&lb.drive)c='drive';else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
+  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels;if(e.key==='ArrowUp'&&lb.drive)c='drive';else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(G.sc.spots&&/^[abc]$/i.test(e.key)){const sp=G.sc.spots.find(p=>p.id===e.key.toUpperCase());if(sp)c='spot:'+sp.id;}else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
     if(c){e.preventDefault();resolve(c);}}
   else if(G.phase==='feedback'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('nextBtn').click();}});
 addEventListener('resize',()=>{computeFit();if(camMode)camMode.snap=true;if(CARD.on)cardSize();if(bubbles.length){posMe();posBubbles(true);}});
