@@ -28,7 +28,7 @@ const sess={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},s
 // das Original merkt sich GTX, damit der Wechsel zurück zu „Jungen“ ohne Neuladen geht.
 const fem=(()=>{
   const L='A-Za-zÄÖÜäöüß',
-    N='Mitspieler|Gegenspieler|Aufbauspieler|Flügelspieler|Spielmacher|Spieler|Verteidiger|Ballführer|Angreifer|Läufer|Werfer|Helfer|Cutter|Center|Starter|Passmeister|Allrounder|Rekordjäger|Meister',
+    N='Mitspieler|Gegenspieler|Aufbauspieler|Flügelspieler|Spielmacher|Spieler|Verteidiger|Ballführer|Angreifer|Nachläufer|Läufer|Einwerfer|Werfer|Helfer|Cutter|Center|Starter|Passmeister|Allrounder|Rekordjäger|Meister',
     POSN=/^(Center|Cutter)$/, // auch Positionsnamen: nur mit Artikel umstellen
     D={der:'die n',den:'die a',dem:'der d',des:'der g',ein:'eine n',einen:'eine a',einem:'einer d',eines:'einer g',
       dein:'deine n',deinen:'deine a',deinem:'deiner d',deines:'deiner g',mein:'meine n',meinen:'meine a',meinem:'meiner d',

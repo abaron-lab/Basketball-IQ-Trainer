@@ -48,11 +48,16 @@ const PLAYS={
   wpost:{pos:'wing',name:'Pass zum Center',desc:'Dein Center steht am Brett. Kannst du ihn anspielen?',T:[3.6,3.1,2.7],vars:()=>['behind','front','sag'],build:buildWPost},
   dpick:{pos:'def',name:'Dribbling beendet',desc:'Dein Gegenspieler nimmt den Ball auf. Wie nah gehst du ran?',T:[3.4,3.0,2.6],vars:()=>['wing','top','live'],build:buildDPick},
   whelp:{pos:'wing',name:'Mitspieler in Not',desc:'Ohne Ball: Dein Aufbau kann nicht mehr dribbeln. Hilfst du?',T:[3.6,3.1,2.7],vars:()=>['come','busy'],build:buildWHelp},
-  p3on1:{pos:'pg',name:'3 gegen 1',desc:'Schnellangriff zu dritt gegen einen Verteidiger',T:[3.6,3.2,2.8],vars:()=>['passL','passR','lay'],build:buildP3on1}
+  p3on1:{pos:'pg',name:'3 gegen 1',desc:'Schnellangriff zu dritt gegen einen Verteidiger',T:[3.6,3.2,2.8],vars:()=>['passL','passR','lay'],build:buildP3on1},
+  cturn:{pos:'center',name:'Drehen am Brett',desc:'Rücken zum Korb: Wo steht dein Verteidiger?',T:[3.6,3.1,2.7],vars:()=>['mid','base'],build:buildCTurn},
+  wrun:{pos:'wing',name:'Ballgewinn: Lauf los!',desc:'Ohne Ball: Dein Center hat den Rebound. Sprinten oder entgegenkommen?',T:[3.4,3.0,2.6],vars:()=>['run','outlet'],build:buildWRun},
+  ptrail:{pos:'pg',name:'Kein Vorteil vorne',desc:'Schnellangriff, aber die Abwehr ist zurück. Was jetzt?',T:[3.6,3.1,2.7],vars:()=>['trail','lay','hold'],build:buildPTrail},
+  dflash:{pos:'def',name:'Gegenspieler läuft zum Ball',desc:'Du bist Helfer, und dein Gegenspieler läuft los. Wohin?',T:[3.4,3.0,2.6],vars:()=>['high','mid'],build:buildDFlash},
+  dinb:{pos:'def',name:'Einwurf verteidigen',desc:'Die anderen werfen ein. Wo stellst du dich hin?',T:[3.4,3.0,2.6],vars:()=>['come','cut'],build:buildDInb}
 };
 const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 // Kurznamen für die Auswahl im Menü (passt auf kleinen Handys in zwei Zeilen)
-const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1'};
+const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf'};
 
 function buildScenario(seed,play,variant){
   R=mulberry(seed);lookRandom=mulberry(seed^0x73a91);clearPlayers();

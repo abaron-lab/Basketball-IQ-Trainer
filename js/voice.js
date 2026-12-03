@@ -81,6 +81,11 @@ const VOICE={
   r_dpick_wing:'Dribbling vorbei? Ganz eng ran und Hände hoch!',
   r_whelp_come:'Kann dein Mitspieler nicht mehr dribbeln, komm ihm entgegen!',
   r_whelp_busy:'Kommt schon ein Mitspieler zum Ball, bleib draußen und lass Platz.',
+  r_cturn_mid:'Spür, wo dein Verteidiger steht, und dreh dich zur anderen Seite!',
+  r_wrun_run:'Ballgewinn? Sofort an der Seitenlinie nach vorne sprinten!',
+  r_wrun_outlet:'Wird dein Center eng gedeckt, komm ihm entgegen und hol dir den kurzen Pass.',
+  r_ptrail_trail:'Kein Vorteil vorne? Schau nach hinten: Der Nachläufer ist frei!',
+  r_ptrail_hold:'Alle gedeckt? Nicht reinzwängen: Abbremsen und den Ball sichern.',
 };
 // VOICE-END
 const VOICE_ID={};for(const k in VOICE)VOICE_ID[VOICE[k]]=k;
