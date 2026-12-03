@@ -299,7 +299,7 @@ function makeDefenseArrows(){
       const button=document.createElement('button');
       button.type='button';
       button.className='standOption';
-      button.innerHTML=`<span class="no">${sp.id}</span>Hier bleiben`;
+      button.innerHTML=`<span class="no">${sp.id}</span>Stehen bleiben`;
       button.dataset.c=choice;
       button.setAttribute('aria-keyshortcuts',String(i+1));
       button.disabled=G.replay;
