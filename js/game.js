@@ -31,7 +31,9 @@ function computeFit(){
     f=Math.min(rw/(mxx-mnx),rh/(mxy-mny))*.93;f=Math.min(f,H*1.5);
   }
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
-  fit={f,px,py};applyFit();
+  // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
+  // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
+  fit={f,px,py};if(!camMode)applyFit();
 }
 function applyFit(){const{f,px,py}=fit;const Fw=2*Math.max(px,W-px),Fh=2*Math.max(py,H-py);
   cam.aspect=Fw/Fh;cam.fov=2*Math.atan(Fh/2/f)*180/Math.PI;cam.setViewOffset(Fw,Fh,Fw/2-px,Fh/2-py,W,H);cam.updateProjectionMatrix();}
@@ -102,6 +104,10 @@ function startDecide(){
     if(a.startsWith('pass:')||a.startsWith('spot:')){const t=document.querySelector(a.startsWith('spot:')?`.tag[data-c="${a}"]`:`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
   }
 }
+// Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.
+document.addEventListener('visibilitychange',()=>{const now=performance.now();
+  if(document.hidden){G.hidAt=now;return;}
+  if(G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
 function resolve(choice){
   if(G.phase!=='decide')return;
   const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
@@ -345,7 +351,7 @@ function showSummary(){
   const res=recordGame({n,ok,stars:st,mode:G.mode,level:G.level,record:G.score>prev&&prev>0,fast:G.results.some(r=>r.ok&&r.rt!=null&&r.rt<1)}),L=lvlOf(PROFILE.xp);
   $('sXpLv').textContent=L.name;$('sXpN').textContent='+'+res.xp+' XP';$('sXpBar').style.width='0';setTimeout(()=>$('sXpBar').style.width=(L.f*100)+'%',300);
   $('cardNum').textContent=PROFILE.num;
-  if(res.neu.length||res.up)setTimeout(()=>showUnlock(res),900);
+  if(res.neu.length||res.up)setTimeout(()=>{if(G.phase==='summary')showUnlock(res);},900); // nicht über die nächste Runde legen
   const ng=nextGoal();$('sGoal').classList.toggle('hidden',!ng);
   if(ng)$('sGoal').innerHTML=`<span class="medal" style="--mc:${ng.b.c}">${svgI(ng.b.i)}</span><div><small>Nächstes Abzeichen</small><b>${ng.b.n}</b> · ${ng.pr.c} von ${ng.pr.g}${bpBar(ng.pr)}</div>`;
   G.nextLv=st===3&&G.level<3&&!G.theme?G.level+1:0;

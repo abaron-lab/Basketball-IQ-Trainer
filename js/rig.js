@@ -452,7 +452,8 @@ function poseGLB(p,dt){
   tw.slideM=sideways<0?slideWeight:0;
   for(const n in tw){c['w_'+n]=c['w_'+n]===undefined?tw[n]:lerp(c['w_'+n],tw[n],k);}
   let sum=0;for(const n in tw)if(r.A[n])sum+=c['w_'+n];
-  c.it=(c.it||0)+dt;c.dt2=cheer?(c.dt2||0)+dt:0;
+  // Grundstellung und Hocke in Echtzeit, je Figur mit festem Versatz (p.ph wächst mit dem Tempo und ließ sie bis 8-mal zu schnell laufen)
+  c.it=(c.it||0)+dt;c.off??=p.ph;c.dt2=cheer?(c.dt2||0)+dt:0;
   // Aktions-Clip: schnell einblenden, nach dem Ende kurz ausblenden (letztes Bild bleibt stehen).
   // Ganzkörper ersetzt die übrigen Clips; Pass/Fangen im Laufen nur als Oberkörper (Gewicht obendrauf).
   let cl=A&&ACTC[A.k];if(cl==='layup'&&sb>0)cl='layupM';
@@ -469,18 +470,22 @@ function poseGLB(p,dt){
   c.aw=cl?Math.min(1,(c.aw||0)+dt/.06):Math.max(0,(c.aw||0)-dt/.15);
   const up=c.ac&&/U$/.test(c.ac),fa=up?0:c.aw,ua=up?Math.min(c.aw,.97):0;
   const db=((p.drib||0)/Math.PI)%3;   // Ball oben bei ganzen Zahlen; der Clip enthält drei Dribblings
+  // jump: feste Luftpose aus der Mitte des Clips (die Sprunghöhe kommt aus actJY), keine Schleife unabhängig vom Sprung
   for(const n in tw){const an=r.A[n];if(!an)continue;an.setEffectiveWeight(c['w_'+n]/Math.max(sum,.001)*(1-fa));const D=an.getClip().duration;
     if(n==='slide'||n==='slideM'){an.time=(n==='slide'?phase:1-phase)*D;continue;}
-    an.time=n==='idle'||n==='ready'||n==='crouch'||n==='jump'?(c.it+p.ph)%D:/dance|cheer|clap/.test(n)?c.dt2%D:/dribble/.test(n)?db*D/3:r.ph*D;}
+    an.time=n==='jump'?.42*D:n==='idle'||n==='ready'||n==='crouch'?(c.it+c.off)%D:/dance|cheer|clap/.test(n)?c.dt2%D:/dribble/.test(n)?db*D/3:r.ph*D;}
   for(const n of ACT_ALL){const an=r.A[n];if(!an)continue;const on=n===c.ac&&c.aw>0;an.setEffectiveWeight(on?(up?ua/(1-ua):fa):0);if(on)an.time=(c.at||0)*an.getClip().duration;}
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
     c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
-  // Bei unveränderter Clip-Pose schreibt der Mixer den Kopf nicht neu.
-  // Die Ballblick- und Halskorrekturen sollen trotzdem von der Clip-Pose ausgehen.
-  const headQ=r.B.head.quaternion;
-  if(c.clipHead)headQ.copy(c.clipHead);
+  // Der Mixer schreibt einen Knochen nur neu, wenn sich der gemischte Clip-Wert geändert hat. Halten Aktions-Clips
+  // ein Schlüsselbild (Korbleger, Wurf, Pass), blieben sonst die Korrekturen danach (Hüftdrehung, Bein- und Arm-IK,
+  // Hals, Kopf) stehen und addierten sich Bild für Bild. Deshalb vor dem Update die letzte Clip-Pose aller Knochen
+  // zurückschreiben und danach neu sichern.
+  const bones=r.skeleton.bones;
+  if(r.clipQ)for(let i=0;i<bones.length;i++)bones[i].quaternion.fromArray(r.clipQ,i*4);
   r.mx.update(0);
-  (c.clipHead??=new T3.Quaternion()).copy(headQ);
+  r.clipQ??=new Float64Array(bones.length*4);
+  for(let i=0;i<bones.length;i++)bones[i].quaternion.toArray(r.clipQ,i*4);
   calmNeck(r);
   // seitlich laufen: Hüfte dreht in Laufrichtung, Wirbelsäule dreht zurück, damit die Brust zum Ball zeigt
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
