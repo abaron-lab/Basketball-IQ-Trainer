@@ -77,7 +77,7 @@ let players=[],ROLE={},GUARD={},Hd=null,HTEAM='off',lookRandom=Math.random;
 function role(r){return ROLE[r];}
 
 function addP(r,team,num,o={}){
-  const p={act:null,jy:0,role:r,team,num,x:0,z:0,path:null,pt:0,lin:false,spd:0,vx:0,vz:0,ph:R()*6,armsUp:0,drib:0,dside:1,ang:Math.PI,sel:o.sel!==undefined?o.sel:(team==='off'&&r!=='H'),name:o.name||'',key:0,finish:o.finish||'shot'};
+  const p={act:null,jy:0,role:r,team,num,x:0,z:0,path:null,pt:0,lin:false,spd:0,vx:0,vz:0,ph:R()*6,armsUp:0,drib:0,dside:1,ang:Math.PI,sel:o.sel!==undefined?o.sel:(team==='off'&&r!=='H'),name:o.name||'',key:0,pos:o.pos||(num===7?4:num>=1&&num<=5?num:0),finish:o.finish||'shot'};
   if(r==='H'){num=PROFILE.num;HTEAM=team;}
   else{
     const taken=new Set(players.filter(other=>other.team===team).map(other=>other.num));

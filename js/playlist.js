@@ -96,9 +96,11 @@ function buildScenario(seed,play,variant){
       }
     }
   }
-  // Pass-Tasten: von links nach rechts, so wie die Mitspieler im Bild stehen
+  // Pass-Tasten: Positionsnummer, wenn jede nur einmal vorkommt; sonst von links nach rechts, so wie die Mitspieler im Bild stehen
   {const cs=info.camSide||1,cx=ref.x-dir.x*5+dir.z*cs*.8,cz=ref.z-dir.z*5-dir.x*cs*.8,scr=p=>{const e=end(p),dx=e.x-cx,dz=e.z-cz;return Math.atan2(dx*dir.z-dz*dir.x,dx*dir.x+dz*dir.z);};
-   let k=1;players.filter(p=>p.sel).sort((a,b)=>scr(a)-scr(b)).forEach(p=>p.key=k++);}
+   const sel=players.filter(p=>p.sel).sort((a,b)=>scr(a)-scr(b));
+   // Schild und Taste zeigen die Positionsnummer (1 Aufbau … 5 Center), sonst die Reihenfolge im Bild
+   if(sel.every(p=>p.pos)&&new Set(sel.map(p=>p.pos)).size===sel.length)sel.forEach(p=>p.key=p.pos);else{let k=1;sel.forEach(p=>p.key=k++);}}
   R=Math.random;
   return Object.assign({seed,play,variant,T,he,dir,fitPts,camSide:1,labels:LBL_DEF,notes:{}},info);
 }
