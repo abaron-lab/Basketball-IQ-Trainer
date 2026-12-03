@@ -837,7 +837,7 @@ function buildP2on1(v,T,L,M){
 function buildPBack(v,T,L,M){
   const s=R()<.5?-1:1,fly=v==='fly';
   const H=addP('H','off',1),C=addP('C','off',5,{sel:false}),W=addP('W','off',s<0?2:3,{name:'Flügel gegenüber'}),O=addP('O','off',4,{sel:false});
-  const K=M===5?addP('K','off',7,{sel:false}):null;
+  const K=M===5?addP('K','off',7,{sel:false,pos:2}):null;
   const dH=addP('dH','def',4),dC=addP('dC','def',9),dW=addP('dW','def',8),dO=addP('dO','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW};
   const hD=pt(s*rand(2.1,2.5),rand(-7.7,-7.3));setPath(H,[[0,s*1.2,-9.4],[T*.5,hD.x,hD.z]]);
