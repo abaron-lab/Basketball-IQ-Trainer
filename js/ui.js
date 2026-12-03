@@ -547,10 +547,16 @@ async function newGame(){
   if(waitingForVenue)return;
   ac();
   if(venue==='club'&&!kickComparison&&!clubHall&&clubHallPending){
+    // Die Halle lädt noch: Taste zeigt das an, nach höchstens 8 s geht es in der Arena los.
     waitingForVenue=true;
-    await clubHallPending;
+    const btn=$('startBtn'),label=btn.innerHTML;
+    btn.disabled=true;btn.textContent='Halle lädt …';
+    await Promise.race([clubHallPending,new Promise(r=>setTimeout(r,8000))]);
+    btn.disabled=false;btn.innerHTML=label;
     waitingForVenue=false;
+    if(!clubHall)venueStatus('Die Vereinshalle lädt noch. Diese Runde spielst du in der Arena.');
   }
+  if(!kickComparison)setClubHall(venue==='club');
   G.round=0;G.score=0;G.streak=0;G.bestStreak=0;G.results=[];G.win=WIN[G.level-1];G.bag=makeBag();
   $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();}
 function showKickSwitch(){
@@ -588,9 +594,9 @@ function toMenu(){hush();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
     clearHallShotPause();
-    if(HALL_COMPARE)setClubHall(venue==='club');
     $('hud').classList.remove('comparing');$('kickCompare').showModal();
   }
+  setClubHall(venue==='club');
   if(G.theme){G.theme=null;G.rounds=10;const sp=store.get('pgt_pos');G.pos=sp&&POS[sp]&&sp!=='mix'?sp:'pg';markSel('pos','v',G.pos);renderPlayChips();}
   if(G.first){G.first=false;G.rounds=10;}
   tape(false);G.phase='menu';G.timers=[];renderStrip();endCam();G.ts=1;G.slowT=0;['summary','feedback','hud','bottom'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');clearBubbles();$('vig').classList.remove('on');refreshBest();demo();drawBoard();}

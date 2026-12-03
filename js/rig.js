@@ -9,11 +9,11 @@ const GEO={thigh:new T3.CapsuleGeometry(.068,.3,4,10),shin:new T3.CapsuleGeometr
   shoe:new T3.CapsuleGeometry(.062,.17,4,10),sole:new T3.BoxGeometry(.13,.035,.3),sock:new T3.CylinderGeometry(.06,.06,.13,10),num:new T3.PlaneGeometry(.26,.26),
   eye:new T3.SphereGeometry(.014,6,6),ear:new T3.SphereGeometry(.028,8,6),nose:new T3.SphereGeometry(.019,8,6),brow:new T3.BoxGeometry(.046,.011,.012),
   collar:new T3.TorusGeometry(.09,.018,6,18),band:new T3.CylinderGeometry(.22,.22,.05,18,1,true),hband:new T3.CylinderGeometry(.126,.126,.036,20,1,true),wband:new T3.CylinderGeometry(.05,.05,.07,10,1,true),
-  delt:new T3.SphereGeometry(.066,10,8),tie:new T3.TorusGeometry(.03,.012,6,14),lash:new T3.BoxGeometry(.022,.006,.006),curtain:new T3.CapsuleGeometry(.05,.12,4,14),stripe:new T3.BoxGeometry(.02,.34,.07),side:new T3.BoxGeometry(.018,.46,.09)};
+  delt:new T3.SphereGeometry(.066,10,8),tie:new T3.TorusGeometry(.03,.012,6,14),lash:new T3.BoxGeometry(.022,.006,.006),curtain:new T3.CapsuleGeometry(.05,.12,4,14),stripe:new T3.BoxGeometry(.02,.34,.16),side:new T3.BoxGeometry(.018,.46,.16)};
 const MAT={},matC=(k,o)=>MAT[k]||(MAT[k]=new T3.MeshStandardMaterial(Object.assign({envMapIntensity:.55},o)));
 const TEAM={
-  home:{jersey:CLUB_WHITE,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:CLUB_NAVY,shoe:0xffffff,sole:CLUB_NAVY},
-  away:{jersey:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:'#fff3df',shorts:CLUB_NAVY,shoe:0x262626,sole:0xffffff}
+  home:{jersey:CLUB_WHITE,jerseyStripe:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:CLUB_NAVY,shortsStripe:CLUB_WHITE,shoe:0xffffff,sole:CLUB_NAVY},
+  away:{jersey:CLUB_NAVY,jerseyStripe:CLUB_ORANGE,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:'#fff3df',shorts:CLUB_NAVY,shortsStripe:CLUB_ORANGE,shoe:0x262626,sole:0xffffff}
 };
 const HAIRC=[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
 const HAIRS=['Kurz','Locken','Zopf','Dutt','Stirnband','Zöpfe','Lang','Flechtzopf'];
@@ -101,11 +101,13 @@ function makeRig(team,num,look){
   const root=new T3.Group(),hips=new T3.Group();hips.position.y=.95;root.add(hips);
   const sh=M(GEO.shorts,sm,hips,0,-.06,0);sh.scale.z=.78;
   const bd=M(GEO.band,trim,hips,0,.11,0);bd.scale.z=.8;
-  for(const s of[-1,1]){const st=M(GEO.stripe,trim,hips,s*.226,-.07,0);st.rotation.z=s*.1;}
+  const shortsStripe=matC('shortsStripe'+team,{color:C.shortsStripe,roughness:.55});
+  for(const s of[-1,1]){const st=M(GEO.stripe,shortsStripe,hips,s*.226,-.07,0);st.rotation.z=s*.1;}
   const torso=new T3.Group();torso.position.y=.06;hips.add(torso);
   const gs=GIRL?.86:1; // Mädchen: schmalere Schultern, dünnere Arme
   const ch=M(GEO.chest,jm,torso,0,.29,0);ch.scale.z=.64;ch.scale.x=GIRL?.9:1;
-  for(const s of[-1,1]){const sd=M(GEO.side,trim,torso,s*.217*(GIRL?.9:1),.27,0);sd.rotation.z=s*.07;}
+  const jerseyStripe=matC('jerseyStripe'+team,{color:C.jerseyStripe,roughness:.55});
+  for(const s of[-1,1]){const sd=M(GEO.side,jerseyStripe,torso,s*.217*(GIRL?.9:1),.27,0);sd.rotation.z=s*.07;}
   const col=M(GEO.collar,matC('collar'+team,{color:C.collar,roughness:.55}),torso,0,.57,0);col.rotation.x=Math.PI/2;col.scale.y=.8;
   M(GEO.neck,km,torso,0,.62,0);
   const head=new T3.Group();head.position.y=.76;torso.add(head);
@@ -167,8 +169,9 @@ const ACTC={shoot:'shot',layup:'layup',block:'block',pass:'pass',catch:'catch'},
 const UPPER=/spine|neck|head|shoulder|arm|hand|f_|thumb|BALL/,BL={x:0,y:0,z:0};
 const _v1=new T3.Vector3(),_v2=new T3.Vector3(),_v3=new T3.Vector3(),_v4=new T3.Vector3(),_v5=new T3.Vector3(),
   _q1=new T3.Quaternion(),_q2=new T3.Quaternion(),_q3=new T3.Quaternion(),UPV=new T3.Vector3(0,1,0);
-// All clothes use the authored rest UVs. Red vertex values mark piping and outsoles.
+// Rest UVs carry the print. Vertex colors store binding/soles (red), AO (green) and side panels (blue).
 const NUMP={width:.17,front:.25,back:.75,height:.66};
+const SIDE_PANEL='1.-smoothstep(.34,.41,vColor.b)';
 const playerMats=new Map();
 function playerMaterial(key,base,shade,uniforms={},map=null){
   if(playerMats.has(key))return playerMats.get(key);
@@ -177,7 +180,7 @@ function playerMaterial(key,base,shade,uniforms={},map=null){
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,uniforms);
     sh.vertexShader='varying vec2 kitUV;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;');
-    sh.fragmentShader='varying vec2 kitUV; uniform vec3 accent, kitBinding, sole; uniform vec2 cell; uniform sampler2D digits;\n'+sh.fragmentShader
+    sh.fragmentShader='varying vec2 kitUV; uniform vec3 accent, kitBinding, sideInk, sole; uniform vec2 cell; uniform sampler2D digits;\n'+sh.fragmentShader
       .replace('#include <map_fragment>','').replace('#include <color_fragment>',shade+'\ndiffuseColor.rgb*=vColor.g;');
   };
   playerMats.set(key,m);return m;
@@ -189,11 +192,10 @@ function jerseyNum(team,num){
     vec2 printUV=vec2((kitUV.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(kitUV.y-${NUMP.height})/.37)+.5;
     float edgeTrim=1.-smoothstep(.26,.86,vColor.r);
     diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
-    float stripe=1.-smoothstep(.006,.014,abs(abs(kitUV.x-mix(.25,.75,back))-.145));
-    diffuseColor.rgb=mix(diffuseColor.rgb,accent,stripe*(1.-edgeTrim));
+    diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,(${SIDE_PANEL})*(1.-edgeTrim));
     if(all(greaterThan(printUV,vec2(0.)))&&all(lessThan(printUV,vec2(1.)))){
       vec4 ink=texture2D(digits,printUV);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);
-    }`,{accent:{value:new T3.Color(c.trim)},kitBinding:{value:new T3.Color(c.collar)},digits:{value:numMat(team,num).map}});
+    }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},digits:{value:numMat(team,num).map}});
 }
 // Sock and shoe share one draw. Both have the same bind space and vertex layout.
 function joinFootwear(shoe,sock){
@@ -230,7 +232,10 @@ function makeGLBRig(team,num,look){
   const ink=new T3.Color(c.trim);
   const materials={
     jersey:jerseyNum(team,num),
-    shorts:playerMaterial('shorts'+team,c.shorts,'diffuseColor.rgb=mix(diffuseColor.rgb,accent,1.-smoothstep(.32,.89,vColor.r));',{accent:{value:ink}}),
+    shorts:playerMaterial('shorts'+team,c.shorts,`
+      diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,${SIDE_PANEL});
+      diffuseColor.rgb=mix(accent,diffuseColor.rgb,smoothstep(.32,.89,vColor.r));`,
+      {sideInk:{value:new T3.Color(c.shortsStripe)},accent:{value:ink}}),
     skin:dye('skin'+L.skin,SKINC[L.skin]),
     shoe:playerMaterial('shoes'+team,c.shoe,`if(kitUV.x>.5){diffuseColor.rgb=mix(accent,vec3(.97),smoothstep(.58,.93,vColor.r));}
       else{diffuseColor.rgb=mix(sole,diffuseColor.rgb,smoothstep(.22,.85,vColor.r));}`,{accent:{value:ink},sole:{value:new T3.Color(c.sole)}}),
