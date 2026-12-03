@@ -13,7 +13,7 @@ Jede Situation im Spiel gehört zu einem Lernziel. Der *DBB-Leitfaden Minibasket
 | Lernziel | Woher | Was gelesen wird | Beispiele im Spiel |
 |---|---|---|---|
 | Lücke erkennen | Leitfaden Minibasketball | Raum und Helfer: Kommt keine Hilfe, ist der Weg frei. Steht ein Mitspieler in der Lücke zwischen zwei Verteidigern, ist das die Lücke für einen Pass (Leitfaden Kap. 3.1). | Freie Bahn zum Korb, Durchbruch ohne Helfer, Offensiv-Rebound mit freiem Weg zum Korb, Verteidiger rutscht beim Backdoor-Cut zur Seite, Durchbruch an der Grundlinie aus der Ecke, Pass zum Center in die Lücke an der Freiwurflinie (Ball umkehren) |
-| Gegenspieler umspielen | Leitfaden Minibasketball | Den eigenen Verteidiger: Steht er neben dir statt vor dir, oder kommt er mit Schwung angerannt? | Fangen & lesen, Freiwurflinie, Extra-Pass („Verteidiger fliegt vorbei“), Ball umkehren (Verteidiger springt in den Passweg), Center passt zurück (Verteidiger kommt angerannt) |
+| Gegenspieler umspielen | Leitfaden Minibasketball | Den eigenen Verteidiger: Steht er neben dir statt vor dir, oder kommt er mit Schwung angerannt? | Drehen am Brett (zur Seite, auf der der Verteidiger nicht steht), Fangen & lesen, Freiwurflinie, Extra-Pass („Verteidiger fliegt vorbei“), Ball umkehren (Verteidiger springt in den Passweg), Center passt zurück (Verteidiger kommt angerannt) |
 | Überzahl nutzen | Leitfaden Minibasketball | Wen nimmt der einzelne Verteidiger? | 3 gegen 1 (der leichteste Einstieg), Schnellangriff 3 gegen 2, 2 gegen 1, Einer gegen zwei, Rim Run, Rim Run mit Ball |
 | In den Lauf passen | Leitfaden Minibasketball | Wer läuft frei zum Korb? | Pass zum Backdoor-Cutter (auch beim Einwurf), langer Pass nach Ballgewinn oder Rebound |
 | Zusammenspiel | Leitfaden Minibasketball | Wer hilft, lässt jemanden frei. | Kick-out nach Hilfe, Extra-Pass, Pass und geh, Ball umkehren, Pass raus nach dem Offensiv-Rebound, Pass aus der Ecke oder vom Flügel zum Center am Brett, Einwurf zu dem Mitspieler, der sich frei anbietet |
@@ -42,6 +42,8 @@ Die Spielerkarte (Reiter **Lernziele**) zeigt für jedes Kind, wie oft es welche
 - **„1 can't guard 2“:** Spielzug „Einer gegen zwei“ (Flügel).
 - **Attackieren und Platz machen:** Spielzug „Pass und geh“ (Aufbau). Nach dem Pass schneiden oder raus und Platz machen. Spielzug „Mitspieler zieht zum Korb“ (Flügel): Zieht ein Mitspieler, mach Platz, und zwar dort, wo der Helfer nicht ist.
 - **Rim Run im Schnellangriff:** Spielzüge „Rim Run“ (Center, ohne Ball: sprinten oder hinten bleiben) und „Rim Run mit Ball“ (Center: Pass im Lauf, dann Korbleger oder Pass zum freien Läufer).
+- **Umschalten ohne Ball:** Spielzug „Ballgewinn: Lauf los!“ (Flügel): Hat der Center den Rebound und ist frei, sofort breit an der Seitenlinie nach vorne sprinten. Wird er eng gedeckt, ihm entgegenkommen und den kurzen Pass holen.
+- **Kein Vorteil im Schnellangriff:** Spielzug „Kein Vorteil vorne“ (Aufbau): Ist die Abwehr zurück, nicht reinzwängen. Kommt der Center als Nachläufer frei hinterher, Pass zu ihm. Ist auch er gedeckt, abbremsen und den Ball sichern. Ist nur ein Verteidiger zurück und bleibt beim Läufer: Korbleger.
 - **Transition-Verteidigung:** „Erste:r zurück sichert den Korb“, alle sprinten hinter den Ball. Spielzug „Zurück in die Abwehr“ (Abwehr): erst den Korb sichern, dann den Ball stoppen, dann den eigenen Gegenspieler finden. Spielzug „Unterzahl 1 gegen 2“ (Abwehr): allein gegen zwei erst den Korb schützen und Zeit gewinnen, bis die anderen zurück sind. Feste Zuordnungen wie in der Zonenverteidigung gibt es für Minis nicht (MMV-Pflicht), deshalb endet der Spielzug beim eigenen Gegenspieler.
 - **Wofür spielen wir?** Korbnahe Abschlüsse, freie Würfe von außen, Freiwürfe: Lernziel „Guter Wurf“.
 - Blöcke, Pick & Roll und Handoffs aus der Spielkonzeption wurden bewusst **nicht** übernommen (Miniregeln).
@@ -84,6 +86,8 @@ Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du
 | Zurück in die Abwehr | Nach Ballverlust: erst den Korb sichern, dann den Ball stoppen, dann den Gegenspieler finden |
 | Backdoor verteidigen | Schneidet dein Gegenspieler hinter deinem Rücken zum Korb: mitlaufen, zwischen ihm und dem Ball bleiben. Täuscht er nur an und kommt zurück: zurück in den Passweg |
 | Unterzahl 1 gegen 2 | Allein gegen zwei im Schnellangriff: erst den Korb schützen und zwischen beiden stehen, erst spät dem Ballführer in den Weg |
+| Gegenspieler läuft zum Ball | Du bist Helfer, und dein Gegenspieler läuft hoch zur Freiwurflinie oder quer durch die Zone zum Ball: mitgehen, vor ihn, Hand in den Passweg |
+| Einwurf verteidigen | Kommt dein Gegenspieler zum Einwurf: zwischen ihn und den Ball. Läuft er backdoor: mitlaufen. Nicht zum Einwerfer, den deckt schon einer (sonst Doppeln) |
 
 ## Mädchen-Version
 
@@ -98,7 +102,7 @@ Mädchen spielen in den gleichen Altersklassen nach den gleichen Regeln: Die DBB
 
 Im Menü über das Klemmbrett-Symbol:
 
-- **Themen:** Trainingsthemen mit passenden Spielzügen aus allen Positionen, z. B. „Wer hilft, lässt jemanden frei“, „Ohne Ball“, „Ball bewegen“, „Schnellangriff“, „Umschalten“, „Guter Wurf“, „Backdoor“, „Mann-Mann-Verteidigung“.
+- **Themen:** Trainingsthemen mit passenden Spielzügen aus allen Positionen, z. B. „Wer hilft, lässt jemanden frei“, „Ohne Ball“, „Ball bewegen“, „Schnellangriff“, „Umschalten“, „Guter Wurf“, „Eins gegen eins“, „Backdoor“, „Mann-Mann-Verteidigung“.
 - **Aufgabe:** Erzeugt einen Link mit Thema, Text, Schwierigkeit, Rundenzahl und optional Mädchen- oder Jungenteam, z. B. als Hausaufgabe für die Team-Gruppe. Wer den Link öffnet, sieht oben im Menü „Aufgabe vom Trainer“ und kann direkt starten.
   Beispiel: `…/?team=u12-tigers&aufgabe=backdoor&txt=Diese+Woche:+Backdoor&l=1&r=10`
 - **Team:** Zeigt pro Kind, wie gut es welches Lernziel liest. Grundlage sind die Spiele, die mit Namen in die Rangliste eingetragen wurden: online in der Team-Rangliste (`?team=name`) oder ohne Online-Rangliste nur auf diesem Gerät.

@@ -1046,3 +1046,143 @@ function buildP3on1(v,T,L,M){
     shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.',
     driveNote:'Der Verteidiger stand vor dir. Da wärst du direkt hineingelaufen.',notes};
 }
+
+// ================= NEUE SPIELZÜGE: DREHEN AM BRETT, UMSCHALTEN OHNE BALL, NACHLÄUFER =================
+// --------- Center 9: Drehen am Brett ---------
+// Du bekommst den Ball am Brett, mit dem Rücken zum Korb. Wo steht dein Verteidiger? (Lernziel: Gegenspieler umspielen)
+// mid: Er steht auf der Grundlinienseite → dreh dich zur Mitte. base: Er steht zur Mitte hin → geh an der Grundlinie vorbei.
+// Kein Doppeln: Die anderen Verteidiger bleiben bei ihren Leuten. Ab Mittel wechselt er manchmal spät die Seite.
+function buildCTurn(v,T,L,M){
+  const s=R()<.5?-1:1,mid=v==='mid';
+  // Nur der Flügel ist anspielbar (gedeckt): Hier geht es ums Eins gegen eins, die Kamera schaut quer über die Zone.
+  const H=addP('H','off',5),W=addP('W','off',s<0?3:2,{name:'Flügel'}),PG=addP('PG','off',1,{sel:false}),OW=addP('OW','off',s<0?2:3,{sel:false});
+  const K=M===5?addP('K','off',7,{sel:false}):null;
+  const dH=addP('dH','def',9),dW=addP('dW','def',8),dP=addP('dPG','def',4),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
+  GUARD={W:dW,PG:dP,OW:dO,K:dK};
+  const hD=pt(s*rand(2.6,2.8),rand(-1.5,-1.2));setPath(H,[[0,s*1.4,-4.0],[T*.5,hD.x,hD.z]]);
+  const[u0,u1]=unitV(-hD.x,-hD.z),pb=pt(s*u1,-s*u0); // pb: quer zur Linie Center-Korb, zur Grundlinie hin
+  const side=k=>pt(hD.x+u0*.5+pb.x*k*.7,hD.z+u1*.5+pb.z*k*.7),dE=side(mid?1:-1),dX=side(mid?-1:1);
+  const late=L>=2&&R()<(L===3?.6:.35); // steht erst auf der anderen Seite und wechselt spät
+  if(late)setPath(dH,[[0,s*1.1,-3.1],[T*.5,dX.x,dX.z],[T*.72,dX.x,dX.z],[T*.95,dE.x,dE.z]]);
+  else setPath(dH,[[0,s*1.1,-3.1],[T*.5,dE.x,dE.z]]);
+  const wD=pt(s*rand(5.2,5.6),rand(-4.9,-4.3));setPath(W,[[0,s*5.9,-6.8],[T*.45,wD.x,wD.z]],true);
+  const pD=pt(-s*rand(1.2,1.7),rand(-7.6,-7.1));setPath(PG,[[0,-s*.4,-9.6],[T*.6,pD.x,pD.z]]);
+  const oD=pt(-s*rand(5.4,5.8),rand(-4.4,-3.6));setPath(OW,[[0,-s*5.4,-6.6],[T*.7,oD.x,oD.z]]);
+  const hW=homeOf(wD,1.0,wD);setPath(dW,[[0,s*5.3,-6.0],[T*.5,hW.x,hW.z]]);
+  const hP=homeOf(pD,1.0,hD);setPath(dP,[[0,-s*.4,-8.4],[T*.6,hP.x,hP.z]]);
+  const hO=homeOf(oD,2.0,hD);setPath(dO,[[0,-s*4.8,-6],[T*.7,hO.x,hO.z]]);
+  if(K){const kD=pt(-s*rand(6.6,6.9),rand(.2,.6));setPath(K,[[0,-s*6.2,-1.8],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,1.6,hD);setPath(dK,[[0,-s*5.4,-1.4],[T*.7,hK.x,hK.z]]);}
+  const midTo=pt(s*.55,-1.15),baseTo=pt(s*1.15,.3);
+  const outcome=(choice,ok,finish)=>{
+    const done=()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);};
+    if(choice==='drive'||choice==='shot'){ball.hold=false;
+      if(!ok){blocked(H,dH,finish);return;}
+      if(choice==='drive'){H.dside=-s;goTo(H,[[.5,midTo.x,midTo.z]],true);goTo(dH,[[.6,lerp(dH.x,hD.x,.5),lerp(dH.z,hD.z,.5)+.3]]);later(.5,()=>layShot(H,done));}
+      else{H.dside=s;goTo(H,[[.32,s*2.25,-.15],[.62,baseTo.x,baseTo.z]],true);goTo(dH,[[.6,lerp(dH.x,hD.x,.4)-s*.3,lerp(dH.z,hD.z,.4)-.2]]);later(.62,()=>layShot(H,done));}
+      return;}
+    const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);};
+  return{ans:mid?'drive':'shot',helper:'dH',fake:late,outcome,onBall:true,noShot:true,feed:{from:'W',t0:T*.5,t1:T*.76},hold:true,
+    camFix:{x:s*1.2,z:-2.0,dx:s*.94,dz:.34},camSide:-s,driveTo:midTo,shotTo:baseTo,rel:['dH'],
+    labels:{drive:['↻','Zur Mitte'],shot:['↩','Grundlinie']},prompt:'Ball am Brett! Wo steht dein Verteidiger?',
+    why:mid?'Dein Verteidiger stand auf der Seite zur Grundlinie. Die Seite zur Mitte war frei: Dreh dich zur Mitte, und du bist an ihm vorbei.'
+      :'Dein Verteidiger stand auf der Seite zur Mitte. Die Grundlinie war frei: Dreh dich zur Grundlinie, und du bist an ihm vorbei.',
+    rule:'Spür, wo dein Verteidiger steht, und dreh dich zur anderen Seite!',
+    q:{t:'Wo stand dein Verteidiger?',r:'dH'},
+    notes:{drive:'Zur Mitte hin stand dein Verteidiger. Da bist du direkt in ihn hineingelaufen.',shot:'An der Grundlinie stand dein Verteidiger. Da war kein Platz.',
+      pass:'Dein Flügel war gedeckt. Du selbst warst eins gegen eins am Korb.'}};
+}
+
+// --------- Flügel 11: Ballgewinn, lauf los! (ohne Ball) ---------
+// Dein Center holt den Rebound am anderen Korb (ganzes Feld). Umschalten: run: Er ist frei, und dein Verteidiger schaut
+// nur zum Ball → sprinte an der Seitenlinie nach vorne, er spielt dir den langen Pass. outlet: Er wird eng gedeckt und
+// kann nicht weit passen, und dein Verteidiger ist schon zurückgelaufen → komm ihm an der Seitenlinie entgegen.
+function buildWRun(v,T,L,M){
+  const s=R()<.5?-1:1,run=v==='run';
+  const H=addP('H','off',s<0?3:2,{finish:'layup'}),C=addP('C','off',5,{sel:false}),PG=addP('PG','off',1,{sel:false}),OW=addP('OW','off',s<0?2:3,{sel:false});
+  const K=M===5?addP('K','off',7,{sel:false}):null;
+  const dH=addP('dH','def',4),dC=addP('dC','def',9),dP=addP('dPG','def',6),dO=addP('dOW','def',8),dK=M===5?addP('dK','def',10):null;
+  GUARD={};
+  const cR=pt(s*rand(.6,1.0),rand(-23.6,-23.2));setPath(C,[[0,cR.x*.6,-23.0],[T*.4,cR.x,cR.z]]);
+  const hD=pt(s*rand(4.6,5.0),rand(-19.8,-19.2));setPath(H,[[0,s*3.6,-21.6],[T*.7,hD.x,hD.z]]);
+  // Dein Verteidiger: run: steht neben dir und schaut zum Ball. outlet: ist schon Richtung Mittellinie zurückgelaufen.
+  if(run)setPath(dH,[[0,s*3.0,-21.2],[T*.7,hD.x-s*1.1,hD.z-.6]]);
+  else setPath(dH,[[0,s*3.0,-21.2],[T*.45,hD.x-s*1.0,hD.z+1.0],[T,hD.x-s*1.3,hD.z+2.6]],true);
+  // Verteidiger des Centers: outlet: eng dran, Hände hoch. run: läuft schon zurück.
+  if(run)setPath(dC,[[0,-s*.4,-22.6],[T,-s*1.2,-19.0]],true);
+  else{setPath(dC,[[0,-s*.4,-22.6],[T*.4,cR.x-s*.15,cR.z+.62]]);dC.armsUp=30;}
+  const pD=pt(-s*rand(2.0,2.6),rand(-20.4,-19.6));setPath(PG,[[0,-s*1.0,-21.6],[T*.7,pD.x,pD.z]]);setPath(dP,[[0,-s*.6,-20.6],[T*.7,pD.x+s*.4,pD.z+1.1]]);
+  const oD=pt(-s*rand(4.6,5.0),rand(-17.4,-16.6));setPath(OW,[[0,-s*4.4,-20.6],[T,oD.x,oD.z]],true);setPath(dO,[[0,-s*3.6,-19.8],[T,oD.x+s*.9,oD.z+1.3]],true);
+  if(K){K.trail=dK.trail=true;setPath(K,[[0,-s*.6,-18.8],[T,-s*.9,-15.6]],true);setPath(dK,[[0,-s*.2,-18.2],[T,-s*.5,-14.6]],true);}
+  const meet=pt(s*rand(5.6,5.9),rand(-21.6,-21.2)),go=pt(s*4.4,-13.2);
+  const outcome=(choice,ok,finish)=>{
+    if(choice==='drive'){goTo(H,[[1.0,go.x,go.z]],true);
+      if(ok){goTo(dH,[[1.4,go.x-s*1.4,go.z-3.2]],true);later(.3,()=>passOk(H,finish));}
+      else later(.35,()=>{ball.hold=false;passBad(H,finish,dH);});}
+    else{goTo(H,[[.6,meet.x,meet.z]]);
+      if(ok)later(.3,()=>passTo(H,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();ball.hold=false;goTo(H,[[1.2,s*4.2,-15.5]],true);finish(1.2);}));
+      else later(.4,()=>passTo(H,()=>{ball.hold=false;goTo(H,[[1.2,s*4.6,-16.2]],true);
+        players.forEach(p=>{if(p.team==='def'&&p!==dC)goTo(p,[[1.2,p.x*.5,Math.max(p.z,-6)+rand(-.6,.6)]],true);});
+        later(1.1,()=>{G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück','#ff7b72');finish(1.0);});}));}};
+  return{ans:run?'drive':'shot',helper:null,fake:false,outcome,ballAt:'C',hold:true,driveTo:go,shotTo:meet,rel:['C','dC','dH'],camSide:-s,
+    camFix:{x:s*1.4,z:-13.6,dx:-s*.12,dz:-.993}, // Blick zurück zum Rebound: Center, sein Verteidiger und deiner im Bild
+    labels:{drive:['↗','Nach vorne sprinten'],shot:['↩','Zum Ball kommen']},prompt:'Rebound für dein Team! Was machst du?',
+    why:run?'Dein Center hatte den Ball und war frei. Dein Verteidiger hat nur zum Ball geschaut. Jetzt zählt jede Sekunde: Sprint an der Seitenlinie nach vorne, dann kommt der lange Pass.'
+      :'Dein Center wurde eng gedeckt und konnte nicht weit passen, und dein Verteidiger war schon zurückgelaufen. Ein langer Pass wäre abgefangen worden. Komm deinem Center entgegen und hol dir den kurzen Pass.',
+    rule:run?'Ballgewinn? Sofort an der Seitenlinie nach vorne sprinten!':'Wird dein Center eng gedeckt, komm ihm entgegen und hol dir den kurzen Pass.',
+    notes:{drive:'Dein Center wurde eng gedeckt, und dein Verteidiger war schon vor dir. Der lange Pass wurde abgefangen.',
+      shot:'Du bist zum Ball gekommen, obwohl vorne alles frei war. Bis du losgelaufen bist, war die Abwehr zurück.'},
+    q:run?{t:'Wo stand dein Verteidiger?',r:'dH'}:{t:'Wer hatte den Ball?',r:'C'}};
+}
+
+// --------- Aufbau 13: Kein Vorteil im Schnellangriff ---------
+// Du dribbelst nach vorne, dein Läufer ist außen, dein Center kommt hinterher (Nachläufer).
+// trail: Zwei Verteidiger sind zurück, einer beim Läufer, einer kommt dir entgegen. Der Nachläufer ist frei → Pass zu ihm.
+// lay: Nur einer ist zurück und bleibt beim Läufer → Korbleger. hold: Alle sind gedeckt, auch der Nachläufer → nicht
+// reinzwängen, abbremsen und den Ball sichern, bis alle da sind.
+function buildPTrail(v,T,L,M){
+  const s=R()<.5?-1:1,trail=v==='trail',lay=v==='lay',hold=v==='hold'; // s: Seite des Läufers
+  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:'Läufer',finish:'layup'}),C=addP('C','off',5,{name:'Nachläufer',finish:'layup'});
+  const OW=addP('OW','off',s<0?2:3,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
+  const dH=addP('dH','def',4),dW=addP('dW','def',8),dC=addP('dC','def',9),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
+  [OW,dO,K,dK].forEach(p=>p&&(p.trail=true));
+  GUARD={W:dW,C:dC};
+  const x0=rand(-.6,.6),xd=clamp(x0*.4+rand(-.3,.3),-.6,.6);
+  setPath(H,[[0,x0,-21.0],[T,xd,-7.4]],true);H.dside=s;
+  setPath(W,[[0,s*4.3,-21.0],[T,s*4.7,-4.9]],true);
+  const wH=pt(s*3.95,-3.9);setPath(dW,[[0,s*.8,-12.6],[T*.55,s*2.6,-6.4],[T,wH.x,wH.z]]); // zurück und beim Läufer
+  // Dein Verteidiger: trail/hold: zurück und kommt dir an der Freiwurflinie entgegen. lay: noch hinter dir.
+  if(lay)setPath(dH,[[0,x0+s*1.3,-24.0],[T,xd+s*1.2,-12.8]],true);
+  else setPath(dH,[[0,-s*.4,-12.6],[T*.55,xd*.5,-6.6],[T,xd*.6,-5.9]]);
+  const cE=hold?pt(-s*rand(1.9,2.2),rand(-8.4,-8.0)):trail?pt(-s*rand(2.0,2.3),rand(-8.2,-7.8)):pt(-s*rand(1.6,1.9),rand(-14.6,-14.0));
+  setPath(C,[[0,-s*1.2,-25.5],[T,cE.x,cE.z]],true);
+  if(hold){const g=homeOf(cE,1.0,pt(xd,-7.4));setPath(dC,[[0,-s*1.6,-15],[T*.6,-s*1.5,-10.4],[T,g.x,g.z]]);} // ist zurück und deckt ihn
+  else{dC.trail=true;setPath(dC,[[0,-s*1.8,-27.0],[T,cE.x-s*.2,cE.z-3.4]],true);}
+  setPath(OW,[[0,-s*4.0,-26.5],[T,-s*4.2,-15.6]],true);setPath(dO,[[0,-s*3.4,-27.4],[T,-s*3.6,-16.4]],true);
+  if(K){setPath(K,[[0,s*2.0,-28],[T,s*2.2,-17.4]],true);setPath(dK,[[0,s*1.4,-28.6],[T,s*1.6,-18.2]],true);}
+  const outcome=(choice,ok,finish)=>{
+    if(choice==='drive'){if(ok){ball.hold=false;const tx=-s*.55,tz=-1.2,du=Math.max(.6,Math.hypot(H.x-tx,H.z-tz)/6.3);H.dside=s;
+        goTo(H,[[du,tx,tz]],true);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+      else blocked(H,dH,finish);return;}
+    if(choice==='shot'){goTo(H,[[.7,H.x*.6,H.z-1.0]]);ball.hold=true;
+      players.forEach(p=>{if(p.team==='off'&&p!==H&&p.z<-7)goTo(p,[[1.1,p.x*1.1,Math.min(-4.6,p.z+5)]],true);if(p.team==='def'&&p.z<-8&&p!==dH)goTo(p,[[1.1,p.x*.8,Math.min(-3.8,p.z+5.5)]],true);});
+      if(ok)later(.9,()=>{G.slowT=.3;flash('Ball gesichert!','#7ff0ad');sfx.good();finish(1.0);});
+      else later(.9,()=>{G.slowT=.3;flash('Chance verpasst','#ff7b72');sfx.bad();finish(1.0);});return;}
+    const Wp=role(choice.slice(5));
+    if(Wp===C&&ok){passOk(C,finish);return;}
+    if(Wp===C&&lay){passTo(C,()=>{players.forEach(p=>{if(p.team==='def'&&p.z<-8)goTo(p,[[1.0,p.x*.8,-4.5]],true);});
+      later(.9,()=>{flash('Die Abwehr ist zurück','#ff7b72');sfx.bad();finish(.9);});});return;}
+    passBad(Wp,finish,GUARD[Wp.role]);};
+  const WHY={trail:'Zwei Verteidiger waren schon zurück: einer beim Läufer, einer kam dir entgegen. Vorne gab es keinen Vorteil. Aber dein Center kam hinterher, und keiner hat auf ihn geachtet. Er war frei!',
+    lay:'Nur ein Verteidiger war zurück, und er ist bei deinem Läufer geblieben. Vor dir war der Weg frei: Mach den Korbleger!',
+    hold:'Alle waren gedeckt: der Läufer, du, und auch dein Center hatte einen Verteidiger bei sich. Dann bringt Reinzwängen nichts. Bremse ab, sichere den Ball und warte, bis alle da sind.'};
+  const RULE={trail:'Kein Vorteil vorne? Schau nach hinten: Der Nachläufer ist frei!',
+    lay:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
+    hold:'Alle gedeckt? Nicht reinzwängen: Abbremsen und den Ball sichern.'};
+  return{ans:trail?'pass:C':lay?'drive':'shot',helper:lay?null:'dH',fake:false,onBall:true,noShot:true,outcome,rel:['C','dC','W','dW'],camSide:-s,
+    labels:{drive:['▲','Korbleger'],shot:['✋','Abbremsen']},prompt:'Schnellangriff! Was machst du?',why:WHY[v],rule:RULE[v],
+    q:trail?{t:'Wer war frei?',r:'C'}:lay?{t:'Wo stand der Verteidiger?',r:'dW'}:{t:'Wo stand der Verteidiger?',r:'dC'},
+    driveNote:'Ein Verteidiger stand vor dir an der Freiwurflinie. Da wärst du direkt hineingelaufen.',
+    notes:{shot:trail?'Abbremsen war nicht nötig: Dein Center kam hinterher und war frei.':'Vor dir war der Weg frei. Beim Abbremsen ist die Abwehr zurückgekommen.',
+      'pass:W':'Dein Läufer war gedeckt: Sein Verteidiger stand zwischen ihm und dem Korb.',
+      'pass:C':lay?'Dein Center war noch weit hinten. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.':'Dein Center war gedeckt: Sein Verteidiger war schon zurück.'}};
+}
