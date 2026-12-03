@@ -13,6 +13,10 @@ Man schaut dem eigenen Spieler in 3D über die Schulter. An der entscheidenden S
 
 Der Testlink mit `?kickout=vergleich` öffnet zwei spielbare Fassungen desselben Angriffs. Beim Entscheidungsstopp startet **Vorher ansehen** oder **Nachher ansehen** denselben Angriff in der anderen Fassung. Beide starten im 4-gegen-4 mit identischer Aufstellung, zuerst mit freiem Weg zum Korb und dann mit Hilfe vom linken Flügel. Die Vergleichsrunden zählen nicht zur Spielerstatistik.
 
+Im Hauptmenü wählst du unter **Spielort** zwischen **Arena** und **Vereinshalle**. Der Browser merkt sich deine Auswahl auf dem Gerät.
+
+Mit [`?halle=vergleich`](index.html?halle=vergleich) kannst du beim „Durchbruch & Kick-out“ zwischen Arena und Vereinshalle umschalten. Der Vergleich hält die Szene an der Entscheidung und beim Wurf an. [Aufnahmen und Blender-Build](docs/hallenprototyp/README.md)
+
 ## Inhalte
 
 **Position** (vor dem Spiel wählbar)

@@ -44,6 +44,7 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
 }
 function update(rdt,raw=rdt){
   updBed(rdt);
+  if(hallShotPaused)return;
   if(G.phase==='decide'){
     const elapsed=(performance.now()-G.dStart)/1000;
     if(G.replay){if(elapsed>=1.8)resolve(G.sc.ans);}
@@ -79,9 +80,10 @@ function update(rdt,raw=rdt){
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
   updRing();posMe();
-  updFans(gclock,G.excite,dt);updTrail(dt);updHall(dt,sceneDt);updCam(sceneDt,false);
+  updFans(gclock,G.excite);updTrail(dt);updHall(dt,sceneDt);updCam(sceneDt,false);
   if(G.phase==='approach'&&G.stopElapsed===TAPE_STOP)startDecide();
   else if(bubbles.length)posBubbles();
+  if(G.phase==='outcome')pauseHallShot();
 }
 // ================= Bildeffekte =================
 // Bloom: Hallenlichter, Anzeigetafel, Fotoblitze und die Leuchtspur des Balls strahlen (Fernseh-Look).
@@ -191,13 +193,22 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feed
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
 window.__perf=()=>({pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
-function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
+function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
 if(!LITE&&!COMIC){try{const pm=new T3.PMREMGenerator(renderer);scene.position.set(0,-2.2,-7);scene.updateMatrixWorld(true);
   scene.environment=pm.fromScene(scene,.03,.1,120).texture;scene.position.set(0,0,0);scene.updateMatrixWorld(true);pm.dispose();
   }catch(e){scene.position.set(0,0,0);}}
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
 $('loading').classList.add('hidden');$('menu').classList.remove('hidden');renderStrip();
-if(new URLSearchParams(location.search).get('kickout')==='vergleich')$('kickCompare').showModal();else startFlow();
+if(HALL_COMPARE){
+  $('kickIntro').textContent='Vergleiche Arena und Vereinshalle am Entscheidungsstopp und beim Wurf.';
+  $('kickBefore').firstElementChild.textContent='Arena spielen';
+  $('kickAfter').firstElementChild.textContent='Vereinshalle spielen';
+  $('kickAfter').disabled=true;
+  $('hallStatus').hidden=false;
+  $('hallStatus').textContent='Vereinshalle lädt …';
+}
+if(HALL_COMPARE||new URLSearchParams(location.search).get('kickout')==='vergleich')$('kickCompare').showModal();
+else startFlow();
 try{if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
 requestAnimationFrame(frame);
 if(onlineOn())flushPending().catch(()=>{});

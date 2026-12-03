@@ -4,6 +4,8 @@
 // ================= Renderer, Szene =================
 const cv=$('c');
 const LITE=/[?&]lite\b/.test(location.search);
+const HALL_MODE=new URLSearchParams(location.search).get('halle');
+const HALL_COMPARE=HALL_MODE==='vergleich';
 // Figuren-Look: Standard ist der dezente Comic-Look (neue Figuren + Toon-Licht + feine Linien, COMIC). ?look=stil = nur die neuen
 // Figuren ohne Comic-Darstellung; ?look=klassisch = der alte Look (Mannequin-Figuren, PBR, Bloom).
 const LOOK=(new URLSearchParams(location.search).get('look')||'comic').toLowerCase(),COMIC=LOOK==='comic',STIL=COMIC||LOOK==='stil';
@@ -92,6 +94,74 @@ const floorMaterial=new T3.MeshStandardMaterial({map:trainingFloor,roughness:STI
 // ================= Halle =================
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.userData.canvas=c;return t;}
 {const walls=new T3.Mesh(new T3.BoxGeometry(80,34,110),new T3.MeshStandardMaterial({color:0x090c16,side:T3.BackSide,roughness:1}));walls.position.copy(V(0,15,-10));scene.add(walls);}
+const arenaEnd=new T3.Group();
+arenaEnd.name='Arena-Stirnseite';
+scene.add(arenaEnd);
+let clubHall=null,clubCrowd=null,clubHallVisible=false,clubHallPending=null;
+let venue=HALL_MODE==='neu'||store.get('pgt_venue')==='club'?'club':'arena';
+let resolveClubLoader;
+const clubLoader=new Promise(resolve=>{resolveClubLoader=resolve;});
+const fanVisible=f=>f.club?clubHallVisible:!f.end||!clubHallVisible;
+
+function setClubHall(show){
+  clubHallVisible=show&&!!clubHall;
+  arenaEnd.visible=!clubHallVisible;
+  if(clubHall)clubHall.visible=clubHallVisible;
+  signs.forEach(({m,f})=>{m.visible=fanVisible(f);});
+  flashes.forEach(({sp,fan})=>{if(sp.visible&&!fanVisible(fan))sp.visible=false;});
+  updFans(gclock,G.excite);
+}
+
+function venueStatus(message){
+  const status=$('venueStatus'),text=venue==='club'?message:'';
+  status.textContent=text;
+  status.classList.toggle('hidden',!text);
+}
+
+function initClubHall(module){
+  module.then(resolveClubLoader,()=>resolveClubLoader(null));
+  if(HALL_COMPARE)loadClubHall();
+}
+
+function loadClubHall(){
+  if(clubHall)return;
+  venueStatus('Vereinshalle lädt …');
+  if(clubHallPending)return;
+  clubHallPending=clubLoader.then(module=>{
+    if(!module)throw new Error('GLTFLoader nicht verfügbar');
+    return new module.GLTFLoader().loadAsync('vereinshalle.glb');
+  }).then(installClubHall).catch(error=>{
+    const message='Vereinshalle konnte nicht geladen werden. Die Arena ist spielbar.';
+    venueStatus(message);
+    if(HALL_COMPARE)$('hallStatus').textContent=message;
+    console.warn('vereinshalle.glb nicht geladen',error);
+  }).finally(()=>{clubHallPending=null;});
+}
+
+function installClubHall({scene:hall}){
+  clubHall=hall;
+  clubHall.name='Vereinshallen-Stirnseite';
+  const seats=[];
+  const position=new T3.Vector3();
+  clubHall.traverse(node=>{
+    const {clubSeatRow,clubSeatBlock}=node.userData;
+    if(clubSeatRow===undefined)return;
+    clubHall.worldToLocal(node.getWorldPosition(position));
+    // Die Unterkante des Kapselkörpers liegt 11 cm über ihrem Ursprung.
+    seats.push({x:position.x,y:position.y-.11,z:-position.z,row:clubSeatRow,section:clubSeatBlock+1,club:true});
+  });
+  if(seats.length)clubCrowd=makeCrowd(seats,clubHall,mulberry(37));
+  scene.add(toonify(clubHall));
+  setClubHall(HALL_COMPARE&&kickComparison?kickComparison.version==='after':venue==='club');
+  venueStatus('');
+  if(HALL_COMPARE){
+    $('kickAfter').disabled=false;
+    $('hallStatus').hidden=true;
+    if(G.phase==='decide')showKickSwitch();
+  }
+  warmGL();
+}
+
 // Tribünen + Publikum
 const fans=[];
 const seatMat=new T3.MeshStandardMaterial({color:0x1a2340,roughness:.85});
@@ -101,12 +171,13 @@ function stand(axis,from,to,startD,sign){ // axis 'z': Reihe läuft entlang x, h
     let geo,pos;
     if(axis==='z'){geo=new T3.BoxGeometry(to-from,h,.9);pos=V((from+to)/2,h/2,d+.45);}
     else{geo=new T3.BoxGeometry(.9,h,to-from);pos=V(sign*(d+.45),h/2,(from+to)/2);}
-    const m=new T3.Mesh(geo,seatMat);m.position.copy(pos);m.receiveShadow=true;scene.add(m);
+    const m=new T3.Mesh(geo,seatMat);m.position.copy(pos);m.receiveShadow=true;(axis==='z'?arenaEnd:scene).add(m);
     for(let s=from+.3;s<to-.3;s+=.62){if(Math.random()<.18)continue;const j=(Math.random()-.5)*.15;
       const x=axis==='z'?s+j:sign*(d+.45), z=axis==='z'?d+.45:s+j;
-      fans.push({x,y:h,z,row:i,section:Math.floor((s-from)/6)});}}
+      fans.push({x,y:h,z,row:i,section:Math.floor((s-from)/6),end:axis==='z'});}}
 }
-stand('z',-17,17,5.2,1);stand('x',-31,4.8,10.4,-1);stand('x',-31,4.8,10.4,1);
+stand('z',-17,17,5.2,1);const endFanCount=fans.length;
+stand('x',-31,4.8,10.4,-1);stand('x',-31,4.8,10.4,1);
 // Trikotfarben nach Sitzblock. Das Oberranglicht wird einmal in die Instanzfarben eingerechnet.
 const fanSections=[
   [0x26394c,0x405569,0x1e3048],
@@ -122,18 +193,27 @@ function mergeGeo(list){let pos=[],nor=[],idx=[],off=0;
 const armGeo=(()=>{const c=new T3.CapsuleGeometry(.045,.3,3,6),M4=()=>new T3.Matrix4();
   return mergeGeo([-1,1].map(s=>[c,M4().makeTranslation(s*.13,0,0).multiply(M4().makeRotationZ(-s*.38)).multiply(M4().makeTranslation(0,.2,0))]));})();
 const fanMat=new T3.MeshStandardMaterial({roughness:.8});
-const fanBody=new T3.InstancedMesh(new T3.CapsuleGeometry(.17,.28,3,8),fanMat,fans.length);
-const fanArms=new T3.InstancedMesh(armGeo,fanMat,fans.length);
-const fanHead=new T3.InstancedMesh(new T3.SphereGeometry(.11,8,6),new T3.MeshStandardMaterial({roughness:.7}),fans.length);
-{const col=new T3.Color();fans.forEach((f,i)=>{f.ph=Math.random()*6;f.sp=1+Math.random()*2;f.fan=Math.random();f.ang=Math.atan2(f.x,f.z+8);
-  const shirts=fanSections[f.section%fanSections.length];
-  const shirt=shirts[Math.floor(Math.random()*shirts.length)];
-  const skin=SKINC[Math.floor(Math.random()*SKINC.length)];
-  const shade=.53-.023*f.row;
-  fanBody.setColorAt(i,col.setHex(shirt).multiplyScalar(shade));
-  col.setHex(skin).multiplyScalar(shade*.65);
-  fanArms.setColorAt(i,col);fanHead.setColorAt(i,col);});
-  scene.add(fanBody,fanArms,fanHead);}
+const fanHeadMat=new T3.MeshStandardMaterial({roughness:.7});
+const fanBodyGeo=new T3.CapsuleGeometry(.17,.28,3,8),fanHeadGeo=new T3.SphereGeometry(.11,8,6);
+function makeCrowd(people,parent,random=Math.random){
+  const body=new T3.InstancedMesh(fanBodyGeo,fanMat,people.length);
+  const arms=new T3.InstancedMesh(armGeo,fanMat,people.length);
+  const head=new T3.InstancedMesh(fanHeadGeo,fanHeadMat,people.length);
+  const col=new T3.Color();
+  people.forEach((f,i)=>{
+    f.ph=random()*6;f.sp=1+random()*2;f.fan=random();f.ang=Math.atan2(f.x,f.z+8);
+    const shirts=fanSections[f.section%fanSections.length];
+    const shirt=shirts[Math.floor(random()*shirts.length)];
+    const skin=SKINC[Math.floor(random()*SKINC.length)];
+    const shade=.53-.023*f.row;
+    body.setColorAt(i,col.setHex(shirt).multiplyScalar(shade));
+    col.setHex(skin).multiplyScalar(shade*.65);
+    arms.setColorAt(i,col);head.setColorAt(i,col);
+  });
+  parent.add(body,arms,head);
+  return {people,body,arms,head};
+}
+const arenaCrowd=makeCrowd(fans,scene);
 // Schilder im Publikum
 const signs=[];
 {const TX=[['SUPER!','#ffc83d','#1a1300'],['LOS!','#2f6fe4','#fff'],['IQ!','#ffffff','#1f5fe0'],['TOP!','#ff7a2f','#fff'],['DEFENSE','#e2453b','#fff'],['GO TEAM','#2ecc71','#fff'],['★★★','#1b2a55','#ffc83d']];
@@ -142,13 +222,29 @@ const signs=[];
   const geo=new T3.PlaneGeometry(.78,.46),pool=fans.filter(f=>f.y<5.6),pk=mulberry(5);
   for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.lookAt(0,f.y+.6,6);scene.add(m);signs.push({m,f,ph:pk()*6});}}
 const tmpM=new T3.Matrix4(),tmpS=new T3.Matrix4();
-function updFans(t,ex,dt){const wv=t-G.wave,wOn=wv>=0&&wv<3.4,w=-3.3+wv*2.2;
-  fans.forEach((f,i)=>{let b=Math.max(0,Math.sin(t*f.sp*(1+ex*1.6)+f.ph))*(.03+ex*.3*(.4+f.fan)),arms=ex*f.fan>.32?Math.min(1,ex*1.6):f.fan>.93?.35+.2*Math.sin(t*9+f.ph):0;
-    if(wOn){const d=Math.abs(f.ang-w);if(d<.45){const k=1-d/.45;b+=.32*k;arms=Math.max(arms,k);}}
-    tmpM.makeTranslation(f.x,f.y+.42+b,-f.z);fanBody.setMatrixAt(i,tmpM);tmpM.makeTranslation(f.x,f.y+.78+b,-f.z);fanHead.setMatrixAt(i,tmpM);
-    tmpM.makeTranslation(f.x,f.y+.6+b,-f.z).multiply(tmpS.makeScale(1,Math.max(.02,arms),1));fanArms.setMatrixAt(i,tmpM);f.b=b;});
-  fanBody.instanceMatrix.needsUpdate=true;fanHead.instanceMatrix.needsUpdate=true;fanArms.instanceMatrix.needsUpdate=true;
-  signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});}
+function updateCrowd({people,body,arms,head},t,ex,w){
+  people.forEach((f,i)=>{
+    if(!fanVisible(f)){
+      tmpM.makeScale(0,0,0);
+      body.setMatrixAt(i,tmpM);head.setMatrixAt(i,tmpM);arms.setMatrixAt(i,tmpM);
+      return;
+    }
+    let b=Math.max(0,Math.sin(t*f.sp*(1+ex*1.6)+f.ph))*(.03+ex*.3*(.4+f.fan)),raise=ex*f.fan>.32?Math.min(1,ex*1.6):f.fan>.93?.35+.2*Math.sin(t*9+f.ph):0;
+    const d=Math.abs(f.ang-w);
+    if(d<.45){const k=1-d/.45;b+=.32*k;raise=Math.max(raise,k);}
+    tmpM.makeTranslation(f.x,f.y+.42+b,-f.z);body.setMatrixAt(i,tmpM);
+    tmpM.makeTranslation(f.x,f.y+.78+b,-f.z);head.setMatrixAt(i,tmpM);
+    tmpM.makeTranslation(f.x,f.y+.6+b,-f.z).multiply(tmpS.makeScale(1,Math.max(.02,raise),1));arms.setMatrixAt(i,tmpM);
+    f.b=b;
+  });
+  body.instanceMatrix.needsUpdate=true;head.instanceMatrix.needsUpdate=true;arms.instanceMatrix.needsUpdate=true;
+}
+function updFans(t,ex){
+  const wv=t-G.wave,w=wv>=0&&wv<3.4?-3.3+wv*2.2:Infinity;
+  updateCrowd(arenaCrowd,t,ex,w);
+  if(clubHallVisible&&clubCrowd)updateCrowd(clubCrowd,t,ex,w);
+  signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});
+}
 // LED-Banden
 const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#354654';g.fillRect(0,0,w,h);
   g.fillStyle='#51616b';g.fillRect(0,0,w,4);
@@ -157,7 +253,7 @@ const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#354654';g.fillRect(0,0,w,
   items.forEach(s=>{g.fillStyle='#a7b6b9';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
 ledTex.wrapS=T3.RepeatWrapping;ledTex.repeat.set(1,1);
 const ledMat=new T3.MeshStandardMaterial({map:ledTex,emissive:0xffffff,emissiveMap:ledTex,emissiveIntensity:.12,roughness:1});
-[[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15)],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30)],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30)]].forEach(([p,g])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);scene.add(m);});
+[[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15),arenaEnd],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),scene],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),scene]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});
 // Videowand
 const vbTex=canvasTex(1024,440,()=>{});
 function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.width,h=c.height;
@@ -166,14 +262,14 @@ function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.widt
   g.fillStyle='#fff';g.font='900 150px Arial,sans-serif';g.fillText(String(G.score),w/2,268);
   g.fillStyle='#9fb6ff';g.font='900 46px Arial,sans-serif';g.fillText(G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,370);
   vbTex.needsUpdate=true;}
-{const fr=new T3.Mesh(new T3.BoxGeometry(9.4,4.3,.3),new T3.MeshStandardMaterial({color:0x111111,roughness:.5}));fr.position.copy(V(0,10.5,14.6));scene.add(fr);
-  const sc=new T3.Mesh(new T3.PlaneGeometry(9,3.9),new T3.MeshBasicMaterial({map:vbTex,toneMapped:false}));sc.position.copy(V(0,10.5,14.44));scene.add(sc);}
+{const fr=new T3.Mesh(new T3.BoxGeometry(9.4,4.3,.3),new T3.MeshStandardMaterial({color:0x111111,roughness:.5}));fr.position.copy(V(0,10.5,14.6));arenaEnd.add(fr);
+  const sc=new T3.Mesh(new T3.PlaneGeometry(9,3.9),new T3.MeshBasicMaterial({map:vbTex,toneMapped:false}));sc.position.copy(V(0,10.5,14.44));arenaEnd.add(sc);}
 // Deckenlichter
 {const gt=canvasTex(128,128,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,236,200,.55)');r.addColorStop(1,'rgba(255,220,160,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
   const sm=new T3.SpriteMaterial({map:gt,blending:T3.AdditiveBlending,depthWrite:false,transparent:true,fog:false,toneMapped:false});
   const fx=new T3.MeshBasicMaterial({color:0xfff6e0,toneMapped:false}); // nicht tonemappen: hell genug für den Bloom
-  for(const x of[-8,-2.7,2.7,8])for(const z of[2,-6,-14,-22]){const s=new T3.Sprite(sm);s.scale.set(3.2,3.2,1);s.position.copy(V(x,16,z));scene.add(s);
-    const b=new T3.Mesh(new T3.BoxGeometry(1.2,.2,.6),fx);b.position.copy(V(x,16.2,z));scene.add(b);}}
+  for(const x of[-8,-2.7,2.7,8])for(const z of[2,-6,-14,-22]){const s=new T3.Sprite(sm);s.scale.set(3.2,3.2,1);s.position.copy(V(x,16,z));const group=z===2?arenaEnd:scene;group.add(s);
+    const b=new T3.Mesh(new T3.BoxGeometry(1.2,.2,.6),fx);b.position.copy(V(x,16.2,z));group.add(b);}}
 
 // Wimpel, LED-Ring oben, Lichtkegel, Fotoblitze
 {const BN=[['FAIR','PLAY'],['TEAM','GEIST'],['LIES','DAS','SPIEL'],['IQ','100']];
@@ -182,20 +278,31 @@ function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.widt
       g.fillStyle='#ffc83d';g.fillRect(0,18,w,10);g.fillRect(0,h-130,w,8);g.fillStyle='#fff';g.font='900 64px Arial,sans-serif';g.textAlign='center';
       ln.forEach((l,j)=>g.fillText(l,w/2,120+j*76-(ln.length-2)*30));});
     const m=new T3.Mesh(new T3.PlaneGeometry(1.5,2.8),new T3.MeshStandardMaterial({map:t,alphaTest:.5,side:T3.DoubleSide,roughness:.8,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.25}));
-    const x=[-8.4,-6.2,6.2,8.4][i];m.position.copy(V(x,12.6,14.1));m.rotation.y=Math.PI;scene.add(m);});
-  [[V(0,6.7,15.3),new T3.BoxGeometry(34,.7,.15)],[V(-20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36)],[V(20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36)]].forEach(([p,g])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);scene.add(m);});}
+    const x=[-8.4,-6.2,6.2,8.4][i];m.position.copy(V(x,12.6,14.1));m.rotation.y=Math.PI;arenaEnd.add(m);});
+  [[V(0,6.7,15.3),new T3.BoxGeometry(34,.7,.15),arenaEnd],[V(-20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36),scene],[V(20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36),scene]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});}
 const beams=[];
 {const bt=canvasTex(8,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(255,240,210,.9)');gr.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
   const geo=new T3.CylinderGeometry(.35,2.6,15,24,1,true);geo.translate(0,-7.5,0);
   [[-8,2],[8,2],[-8,-14],[8,-14],[-2.7,-22],[2.7,-22]].forEach(([x,z],i)=>{const m=new T3.Mesh(geo,new T3.MeshBasicMaterial({map:bt,color:0xffe6b8,transparent:true,opacity:.05,blending:T3.AdditiveBlending,depthWrite:false,side:T3.DoubleSide,fog:false}));
-    m.position.copy(V(x,16,z));scene.add(m);beams.push({m,x,ph:i*1.3});});}
+    m.position.copy(V(x,16,z));(z===2?arenaEnd:scene).add(m);beams.push({m,x,ph:i*1.3});});}
 const flashes=[];
 {const ft=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.2,'rgba(220,235,255,.8)');r.addColorStop(1,'rgba(200,220,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
   for(let i=0;i<24;i++){const sp=new T3.Sprite(new T3.SpriteMaterial({map:ft,blending:T3.AdditiveBlending,depthWrite:false,transparent:true,fog:false,toneMapped:false}));sp.visible=false;sp.scale.setScalar(.9);scene.add(sp);flashes.push({sp,t:0});}}
 let flashT=0,showT=0;
 function camFlash(){flashT=1.6;showT=2.2;}
 function updHall(dt,rdt){
-  if(flashT>0){flashT-=dt;if(Math.random()<.55){const fl=flashes.find(q=>!q.sp.visible);if(fl){const f=fans[(Math.random()*fans.length)|0];fl.sp.position.set(f.x,f.y+1.1,-f.z);fl.sp.visible=true;fl.t=.07;}}}
+  if(flashT>0){
+    flashT-=dt;
+    const fl=Math.random()<.55&&flashes.find(q=>!q.sp.visible);
+    if(fl){
+      const start=clubHallVisible?endFanCount:0;
+      const clubPeople=clubHallVisible?clubCrowd?.people:undefined;
+      const index=start+Math.floor(Math.random()*(fans.length-start+(clubPeople?.length||0)));
+      const f=index<fans.length?fans[index]:clubPeople[index-fans.length];
+      fl.fan=f;
+      fl.sp.position.copy(V(f.x,f.y+1.1,f.z));fl.sp.visible=true;fl.t=.07;
+    }
+  }
   flashes.forEach(q=>{if(q.sp.visible){q.t-=rdt;if(q.t<=0)q.sp.visible=false;}});
   showT=Math.max(0,showT-dt);const on=Math.min(1,showT*1.5);
   beams.forEach(b=>{b.m.material.opacity=.045+on*.11;b.m.material.color.setHSL(.11-on*.04*Math.sin(gclock*3+b.ph),.9,.5+.25*(1-on));
