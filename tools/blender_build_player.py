@@ -174,7 +174,9 @@ def build(lod):
                 jersey.uv.append((.25+.85*x if front else .75-.85*x,(y-.965)/.54))
                 binding=(t>=.982 and v<.59) or (t>.69 and col in (0,columns-1))
                 ao=.9+.1*t
-                jersey.color.append((.24 if binding else ao,ao,ao))
+                # Blue marks distance from the side seam. End the panel at the armhole.
+                side_panel=abs(a)/(pi/2)*(1-clamp((t-.75)/.22))
+                jersey.color.append((.24 if binding else ao,ao,1-side_panel))
                 jersey.delta.append((x*(.065-.13*clamp(t/.46)),0,(z+.021)*(.035-.08*clamp(t/.46))))
             if grid:
                 for k in range(columns-1):
@@ -197,7 +199,9 @@ def build(lod):
             folds=1+.025*cos(5*a+.6*y)*(1-blend)
             x*=folds;z*=folds
             b=weights(y,[(.77,thigh),(.975,'DEF-hips')])
-            return (x,y,z),b,(0,0),((.3 if .559<=y<=.57 or y>.977 else 1),1,1),(.055*x*blend,0,0)
+            # Only the outside of each leg carries the stripe (a = pi/2).
+            side_panel=max(0,1-abs(a-pi/2)/(pi/2))
+            return (x,y,z),b,(0,0),((.3 if .559<=y<=.57 or y>.977 else 1),1,1-side_panel),(.055*x*blend,0,0)
         shorts.loft(22 if not lod else 14,[(.547,.084,.093,0),(.558,.085,.094,0),(.56,.085,.094,0),(.57,.085,.094,0),(.572,.084,.094,0),(.64,.082,.097,0),(.75,.084,.104,0),(.82,.085,.11,.14),(.89,.088,.12,.69),(.94,.088,.12,1),(.977,.088,.12,1),(.984,.088,.12,1),(1.007,.086,.117,1)],hose)
         def stocking(row,a,i):
             y,w,d=row
