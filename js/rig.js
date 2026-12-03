@@ -430,7 +430,7 @@ function poseGLB(p,dt){
   const sadMv=A&&A.k==='sad'&&has('sadWalk')?clamp((s-.3)/.5,0,1):0;
   if(sadMv){W.sadWalk=(W.walk+W.jog+W.sprint+W.jogBack+W.runBack)*sadMv;for(const n of['walk','jog','sprint','jogBack','runBack'])W[n]*=1-sadMv;}
   let sw=0,sl=0;for(const n of['walk','jog','sprint','jogBack','runBack','sadWalk','backD'])if(W[n]){sw+=W[n]*STRIDE[n];sl+=W[n];}
-  const driving=kickComparison?.version!=='before'&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
+  const driving=!oldKickPresentation()&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
   // Beim langsamen Andribbeln mischt der Gehclip mit der Grundstellung:
   // Seine kürzeren Schritte brauchen entsprechend weniger Weg pro Zyklus.
   const stride=GLB.s*(sl>.001?sw/sl:STRIDE.walk);

@@ -357,8 +357,9 @@ function buildCDive(v,T,L,M){
 // ================= DURCHBRUCH & KICK-OUT =================
 // Du ziehst zum Korb. Entschieden wird erst in der Zone: Springt dir einer in den Weg, ist sein Mitspieler frei.
 let kickComparison=null;
+const oldKickPresentation=()=>!HALL_COMPARE&&kickComparison?.version==='before';
 function buildDKick(v,T,L,M,from){
-  const featured=from==='top'&&kickComparison?.version!=='before';
+  const featured=from==='top'&&!oldKickPresentation();
   const s=R()<.5?-1:1,wing=from==='wing';
   const H=addP('H','off',wing?(s<0?3:2):1);
   let hS,hE,mates;

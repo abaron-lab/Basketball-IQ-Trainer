@@ -63,7 +63,7 @@ function buildScenario(seed,play,variant){
   R=mulberry(seed);lookRandom=mulberry(seed^0x73a91);clearPlayers();
   const P=PLAYS[play],T=P.T[G.level-1];
   const info=P.build(variant,T,G.level,G.mode);
-  const original=kickComparison?.version==='before';
+  const original=oldKickPresentation();
   if(original&&!comparisonFloor)comparisonFloor=courtTexture();
   floorMaterial.map=original?comparisonFloor:trainingFloor;
   Hd=role('H');
