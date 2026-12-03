@@ -7,7 +7,7 @@ const unitV=(x,z)=>{const d=Math.hypot(x,z)||1;return[x/d,z/d];};
 function mkSpots(list){const a=list.slice();for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}a.forEach((p,i)=>p.id='ABC'[i]);return a;}
 function others(list,ref){list.forEach(([r,num,dn,x,z])=>{const o=addP(r,'off',num,{sel:false}),d=addP('d'+r,'def',dn),h=homeOf(pt(x,z),1.2,ref);
   setPath(o,[[0,x,z-1.2],[1.2,x,z]]);setPath(d,[[0,h.x,h.z-1.0],[1.3,h.x,h.z]]);});}
-function defRet(good,spots,o){return Object.assign({ans:'spot:'+good.id,spots,def:true,helper:null,fake:false,labels:{drive:null,shot:null},prompt:'Wo stellst du dich hin? Tippe auf eine Position.',
+function defRet(good,spots,o){return Object.assign({ans:'spot:'+good.id,spots,def:true,helper:null,fake:false,labels:{drive:null,shot:null},prompt:'Wo stellst du dich hin? Tippe auf einen Pfeil.',
   outcome:defOutcome,rel:['M','B'],notes:{}},o);}
 // --------- Abwehr 1: Gegenspieler mit Ball ---------
 function buildDBall(v,T,L,M5){

@@ -85,7 +85,17 @@ function buildScenario(seed,play,variant){
   if(owner!==Hd)players.forEach(p=>{if(p.team==='def'&&Math.hypot(p.path[p.path.length-1][1]-owner.path[owner.path.length-1][1],p.path[p.path.length-1][2]-owner.path[owner.path.length-1][2])<2)rel.add(p);});
   players.forEach(p=>{const e=end(p);if(!rel.has(p)||p.trail||((e.x-ref.x)*dir.x+(e.z-ref.z)*dir.z<-1.2&&p!==Hd))return;fitPts.push([e.x,0,e.z],[e.x,2.1,e.z]);});
   {const e=end(Hd);fitPts.push([e.x-dir.x*.5,0,e.z-dir.z*.5]);}
-  if(info.spots)info.spots.forEach(p=>fitPts.push([p.x,0,p.z],[p.x,1.2,p.z]));
+  if(info.spots){
+    info.spots.forEach(p=>fitPts.push([p.x,0,p.z],[p.x,1.2,p.z]));
+    const opponent=role('M');
+    if(opponent){
+      const [x,z]=evalPath(opponent.path,T,opponent.lin),r=OPPONENT_MARK_RADIUS+.12;
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        fitPts.push([x+r*Math.cos(angle),0,z+r*Math.sin(angle)]);
+      }
+    }
+  }
   // Pass-Tasten: von links nach rechts, so wie die Mitspieler im Bild stehen
   {const cs=info.camSide||1,cx=ref.x-dir.x*5+dir.z*cs*.8,cz=ref.z-dir.z*5-dir.x*cs*.8,scr=p=>{const e=end(p),dx=e.x-cx,dz=e.z-cz;return Math.atan2(dx*dir.z-dz*dir.x,dx*dir.x+dz*dir.z);};
    let k=1;players.filter(p=>p.sel).sort((a,b)=>scr(a)-scr(b)).forEach(p=>p.key=k++);}

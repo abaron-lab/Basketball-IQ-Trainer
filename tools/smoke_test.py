@@ -29,6 +29,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 QUIZ_XY = '''()=>{const G=window.__G,q=G.quiz,m=document.getElementById('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height),M=window.__miniMap(),
   p=G.snap.find(p=>p.role===q.r);return [r.left+(r.width-m.width*k)/2+M.sx(p.x)*k, r.top+(r.height-m.height*k)/2+M.sz(p.z)*k];}'''
 
+# Einen sichtbaren Schaftabschnitt auf dem Parkett antippen.
+DEFENSE_XY = '''choice => {
+    const rect = cv.getBoundingClientRect();
+    const arrow = defenseArrows.find(a => a.choice === choice);
+    const points = arrow?.shaft.map(p => projectArrowPoint(p, rect));
+    const hit = points?.find(({x,y}) =>
+        document.elementFromPoint(x,y) === cv && defenseArrowAt(x,y,rect,0) === choice);
+    return hit && [hit.x, hit.y];
+}'''
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -127,7 +137,10 @@ async def run(a):
             await pg.evaluate('window.spokenClips.length = 0')
             ans = sc[2]
             if i % 3 == 2 or a.keyboard_quiz:
-                opts = await pg.eval_on_selector_all('#controls .cb:not(.hidden), #tags .tag[data-c]', 'els=>els.map(e=>e.dataset.c)')
+                opts = await pg.evaluate(
+                    '''() => __G.sc.spots?.map(p => 'spot:' + p.id) ??
+                    [...document.querySelectorAll('#controls .cb:not(.hidden), #tags .tag[data-c]')].map(e => e.dataset.c)'''
+                )
                 ans = random.choice([o for o in opts if o != sc[2]] or opts)  # bewusst falsch: Frage in der Auswertung testen
             if a.keyboard_quiz:
                 keys = {'shot': 'Space', 'drive': 'ArrowUp'}
@@ -137,8 +150,20 @@ async def run(a):
                 if ans.startswith('spot:'):
                     key = str(await pg.evaluate('c => __G.sc.spots.findIndex(p => "spot:"+p.id === c)+1', ans))
                 await pg.keyboard.press(key)
+            elif ans.startswith('spot:'):
+                stand = pg.locator(f'.standOption[data-c="{ans}"]')
+                if await stand.count():
+                    await stand.click()
+                else:
+                    xy = await pg.evaluate(DEFENSE_XY, ans)
+                    assert xy, ('Pfeil ist nicht auswählbar', sc, ans)
+                    await pg.mouse.click(*xy)
             else:
                 await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
+            if ans.startswith('spot:'):
+                assert await pg.evaluate(
+                    'ans => __G.choice === ans && defenseArrows.length === 0 && !standOptions.childElementCount', ans
+                ), ('Abwehrwahl oder Ausblenden fehlgeschlagen', sc, ans)
             if not a.realtime:  # Ergebnis-Animation (Wurf, Zeitlupe) vorspulen
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="outcome", 30)')
             await pg.wait_for_function('window.__G.phase==="feedback"', timeout=300000)

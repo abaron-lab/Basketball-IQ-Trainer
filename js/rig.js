@@ -563,6 +563,26 @@ const ringEdge=ringM(.45,.73,0x000000,.32,2),ringIn=ringM(.5,.68,0xffd23d,1,3),r
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;const dec=G.phase==='decide';
   ringIn.material.opacity=dec?.8+.2*Math.sin(clock*8):1;
   const w=dec?(clock*.9)%1:1;ringWave.scale.setScalar(1+w*.9);ringWave.material.opacity=dec?.75*(1-w):0;}
+const OPPONENT_MARK_RADIUS=.73;
+const opponentMark=new T3.Group();
+opponentMark.visible=false;
+{
+  const outline=new T3.MeshBasicMaterial({color:0x102336,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
+  const blue=new T3.MeshBasicMaterial({color:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
+  // Zwei offene Bögen lassen die Füße sichtbar und unterscheiden den Gegenspieler vom DU-Ring.
+  for(const angle of [0,Math.PI]){
+    for(const [inner,outer,halfSpan,material,order] of [
+      [.46,OPPONENT_MARK_RADIUS,1.04,outline,2],[.51,.68,.96,blue,3]
+    ]){
+      const geometry=new T3.RingGeometry(inner,outer,32,1,angle-halfSpan,halfSpan*2).rotateX(-Math.PI/2);
+      const arc=new T3.Mesh(geometry,material);
+      arc.renderOrder=order;
+      opponentMark.add(arc);
+    }
+  }
+  scene.add(opponentMark);
+}
+
 // ================= Kontaktschatten =================
 // Weiche Flecken unter Körper und Füßen. Billig und auch dort sichtbar, wo die Sonne keine Schatten wirft
 // (?lite, schwache Geräte über perfCheck). Fuß angehoben oder Sprung → Fleck kleiner und heller.
