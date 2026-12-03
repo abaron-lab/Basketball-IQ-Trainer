@@ -54,8 +54,13 @@ Für Minis gelten die Miniregeln. Die Kriterien dienen als Orientierung für die
 - Einen Passweg vom Ball entfernt: höchstens 1,5 m absinken, zum Ball hin („Ball, du, Gegenspieler“).
 - Zwei oder mehr Passwege entfernt: weiter absinken, als Helfer in die Zone.
 - Erhält der Gegenspieler den Ball, sofort den Abstand verkürzen (Spielzug „Zurück zum Gegenspieler“).
-- Nimmt der Gegenspieler den Ball auf (Dribbling beendet), ganz eng ran und Hände hoch: Er kann nicht mehr ziehen. Solange er noch dribbelt, bleibt es bei einer Armlänge (Spielzug „Dribbling beendet“).
 - Helfen nach einem Durchbruch ist erlaubt, danach sofort zurück zum eigenen Gegenspieler.
+
+Nicht aus den Kriterien, sondern gängige Lehre: Nimmt der Gegenspieler den Ball auf (Dribbling beendet), ganz eng ran und Hände hoch, denn er kann nicht mehr ziehen. Solange er noch dribbelt, bleibt es bei einer Armlänge (Spielzug „Dribbling beendet“).
+
+In den Kriterien ist Doppeln eines Spielers ohne Ball verboten, Doppeln des Ballführers nur in Pressverteidigungen erlaubt. In U13/U14 sagt das Spiel beim Doppeln deshalb nicht „im Minibasketball verboten“, sondern nur, dass der eigene Gegenspieler frei war.
+
+**Center am Brett** (DBB-Spielkonzeption, Kap. 3.7): „Innen wollen wir im ¾ Deny verteidigen.“ Seitlich vor dem Center, zum Ball hin, ein Arm im Passweg. Ganz vor ihm fliegt der Ball über den Verteidiger, hinter ihm bekommt der Center den Ball. So in „Ein Pass entfernt“ (am Brett). Damit es gar nicht so weit kommt, fragt „Gegenspieler läuft zum Ball“ (quer durch die Zone) schon mitten im Schnitt: Einen Schnitt von der Gegenseite nicht frei durch die Zone lassen, sondern sich ihm auf der Ballseite in den Weg stellen.
 
 Zur Mann-Mann-Verteidigung gehört auch das Ausblocken nach dem Wurf. Spielzug „Ausblocken“ (Abwehr): Der Ball fliegt schon zum Korb. Richtig ist, zuerst den eigenen Gegenspieler zu suchen, sich zwischen ihn und den Korb zu stellen und dann den Ball zu holen. Falsch ist, nur zum Ball zu schauen oder noch zum Werfer zu laufen. Drei Lagen: Gegenspieler läuft vom Flügel gegenüber zum Korb (du bist Helfer), Gegenspieler ist der Center am Brett, Gegenspieler kommt von oben (langer Rebound bis zur Freiwurflinie).
 
@@ -86,7 +91,7 @@ Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du
 | Zurück in die Abwehr | Nach Ballverlust: erst den Korb sichern, dann den Ball stoppen, dann den Gegenspieler finden |
 | Backdoor verteidigen | Schneidet dein Gegenspieler hinter deinem Rücken zum Korb: mitlaufen, zwischen ihm und dem Ball bleiben. Täuscht er nur an und kommt zurück: zurück in den Passweg |
 | Unterzahl 1 gegen 2 | Allein gegen zwei im Schnellangriff: erst den Korb schützen und zwischen beiden stehen, erst spät dem Ballführer in den Weg |
-| Gegenspieler läuft zum Ball | Du bist Helfer, und dein Gegenspieler läuft hoch zur Freiwurflinie oder quer durch die Zone zum Ball: mitgehen, vor ihn, Hand in den Passweg |
+| Gegenspieler läuft zum Ball | Du bist Helfer, und dein Gegenspieler läuft zum Ball. Läuft er hoch zur Freiwurflinie: zwischen ihn und den Ball, Hand in den Passweg. Läuft er quer durch die Zone zum Brett: ihm auf der Ballseite in den Weg, bevor er am Brett ist. Nicht in der Zone stehen bleiben und nicht zum Ballführer (Doppeln) |
 | Einwurf verteidigen | Kommt dein Gegenspieler zum Einwurf: zwischen ihn und den Ball. Läuft er backdoor: mitlaufen. Nicht zum Einwerfer, den deckt schon einer (sonst Doppeln) |
 
 ## Mädchen-Version
