@@ -11,9 +11,19 @@ function camPose(hx,hz,dx,dz){
   // Beim Kick-out knapp neben der Schulter bleiben, damit die Hilfe nicht hinter der Spielfigur verschwindet.
   const side=featured?CP.side+.4:CP.side;
   const height=featured?CP.h-.35:CP.h;
-  return{pos:[hx-dx*CP.back+rx*side,height,hz-dz*CP.back+rz*side],
+  // Nie hinter Wänden oder in Tribünen: Beide Hallen haben ihre Seiten bei |x| = 10,4, die Stirnseite hinter
+  // dem Korb bei z ≈ 5,2. Liegt die Kamera außerhalb von CAM_BOX, rückt sie auf der Linie zum Spieler heran und
+  // geht dafür etwas höher (bis CAM_BOX.y), damit der Überblick bleibt (z. B. Ecke: Blick quer über das Feld).
+  const ox=-dx*CP.back+rx*side,oz=-dz*CP.back+rz*side,k=camInside(hx,hz,ox,oz);
+  return{pos:[hx+ox*k,Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),hz+oz*k],
     look:[hx+dx*CP.look+rx*side*.4,CP.lookY,hz+dz*CP.look+rz*side*.4]};
 }
+const CAM_BOX={x:9.6,zMin:-27.8,zMax:5,y:6.4}; // y: höchstens so hoch beim Heranrücken, das Dach der Vereinshalle liegt bei 7,6 m
+// Größter Anteil k (0–1) des Versatzes (ox, oz) ab (hx, hz), bei dem die Kamera noch in CAM_BOX steht.
+function camInside(hx,hz,ox,oz){let k=1;
+  if(ox)k=Math.min(k,((ox>0?CAM_BOX.x:-CAM_BOX.x)-hx)/ox);
+  if(oz)k=Math.min(k,((oz>0?CAM_BOX.zMax:CAM_BOX.zMin)-hz)/oz);
+  return clamp(k,0,1);}
 const tmpCam=new T3.PerspectiveCamera(50,1,.1,200);
 function computeFit(){
   W=innerWidth;H=cv.clientHeight||innerHeight;fitPR();renderer.setSize(W,H,false);fxSize();
