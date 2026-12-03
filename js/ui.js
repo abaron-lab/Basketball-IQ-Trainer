@@ -233,16 +233,214 @@ $('ulCard').onclick=()=>{$('unlock').classList.add('hidden');openCard('badges');
 
 // ================= UI =================
 const tagsEl=$('tags');let bubbles=[];
-let spotMs=[];
-function showSpots(on){if(on&&!spotMs.length)for(let i=0;i<3;i++){const m=new T3.Mesh(new T3.RingGeometry(.28,.46,40),new T3.MeshBasicMaterial({color:0xb7a2ff,transparent:true,opacity:.95,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=3;scene.add(m);spotMs.push(m);}
-  spotMs.forEach((m,i)=>{const sp=on&&G.sc&&G.sc.spots&&G.sc.spots[i];m.visible=!!sp;if(sp)m.position.copy(V(sp.x,.035,sp.z));});}
-function clearBubbles(){tagsEl.innerHTML='';bubbles=[];showSpots(false);}
+const defenseArrowMaterial=new T3.MeshStandardMaterial({color:0x6953c4,roughness:.43,metalness:.06});
+const defenseArrows=[];
+const ARROW_BEVEL=.022, ARROW_DEPTH=.055, ARROW_BASE=.005+ARROW_BEVEL;
+const ARROW_Y=ARROW_BASE+ARROW_DEPTH, ARROW_START=ringIn.geometry.parameters.outerRadius;
+const ARROW_WIDTH=.25, ARROW_HEAD=.43, STAND_DISTANCE=.12, MIN_OUTWARD_RUN=.28;
+const standOptions=document.createElement('div');
+standOptions.className='standOptions';
+$('bottom').appendChild(standOptions);
+const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+function makeArrowShadow(outline){
+  const bounds=new T3.Box2().setFromPoints(outline).expandByScalar(.24);
+  const size=bounds.getSize(new T3.Vector2()),center=bounds.getCenter(new T3.Vector2());
+  const scale=64;
+  const texture=canvasTex(Math.ceil(size.x*scale),Math.ceil(size.y*scale),(g,w,h)=>{
+    // Die Form liegt links außerhalb des Bildes, nur ihr Schatten (shadowBlur) fällt hinein.
+    // ctx.filter wäre einfacher, kennt Safari aber erst ab Version 18.
+    g.beginPath();
+    outline.forEach((p,i)=>{
+      const x=(p.x-bounds.min.x)*w/size.x-w*2;
+      const y=(bounds.max.y-p.y)*h/size.y;
+      if(i)g.lineTo(x,y);else g.moveTo(x,y);
+    });
+    g.closePath();
+    g.fillStyle='#000';
+    g.shadowOffsetX=w*2;
+    for(const [blur,alpha] of [[8,.30],[3.2,.35]]){
+      g.shadowBlur=blur;
+      g.shadowColor=`rgba(25,17,35,${alpha})`;
+      g.fill();
+    }
+  });
+  const material=new T3.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
+  const shadow=new T3.Mesh(new T3.PlaneGeometry(size.x,size.y).rotateX(-Math.PI/2),material);
+  shadow.position.copy(V(center.x+.064,.003,center.y+.037));
+  shadow.renderOrder=1;
+  return shadow;
+}
+
+function makeDefenseArrows(){
+  const origin=new T3.Vector2(Hd.x,Hd.z);
+  const routes=G.sc.spots.map(sp=>{
+    const tip=new T3.Vector2(sp.x,sp.z);
+    const delta=tip.clone().sub(origin);
+    return {sp,tip,length:delta.length(),angle:delta.angle(),fan:0};
+  });
+  const runs=routes.filter(r=>r.length>=ARROW_START+MIN_OUTWARD_RUN);
+  // Eng benachbarte Laufrichtungen am Ring auseinanderziehen, ohne die Ziele zu verschieben.
+  runs.sort((a,b)=>a.angle-b.angle||a.length-b.length);
+  const minAngle=.85;
+  runs.forEach((a,i)=>runs.slice(i+1).forEach(b=>{
+    const gap=angleDelta(b.angle,a.angle);
+    const spread=Math.max(0,minAngle-Math.abs(gap))/2;
+    const sign=Math.sign(gap)||1;
+    a.fan-=spread*sign;
+    b.fan+=spread*sign;
+  }));
+  const back=Math.atan2(-cam.position.z-Hd.z,cam.position.x-Hd.x);
+  const occupied=runs.map(r=>r.angle+r.fan);
+  routes.forEach(({sp,tip,length,angle,fan},i)=>{
+    const choice='spot:'+sp.id;
+    if(G.replay&&choice!==G.sc.ans)return;
+    if(length<=STAND_DISTANCE){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='standOption';
+      button.innerHTML=`<span class="no">${sp.id}</span>Hier bleiben`;
+      button.dataset.c=choice;
+      button.setAttribute('aria-keyshortcuts',String(i+1));
+      button.disabled=G.replay;
+      button.addEventListener('click',()=>resolve(choice));
+      standOptions.appendChild(button);
+      return;
+    }
+    const short=length<ARROW_START+MIN_OUTWARD_RUN;
+    let heading=angle+fan;
+    if(short){
+      // Ziele nahe am Ring von einem freien Ringabschnitt aus markieren.
+      const options=[back,back+.8,back-.8,back+1.6,back-1.6,back+Math.PI];
+      heading=options.find(a=>occupied.every(b=>Math.abs(angleDelta(a,b))>=minAngle)&&
+        origin.clone().add(new T3.Vector2(Math.cos(a),Math.sin(a)).multiplyScalar(ARROW_START)).distanceTo(tip)>=.65)
+        ?? angle+Math.PI;
+      occupied.push(heading);
+    }
+    const direction=new T3.Vector2(Math.cos(heading),Math.sin(heading));
+    const start=origin.clone().addScaledVector(direction,ARROW_START);
+    const lead=short?-Math.min(.26,start.distanceTo(tip)*.45):Math.min(3.1,(length-ARROW_START)*.57);
+    const control=start.clone().addScaledVector(direction,lead);
+    const curve=new T3.QuadraticBezierCurve(start,control,tip);
+    const curveLength=curve.getLength();
+    const end=1-Math.min(ARROW_HEAD/curveLength,.58);
+    const left=[],right=[],shaft=[];
+    for(let j=0;j<=12;j++){
+      const u=end*j/12, p=curve.getPointAt(u);
+      const t=j===0?direction.clone().multiplyScalar(Math.sign(lead)):curve.getTangentAt(u);
+      const n=new T3.Vector2(-t.y,t.x);
+      shaft.push(p);
+      left.push(p.clone().addScaledVector(n,ARROW_WIDTH/2));
+      right.push(p.clone().addScaledVector(n,-ARROW_WIDTH/2));
+    }
+    const base=shaft.at(-1), tangent=curve.getTangentAt(end);
+    const normal=new T3.Vector2(-tangent.y,tangent.x);
+    const outline=[...left,base.clone().addScaledVector(normal,.28),tip,
+      base.clone().addScaledVector(normal,-.28),...right.reverse()];
+    const shape=new T3.Shape(outline);
+    const geometry=new T3.ExtrudeGeometry(shape,{
+      depth:ARROW_DEPTH,bevelThickness:ARROW_BEVEL,bevelSize:ARROW_BEVEL,
+      // Die breiteste Kante folgt der Kontur bis exakt zum Zielpunkt.
+      bevelOffset:-ARROW_BEVEL,bevelSegments:3
+    }).rotateX(-Math.PI/2);
+    const mesh=new T3.Mesh(geometry,defenseArrowMaterial);
+    mesh.position.y=ARROW_BASE;
+    mesh.receiveShadow=true;
+    mesh.userData.choice=choice;
+    const shadow=makeArrowShadow(outline);
+    scene.add(mesh,shadow);
+    mesh.updateMatrixWorld();
+    defenseArrows.push({mesh,shadow,choice,outline,shaft:[...shaft,tip]});
+    // Buchstabe an der Pfeilspitze: dieselben Namen A/B/C wie in der Auswertung, auch antippbar.
+    const tag=document.createElement('button');
+    tag.className='tag spotL'+(G.replay?' off hint':'');
+    tag.dataset.c=choice;
+    tag.setAttribute('aria-label','Position '+sp.id);
+    tag.setAttribute('aria-keyshortcuts',String(i+1)+' '+sp.id);
+    tag.innerHTML=`<span class="in"><span class="no">${sp.id}</span></span>`;
+    tag.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(choice);});
+    tag.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(choice);});
+    tagsEl.appendChild(tag);
+    bubbles.push({el:tag,p:{x:sp.x,z:sp.z,y:.25},w:0});
+  });
+}
+
+function arrowSegmentDistance(x,y,a,b){
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const u=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+  return Math.hypot(x-a.x-u*dx,y-a.y-u*dy);
+}
+
+const arrowProjection=new T3.Vector3();
+function projectArrowPoint(p,rect){
+  const v=arrowProjection.set(p.x,ARROW_Y,-p.y).project(cam);
+  return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2};
+}
+
+const arrowRay=new T3.Raycaster(), arrowPointer=new T3.Vector2();
+function defenseArrowAt(x,y,rect,padding){
+  arrowPointer.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
+  arrowRay.setFromCamera(arrowPointer,cam);
+  const hits=arrowRay.intersectObjects(defenseArrows.map(a=>a.mesh),false);
+  if(hits.length)return hits[0].object.userData.choice;
+
+  const project=p=>projectArrowPoint(p,rect);
+  let choice=null, bestEdge=Infinity, bestShaft=Infinity;
+  for(const arrow of defenseArrows){
+    const outline=arrow.outline.map(project);
+    let inside=false, edge=Infinity;
+    outline.forEach((a,i)=>{
+      const b=outline[(i+1)%outline.length];
+      if((a.y>y)!==(b.y>y)&&x<a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y))inside=!inside;
+      edge=Math.min(edge,arrowSegmentDistance(x,y,a,b));
+    });
+    if(inside)edge=0;
+    if(edge>padding||edge>bestEdge)continue;
+    const shaft=arrow.shaft.map(project);
+    const center=Math.min(...shaft.slice(1).map((b,i)=>arrowSegmentDistance(x,y,shaft[i],b)));
+    // Sichtbare Pfeilfläche zuerst, bei Überlappung entscheidet die nächste Mittellinie.
+    if(edge<bestEdge||center<bestShaft){
+      choice=arrow.choice;
+      bestEdge=edge;
+      bestShaft=center;
+    }
+  }
+  return choice;
+}
+
+cv.addEventListener('pointerdown',e=>{
+  if(e.button!==0||G.phase!=='decide'||G.replay||!defenseArrows.length)return;
+  const choice=defenseArrowAt(e.clientX,e.clientY,cv.getBoundingClientRect(),e.pointerType==='touch'?22:6);
+  if(choice){e.preventDefault();resolve(choice);}
+});
+
+function clearBubbles(){
+  tagsEl.innerHTML='';
+  standOptions.replaceChildren();
+  opponentMark.visible=false;
+  bubbles=[];
+  defenseArrows.forEach(({mesh,shadow})=>{
+    scene.remove(mesh,shadow);
+    mesh.geometry.dispose();
+    shadow.geometry.dispose();
+    shadow.material.map.dispose();
+    shadow.material.dispose();
+  });
+  defenseArrows.length=0;
+}
 function passers(){return players.filter(p=>p.sel).sort((a,b)=>a.key-b.key);}
 function makeBubbles(){clearBubbles();
-  if(G.sc.spots){showSpots(true);G.sc.spots.forEach((sp,i)=>{const b=document.createElement('button');b.className='tag spot'+(G.replay?' off':'');b.dataset.c='spot:'+sp.id;b.setAttribute('aria-label','Position '+sp.id);
-    b.innerHTML=`<span class="in"><span class="no">${sp.id}</span><span class="tx"><span class="cap">Position</span><span class="nm">Hierhin</span></span></span>`;
-    b.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(b.dataset.c);});tagsEl.appendChild(b);bubbles.push({el:b,p:{x:sp.x,z:sp.z,y:.55,key:i+1},w:0});});
-    const Mp=role('M');if(Mp){const w=document.createElement('div');w.className='tag who';w.innerHTML='<span class="in"><span class="tx"><span class="cap">'+(GIRL?'Deine':'Dein')+'</span><span class="nm">Gegenspieler</span></span></span>';tagsEl.appendChild(w);bubbles.push({el:w,p:Mp,w:0});}
+  if(G.sc.spots){
+    makeDefenseArrows();
+    const opponent=role('M');
+    if(opponent){
+      // Keine Beschriftung im Feld: Der Fragetext sagt, was die türkisen Bögen bedeuten.
+      const q=G.sc.prompt||'Wo stellst du dich hin?';
+      $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
+      opponentMark.position.copy(V(opponent.x,.014,opponent.z));
+      opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
+      opponentMark.visible=true;
+    }
     posBubbles(true);return;}
   passers().forEach(p=>{const b=document.createElement('button');b.className='tag'+(G.replay?' off':'');b.dataset.r=p.role;b.dataset.c='pass:'+p.role;b.setAttribute('aria-label','Pass zu '+(p.name||'Mitspieler'));
     b.innerHTML=`<span class="in"><span class="no">${p.key}</span><span class="tx"><span class="cap">Pass</span><span class="nm"></span></span></span>`;const nm=p.name||'Mitspieler';b.querySelector('.nm').textContent=nm;if(nm.length>10&&nm.includes(' '))b.classList.add('two');
@@ -389,7 +587,7 @@ addEventListener('keydown',e=>{
     }
     if(e.key==='Enter'&&q.cursor){e.preventDefault();quizReveal(q.cursor===q.r);return;}
   }
-  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels;if(e.key==='ArrowUp'&&lb.drive)c='drive';else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
+  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels;if(e.key==='ArrowUp'&&lb.drive)c='drive';else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(G.sc.spots&&/^[abc]$/i.test(e.key)){const sp=G.sc.spots.find(p=>p.id===e.key.toUpperCase());if(sp)c='spot:'+sp.id;}else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
     if(c){e.preventDefault();resolve(c);}}
   else if(G.phase==='feedback'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('nextBtn').click();}});
 addEventListener('resize',()=>{computeFit();if(camMode)camMode.snap=true;if(CARD.on)cardSize();if(bubbles.length){posMe();posBubbles(true);}});
