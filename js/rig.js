@@ -475,7 +475,13 @@ function poseGLB(p,dt){
   for(const n of ACT_ALL){const an=r.A[n];if(!an)continue;const on=n===c.ac&&c.aw>0;an.setEffectiveWeight(on?(up?ua/(1-ua):fa):0);if(on)an.time=(c.at||0)*an.getClip().duration;}
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
     c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
-  r.mx.update(0);calmNeck(r);
+  // Bei unveränderter Clip-Pose schreibt der Mixer den Kopf nicht neu.
+  // Die Ballblick- und Halskorrekturen sollen trotzdem von der Clip-Pose ausgehen.
+  const headQ=r.B.head.quaternion;
+  if(c.clipHead)headQ.copy(c.clipHead);
+  r.mx.update(0);
+  (c.clipHead??=new T3.Quaternion()).copy(headQ);
+  calmNeck(r);
   // seitlich laufen: Hüfte dreht in Laufrichtung, Wirbelsäule dreht zurück, damit die Brust zum Ball zeigt
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));
