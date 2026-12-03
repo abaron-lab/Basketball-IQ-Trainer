@@ -390,18 +390,20 @@ function buildDInb(v,T,L,M5){
 }
 function defCheer(){sfx.crowd();players.forEach(p=>{if(p.team==='def')act(p,'cheer',2.2,{dl:Math.random()*.3});else if(Math.random()<.6)act(p,'sad',2.2);});}
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
-  goTo(Hd,[[.45,sp.x,sp.z]]);later(.45,()=>defRun(sp.res,finish));}
+  const du=goTo(Hd,[[.45,sp.x,sp.z]]);later(du,()=>defRun(sp.res,finish));}
 function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   const bad=()=>{flash('Korb für die anderen','#ff7b72');sfx.bad();finish(.7);},good=t=>{flash(t,'#7ff0ad');sfx.good();defCheer();};
   const withM=fn=>ball.owner===Mp?fn():passTo(Mp,fn);
-  if(res==='stopDrive'){const D=Hb,tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5);goTo(D,[[du,tx,tz]],true);later(du-.05,()=>{act(H,'block',.6);H.armsUp=1;ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}
-  else if(res==='steal'){const ix=lerp(Hb.x,Mp.x,.6),iz=lerp(Hb.z,Mp.z,.6);goTo(H,[[.32,ix,iz-.1]]);
-    passTo(H,()=>{G.slowT=.45;good('Abgefangen!');goTo(H,[[1.6,ix*.4,-12]]);finish(1.2);},.4,true,.4,Mp);}
+  const dribble=P=>{if(ball.owner===P)ball.hold=false;}; // wer mit dem Ball läuft, dribbelt
+  if(res==='stopDrive'){const D=Hb;dribble(D);const tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{act(H,'block',.6);H.armsUp=1;ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}
+  else if(res==='steal'){const ix=lerp(Hb.x,Mp.x,.6),iz=lerp(Hb.z,Mp.z,.6);const du=goTo(H,[[.32,ix,iz-.1]],true);
+    // Nach dem Ballgewinn dribbelt er nach vorn (nicht mit dem Ball an der Brust laufen)
+    passTo(H,()=>{G.slowT=.45;good('Abgefangen!');ball.hold=false;goTo(H,[[1.6,ix*.4,-12]],true);finish(1.2);},Math.max(.4,du-PASS_SET),true,.4,Mp);}
   else if(res==='stopShot'||res==='goodClose')withM(()=>{H.armsUp=1.2;act(H,'block',.8);shootFrom(Mp,false,()=>{good('Gut verteidigt!');finish(.7);});});
   else if(res==='openShot')withM(()=>shootFrom(Mp,true,bad));
   else if(res==='passShot')withM(()=>shootFrom(Mp,true,bad));
   else if(res==='driveM'||res==='passDrive')withM(()=>layup(Mp,bad));
-  else if(res==='delay'){const D=Hb,sx=D.x,sz=D.z+1.0;goTo(D,[[.9,sx,sz]]); // Ballführer bremst ab, deine Mitspieler kommen zurück
+  else if(res==='delay'){const D=Hb;dribble(D);const sx=D.x,sz=D.z+1.0;goTo(D,[[.9,sx,sz]]); // Ballführer bremst ab, deine Mitspieler kommen zurück
     goTo(H,[[.6,lerp(H.x,sx,.25),lerp(H.z,sz,.25)]]);
     players.forEach(p=>{if(p.team!=='def'||p===H)return;const tx=p.role==='dB'?sx-Math.sign(sx||1)*.3:p.x*.8,tz=p.role==='dB'?sz+1.2:Math.min(-2.5,p.z+6.5);goTo(p,[[1.1,tx,tz]]);});
     players.forEach(p=>{if(p.team==='off'&&p!==D&&p!==Mp)goTo(p,[[1.1,p.x,p.z+4.5]]);});
@@ -413,11 +415,11 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
       reb(()=>{later(.3,()=>{Mp.armsUp=1;act(Mp,'block',.62);});fly({x:P.x,y:2.05,z:P.z},.65,.7,()=>{ball.owner=Mp;ball.hold=true;sfx.catch(Mp);
         later(.3,()=>sc.rebFar?shootFrom(Mp,true,bad):layup(Mp,bad));},{receiver:Mp});});}}
   else if(res==='smother'){// kein Dribbling mehr: Der Pass prallt an deinen Händen ab
-    H.armsUp=1.4;act(H,'block',.7);later(.16,()=>passTo(H,()=>{G.slowT=.45;good('Ball erobert!');goTo(H,[[1.6,H.x*.4,-12]]);finish(1.2);},.2,true,.25,role(G.sc.cutter)||Mp));}
+    H.armsUp=1.4;act(H,'block',.7);later(.16,()=>passTo(H,()=>{G.slowT=.45;good('Ball erobert!');ball.hold=false;goTo(H,[[1.6,H.x*.4,-12]],true);finish(1.2);},.2,true,.25,role(G.sc.cutter)||Mp));}
   else if(res==='pickPass'){const sc=G.sc,C=role(sc.cutter),dC=role('d'+sc.cutter),P=sc.cutTo; // Zeit zum Umschauen: Pass zum Mitspieler, der zum Korb schneidet
     goTo(C,[[.85,P.x,P.z]],true);if(dC)goTo(dC,[[1.0,lerp(dC.x,P.x,.5),lerp(dC.z,P.z,.5)-.8]]);
     later(.3,()=>passTo(C,()=>layShot(C,bad)));}
-  else if(res==='pullB'){const D=Hb,tx=D.x*.4,tz=-5.3,du=Math.max(.5,Math.hypot(tx-D.x,tz-D.z)/6);goTo(D,[[du,tx,tz]],true);later(du,()=>shootFrom(D,true,bad));}
+  else if(res==='pullB'){const D=Hb;dribble(D);const tx=D.x*.4,tz=-5.3,du=Math.max(.5,Math.hypot(tx-D.x,tz-D.z)/6),t=goTo(D,[[du,tx,tz]],true);later(t,()=>shootFrom(D,true,bad));}
   else layup(Hb,bad);}
 
 const POS={pg:{name:'Aufbau (Point Guard)',short:'Aufbau',num:1,at:[30,37]},wing:{name:'Flügel',short:'Flügel',num:3,at:[11,27]},center:{name:'Center',short:'Center',num:5,at:[14.5,12.5]},def:{name:'Verteidigung',short:'Abwehr',num:'V',at:[30,26],red:true},mix:{name:'Trainingsthema',short:'Thema',num:'T',at:[30,26]}};

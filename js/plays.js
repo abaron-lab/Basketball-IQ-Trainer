@@ -537,7 +537,7 @@ function buildTwo(v,T,L,M){
   [PG,C,OW,dH,dP,dC,dO].forEach(p=>p&&(p.trail=true));
   GUARD={K:dB};
   const hD=pt(s*rand(4.4,4.8),rand(-6.0,-5.5));setPath(H,[[0,s*4.4,-20],[T,hD.x,hD.z]],true);
-  const kD=pt(s*rand(6.3,6.6),rand(-.6,-.1));setPath(K,[[0,s*2.4,-19.5],[T*.55,s*5.4,-6.5],[T,kD.x,kD.z]]);
+  const kD=pt(s*rand(6.3,6.6),rand(-.6,-.1));setPath(K,[[0,s*2.4,-17.5],[T*.62,s*5.4,-6.5],[T,kD.x,kD.z]],true);
   setPath(PG,[[0,s*.2,-21],[T,s*.4,-13.2]],true);setPath(dP,[[0,s*.8,-22.4],[T,s*.9,-12.4]],true);
   setPath(dH,[[0,s*3.2,-23.5],[T,s*3.4,-11.2]],true);setPath(C,[[0,-s*2,-25],[T,-s*1.8,-14.5]],true);setPath(dC,[[0,-s*2.6,-24.4],[T,-s*2.4,-13.8]],true);
   if(OW){setPath(OW,[[0,-s*4.4,-23],[T,-s*4.5,-12.8]],true);setPath(dO,[[0,-s*3.8,-24],[T,-s*3.9,-12.0]],true);}
