@@ -47,6 +47,12 @@ canvas#c{position:fixed;left:0;top:0;display:block;width:100%;height:100%;height
 #meTag:after{content:'';position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:6px solid transparent;border-top-color:#fff;border-bottom:0}
 #meTag.dec span{animation-play-state:paused}
 .cinema #meTag{opacity:0}
+/* Querformat-Hinweis: halbtransparent oben, nicht antippbar, blendet sich selbst aus */
+#rotHint{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));z-index:7;pointer-events:none;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:999px;background:rgba(8,12,24,.55);border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.92);font-weight:800;font-size:13px;white-space:nowrap;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transform:translateX(-50%);opacity:0;transition:opacity .5s ease}
+#rotHint.show{opacity:1}
+#rotHint.hidden{display:none}
+#rotHint .i{width:24px;height:24px;transform-origin:50% 42%;animation:rotTurn 2.2s ease-in-out .4s 2 both}
+@keyframes rotTurn{0%,20%{transform:rotate(0)}50%,75%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 .tag{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;align-items:center;height:30px;padding:0 9px 0 3px;max-width:108px;border-radius:15px;border:2px solid #fff;background:linear-gradient(180deg,#9b7bff,#6440e0);color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:12px;line-height:1.05;box-shadow:0 3px 10px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .2s}
 .tag:before{content:'';position:absolute;inset:-9px -6px;border-radius:24px}
 .tag:after{content:'';position:absolute;left:var(--ax,50%);bottom:-8px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#fff;border-bottom:0}
@@ -593,7 +599,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .taskbar.blue{border-color:rgba(111,165,255,.5);background:rgba(111,165,255,.12)}
 .taskbar.blue .i,.taskbar.blue small{color:#8fb4ff}.taskbar.blue em{background:#4a86ff;color:#fff}
 #pcard .foot .btn{padding-left:10px;padding-right:10px;font-size:15px}
-@media (prefers-reduced-motion:reduce){.tcard:after,.ul-rays,.tag .in,#meTag span{animation:none!important}.overlay:not(.hidden)>.card{animation:none}}
+@media (prefers-reduced-motion:reduce){.tcard:after,.ul-rays,.tag .in,#meTag span,#rotHint .i{animation:none!important}.overlay:not(.hidden)>.card{animation:none}}
 /* Profil: Spieler und Konto (#acct, js/account.js) */
 .card.ac>.body>p,.apane>p{margin:0 0 6px;font-size:14px;line-height:1.45;color:#d7deef}
 .apane{display:none}.apane.on{display:block;animation:fadeIn .2s}
