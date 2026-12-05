@@ -341,6 +341,7 @@ async function loadHoopKit(loader){
     rimG.add(parts[0],mesh);basketMount.add(parts[1],parts[2]);
     parts.forEach(group=>group.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true;}));
     ballMesh.geometry=model.geometry;ballMesh.material=model.material;ballMesh.scale.setScalar(BALL_RADIUS);
+    sim.deform();buildFarHoop();
     cordNet=sim;warmGL();
   }catch(e){console.warn('Ersatzmodelle für Ball, Korb und Netz werden verwendet.',e);}
 }

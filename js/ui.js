@@ -517,7 +517,7 @@ selGroup('lvl','l',v=>G.level=+v);
 function showAge(age){
   basketMount.position.y=(age==='U14'?3.05:2.60)-rimG.position.y;
   // Pfosten steht fest (Fuß bei 0,9 m) und endet knapp über dem Arm, der mit dem Korb hoch- und runterfährt
-  const top=3.65+basketMount.position.y,h=top-.9;basketPost.scale.y=h/3.4;basketPost.position.y=.9+h/2;
+  const top=3.65+basketMount.position.y,h=top-.9;basketPost.scale.y=h/3.4;basketPost.position.y=.9+h/2;syncFarHoop();
   // Altersklasse bestimmt die Spielform: U10 4 gegen 4, ab U12 5 gegen 5
   G.mode=age==='U10'?4:5;store.set('pgt_mode',String(G.mode));
   for(const id of ['age','wAge']){
