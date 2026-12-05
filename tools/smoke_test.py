@@ -19,7 +19,7 @@ Menschen ansehen sollen, kann --full die volle Grafik einschalten.
 Die Seite wird über einen kleinen lokalen HTTP-Server geladen (Module und player.glb
 lassen sich über file:// nicht laden). GLTFLoader/SkeletonUtils kommen von jsDelivr.
 """
-import argparse, asyncio, os, random, pathlib, threading, functools, http.server
+import argparse, asyncio, os, random, pathlib, threading, functools, http.server, urllib.parse
 from playwright.async_api import async_playwright
 from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 
@@ -58,6 +58,13 @@ async def run(a):
         pg.set_default_timeout(120000)  # Klicks usw.: SwiftShader rendert im Hintergrund weiter, unter Last reichen 30 s nicht
         await pg.route('**/three.min.js', lambda r: r.fulfill(body=three, content_type='application/javascript'))
         await pg.route('**/config.js', lambda r: r.abort())  # Test schreibt nicht in die echte Online-Rangliste
+        # Liegt neben three.min.js auch package/examples/jsm, kommen GLTFLoader usw. von dort statt von jsDelivr (wie motion_test.py)
+        jsm = pathlib.Path(a.three).resolve().parent.parent / 'examples' / 'jsm'
+        if jsm.exists():
+            def local(r):
+                f = jsm / urllib.parse.urlparse(r.request.url).path.split('/examples/jsm/', 1)[1]
+                return r.fulfill(body=f.read_bytes(), content_type='application/javascript') if f.exists() else r.continue_()
+            await pg.route('https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/**', local)
         # Kurze Ansagen können schon vor dem nächsten Screenshot beendet sein.
         await pg.add_init_script("""(() => {
             window.spokenClips = [];
@@ -112,8 +119,11 @@ async def run(a):
             a.rounds = len(bag)
             await pg.evaluate('b=>{window.__bag=b}', bag)
         await pg.evaluate(f'window.__G.rounds={a.rounds}')
+        if a.chain is not None:
+            await pg.evaluate(f'window.__chain={a.chain}')
         await pg.click('#startBtn')
         seen = []
+        chains = []
         for i in range(a.rounds):
             if a.realtime:
                 await pg.wait_for_function('window.__G.phase==="decide"', timeout=300000)
@@ -121,51 +131,66 @@ async def run(a):
                 await pg.wait_for_function('window.__G.phase==="approach"||window.__G.phase==="decide"', timeout=60000)
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="approach", 30)')
                 assert await pg.evaluate('window.__G.phase==="decide"'), 'Anlauf endet nicht in der Entscheidung'
-            await pg.wait_for_timeout(300)
-            sc = await pg.evaluate('[window.__G.sc.play, window.__G.sc.variant, window.__G.sc.ans]')
-            seen.append(sc)
-            await pg.screenshot(path=f'{a.out}/decide{i}_{sc[0]}_{sc[1]}.png')
-            checks = await pg.evaluate("""() => {
-                const players = __players();
-                for (const team of ['off', 'def']) {
-                    const nums = players.filter(p => p.team === team).map(p => p.num);
-                    if (new Set(nums).size !== nums.length) return 'Doppelte Trikotnummer: ' + nums;
-                }
-                return '';
-            }""")
-            assert not checks, (sc, checks)
-            await pg.evaluate('window.spokenClips.length = 0')
-            ans = sc[2]
-            if i % 3 == 2 or a.keyboard_quiz:
-                opts = await pg.evaluate(
-                    '''() => __G.sc.spots?.map(p => 'spot:' + p.id) ??
-                    [...document.querySelectorAll('#controls .cb:not(.hidden), #tags .tag[data-c]')].map(e => e.dataset.c)'''
-                )
-                ans = random.choice([o for o in opts if o != sc[2]] or opts)  # bewusst falsch: Frage in der Auswertung testen
-            if a.keyboard_quiz:
-                keys = {'shot': 'Space', 'drive': 'ArrowUp'}
-                key = keys.get(ans)
-                if ans.startswith('pass:'):
-                    key = str(await pg.evaluate('r => __players().find(p => p.role === r).key', ans[5:]))
-                if ans.startswith('spot:'):
-                    key = str(await pg.evaluate('c => __G.sc.spots.findIndex(p => "spot:"+p.id === c)+1', ans))
-                await pg.keyboard.press(key)
-            elif ans.startswith('spot:'):
-                stand = pg.locator(f'.standOption[data-c="{ans}"]')
-                if await stand.count():
-                    await stand.click()
+            step = 0
+            while True:
+                await pg.wait_for_timeout(300)
+                sc = await pg.evaluate('[window.__G.sc.play, window.__G.sc.variant, window.__G.sc.ans]')
+                seen.append(sc)
+                await pg.screenshot(path=f'{a.out}/decide{i}{"_zwei" if step else ""}_{sc[0]}_{sc[1]}.png')
+                checks = await pg.evaluate("""() => {
+                    const players = __players();
+                    for (const team of ['off', 'def']) {
+                        const nums = players.filter(p => p.team === team).map(p => p.num);
+                        if (new Set(nums).size !== nums.length) return 'Doppelte Trikotnummer: ' + nums;
+                    }
+                    return '';
+                }""")
+                assert not checks, (sc, checks)
+                await pg.evaluate('window.spokenClips.length = 0')
+                ans = sc[2]
+                # jede dritte Runde bewusst falsch; kommt eine zweite Entscheidung, erst die erste richtig, dann die zweite falsch
+                chain_next = step == 0 and await pg.evaluate('!!(__G.sc.chainWanted && followKind(__G.sc))')
+                if (i % 3 == 2 and not chain_next) or a.keyboard_quiz:
+                    opts = await pg.evaluate(
+                        '''() => __G.sc.spots?.map(p => 'spot:' + p.id) ??
+                        [...document.querySelectorAll('#controls .cb:not(.hidden), #tags .tag[data-c]')].map(e => e.dataset.c)'''
+                    )
+                    ans = random.choice([o for o in opts if o != sc[2]] or opts)  # bewusst falsch: Frage in der Auswertung testen
+                if a.keyboard_quiz:
+                    keys = {'shot': 'Space', 'drive': 'ArrowUp'}
+                    key = keys.get(ans)
+                    if ans.startswith('pass:'):
+                        key = str(await pg.evaluate('r => __players().find(p => p.role === r).key', ans[5:]))
+                    if ans.startswith('spot:'):
+                        key = str(await pg.evaluate('c => __G.sc.spots.findIndex(p => "spot:"+p.id === c)+1', ans))
+                    await pg.keyboard.press(key)
+                elif ans.startswith('spot:'):
+                    stand = pg.locator(f'.standOption[data-c="{ans}"]')
+                    if await stand.count():
+                        await stand.click()
+                    else:
+                        xy = await pg.evaluate(DEFENSE_XY, ans)
+                        assert xy, ('Pfeil ist nicht auswählbar', sc, ans)
+                        await pg.mouse.click(*xy)
                 else:
-                    xy = await pg.evaluate(DEFENSE_XY, ans)
-                    assert xy, ('Pfeil ist nicht auswählbar', sc, ans)
-                    await pg.mouse.click(*xy)
-            else:
-                await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
-            if ans.startswith('spot:'):
-                assert await pg.evaluate(
-                    'ans => __G.choice === ans && defenseArrows.length === 0 && !standOptions.childElementCount', ans
-                ), ('Abwehrwahl oder Ausblenden fehlgeschlagen', sc, ans)
-            if not a.realtime:  # Ergebnis-Animation (Wurf, Zeitlupe) vorspulen
-                await pg.evaluate('__ffUntil(()=>__G.phase!=="outcome", 30)')
+                    await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
+                if ans.startswith('spot:'):
+                    assert await pg.evaluate(
+                        'ans => (__G.choice === ans || (__G.sc.chainOf && __G.phase === "approach")) && defenseArrows.length === 0 && !standOptions.childElementCount', ans
+                    ), ('Abwehrwahl oder Ausblenden fehlgeschlagen', sc, ans)
+                if not a.realtime:  # Ergebnis-Animation (Wurf, Zeitlupe) vorspulen
+                    await pg.evaluate('__ffUntil(()=>__G.phase!=="outcome", 30)')
+                if await pg.evaluate('__G.phase==="approach" && !!__G.sc.chainOf'):  # zweite Entscheidung
+                    print('Zweite Entscheidung:', await pg.evaluate('[__G.sc.kind, __G.sc.ans]'))
+                    chains.append(sc[0])
+                    if not a.realtime:
+                        await pg.evaluate('__ffUntil(()=>__G.phase!=="approach", 30)')
+                    else:
+                        await pg.wait_for_function('window.__G.phase==="decide"', timeout=300000)
+                    assert await pg.evaluate('window.__G.phase==="decide"'), 'Zweite Entscheidung endet nicht in der Entscheidung'
+                    step += 1
+                    continue
+                break
             await pg.wait_for_function('window.__G.phase==="feedback"', timeout=300000)
             # Feld stumm? Geprüft wird, dass die Ausblendung für die Auswertung angestoßen wurde, nicht die live gemessene
             # Lautstärke: Die hängt an der Audio-Uhr des Browsers, und die läuft unter Last (SwiftShader) nicht zuverlässig weiter.
@@ -226,6 +251,8 @@ async def run(a):
         await pg.screenshot(path=f'{a.out}/summary.png', full_page=True)
         board = await pg.inner_text('#sBoard')
         print('Spielzüge:', seen)
+        if a.chain:
+            print('Zweite Entscheidungen:', chains)
         print('Rangliste:', ' | '.join(board.split('\n')[:4]))
         print('JS-Fehler:', errs or 'keine')
         await b.close()
@@ -245,6 +272,7 @@ if __name__ == '__main__':
     ap.add_argument('--out', default='shots')
     ap.add_argument('--rig', default='glb')
     ap.add_argument('--keyboard-quiz', action='store_true', help='Jede Runde per Tastatur falsch lösen und die Rückfrage beantworten')
+    ap.add_argument('--chain', type=float, default=None, help='Anteil der Runden mit zweiter Entscheidung (Mittel/Profi), z. B. 1 = immer, wo es passt')
     ap.add_argument('--girl', action='store_true', help='Mädchen-Version (Texte und Figuren)')
     ap.add_argument('--realtime', action='store_true', help='Anlauf und Ergebnis nicht vorspulen, sondern Bild für Bild abspielen (langsam ohne GPU)')
     asyncio.run(run(ap.parse_args()))

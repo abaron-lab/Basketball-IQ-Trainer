@@ -59,10 +59,68 @@ const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 // Kurznamen für die Auswahl im Menü (passt auf kleinen Handys in zwei Zeilen)
 const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Zurück zum Mann',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf'};
 
+// ================= Schwierigkeit: Mittel und Profi =================
+// Die Stufen unterscheiden sich nicht nur in der Zeit. Ab Mittel werden die Situationen selbst schwerer zu lesen
+// (Issue 95). Anfänger und das erste Training (G.first, immer Anfänger) bleiben unverändert.
+// - late: Späte Information. Wer die Situation entscheidet (Verteidiger im Angriff, dein Gegenspieler in der Abwehr),
+//   bewegt sich später: Zeitpunkte t vor T werden zu T·(t/T)^late. Im Entscheidungsmoment steht alles wie vorher.
+// - half: Ein zweiter Mitspieler sieht halb frei aus. Sein Verteidiger rückt in den Passweg zum Ballführer
+//   (weg vom Mitspieler, aber zwischen ihm und dem Ball). halfP = Anteil der Runden.
+// - mark: Abwehr, nur Profi: Der Gegenspieler ist nur am Anfang des Anlaufs türkis markiert.
+// - easy: Auf Profi kommen Varianten, in denen „Zum Korb“ stimmt, nur halb so oft (makeBag).
+const HARD=[null,{late:.8,half:.6,halfP:.5,mark:false,easy:1},{late:.6,half:1.0,halfP:1,mark:true,easy:.5}];
+// Höchstes geschätztes Tempo nach dem Verschieben (Spitze, m/s). Ausweichen und Rückkehr zum Weg kommen im Spiel noch dazu.
+const LATE_VMAX=5.6;
+const EASY_VARS=new Set(['drive','lay','put']);
+const pathEnd=p=>{const l=p.path[p.path.length-1];return pt(l[1],l[2]);};
+// Höchstes Tempo eines Weges (Mittel je Abschnitt, bei weichen Wegen liegt die Spitze ca. 1,5-mal darüber)
+function pathVmax(P,lin){let m=0;for(let i=0;i<P.length-1;i++){const dt=P[i+1][0]-P[i][0];if(dt>1e-6)m=Math.max(m,Math.hypot(P[i+1][1]-P[i][1],P[i+1][2]-P[i][2])/dt*(lin?1.2:1.5));}return m;}
+// Späte Information: Bewegung vor T später beginnen lassen, aber nie schneller als RUN_MAX (bzw. das bisherige Tempo).
+// Alle Wege einer Gruppe bekommen denselben Exponenten k, damit sie zueinander passen. Ergebnis: k (1 = unverändert).
+const warpT=(t,T,k)=>t>0&&t<T?T*Math.pow(t/T,k):t;
+function movesBefore(p,T){const P=p.path;if(!P||!P.some(w=>w[0]>0&&w[0]<T))return false;const[x0,z0]=evalPath(P,0,p.lin);
+  for(let i=1;i<=8;i++){const[x,z]=evalPath(P,T*i/8,p.lin);if(Math.hypot(x-x0,z-z0)>=.4)return true;}return false;}
+function lateGroup(grp,T,e){grp=grp.filter(p=>movesBefore(p,T));if(!grp.length)return 1;
+  for(let k=e;k<.97;k+=.05){const Q=grp.map(p=>p.path.map(w=>[warpT(w[0],T,k),w[1],w[2]]));
+    if(grp.every((p,i)=>pathVmax(Q[i],p.lin)<=Math.max(LATE_VMAX,pathVmax(p.path,p.lin)))){grp.forEach((p,i)=>p.path=Q[i]);return k;}}
+  return 1;}
+// Halb frei: Verteidiger D rückt um d Meter Richtung Ballführer o (ab T/2 eingeblendet, danach voll)
+function halfOpen(D,recv,o,d,T){const r=pathEnd(recv),dEnd=pathEnd(D);let ux=o.x-r.x,uz=o.z-r.z;const l=Math.hypot(ux,uz);if(l<3)return false;ux/=l;uz/=l;
+  d=Math.min(d,Math.hypot(o.x-dEnd.x,o.z-dEnd.z)-1.8);if(d<.35)return false;
+  const P=D.path.slice();if(!P.some(w=>Math.abs(w[0]-T*.5)<.02)&&P[0][0]<T*.5){const[x,z]=evalPath(P,T*.5,D.lin);P.push([T*.5,x,z]);P.sort((a,b)=>a[0]-b[0]);}
+  const Q=P.map(([t,x,z])=>{const w=clamp((t-T*.5)/(T*.4),0,1)*d;return[t,x+ux*w,z+uz*w];});
+  if(pathVmax(Q,D.lin)>Math.max(LATE_VMAX,pathVmax(P,D.lin)))return false;D.path=Q;return true;}
+function harden(info,T,L){
+  const H=HARD[L-1],done={late:[],half:null};if(!H)return done;
+  const by=r=>r&&role(r),skip=new Set(['H',info.ballAt,info.feed&&info.feed.from,info.give&&info.give.from,info.give&&info.give.to,info.shotUp&&info.shotUp.by,info.cutter].filter(Boolean));
+  // 1) Späte Information
+  // Abwehr: Der ganze Anlauf läuft später ab (alle Wege, Zuspiel und Aufnehmen des Balls mit demselben k). Mit Wurf im Anlauf
+  // (shotUp, Ausblocken) hängt der Ball an festen Zeiten, dann nur dein Gegenspieler.
+  if(info.def&&!info.shotUp){const grp=players.filter(p=>movesBefore(p,T)),k=lateGroup(grp,T,H.late);
+    if(k<1){done.late=grp.map(p=>p.role);if(info.give)info.give=Object.assign({},info.give,{t0:warpT(info.give.t0,T,k),t1:warpT(info.give.t1,T,k)});
+      if(info.pickUp!=null)info.pickUp=warpT(info.pickUp,T,k);}}
+  else{const movers=info.def?[by('M')].filter(p=>p&&!skip.has(p.role)):players.filter(p=>p.team==='def'&&p.role!=='H'&&!skip.has(p.role));
+    movers.forEach(p=>{if(lateGroup([p],T,H.late)<1)done.late.push(p.role);});}
+  // 2) Halb freier Mitspieler (nur Angriff mit Ball, ohne eigene Ergebnis-Animation)
+  if(!info.def&&!info.outcome&&R()<H.halfP){
+    const own=by(info.ballAt)||role('H'),ansR=info.ans&&info.ans.startsWith('pass:')?info.ans.slice(5):null,ansP=ansR&&role(ansR),o=pathEnd(own);
+    const count=new Map();Object.values(GUARD).forEach(D=>D&&count.set(D,(count.get(D)||0)+1));
+    const cand=players.filter(p=>{const D=GUARD[p.role];if(!p.sel||p.role===ansR||!D||D.role==='dH'||D.role===info.helper||count.get(D)>1)return false;
+      // nicht direkt neben dem freien Mitspieler, sonst wird aus „halb frei“ ein zweiter freier Mitspieler
+      if(ansP){const a=pathEnd(ansP),e=pathEnd(p);if(Math.hypot(a.x-e.x,a.z-e.z)<2.5)return false;}return true;});
+    if(cand.length){const p=pick(cand),D=GUARD[p.role];
+      if(halfOpen(D,p,o,H.half,T)){done.half=p.role;const nm=p.name||'Dieser Mitspieler',k='pass:'+p.role;info.notes=Object.assign({},info.notes);
+        if(!info.notes[k])info.notes[k]=(nm+': sah halb frei aus, aber sein Verteidiger stand genau im Passweg und hätte den Pass abgefangen. '+(info.notes.pass||'')).trim();}}}
+  return done;}
+
 function buildScenario(seed,play,variant){
   R=mulberry(seed);lookRandom=mulberry(seed^0x73a91);clearPlayers();
   const P=PLAYS[play],T=P.T[G.level-1];
   const info=P.build(variant,T,G.level,G.mode);
+  info.hard=harden(info,T,G.level);
+  // Kürzere Zeiten (Mittel, Profi) machen manche weichen Wege zu schnell: Jeder Abschnitt bremst dort bis zum Stand ab (Spitze ca. 1,5-mal
+  // das Mittel). Solche Wege laufen linear weiter (nur an Start, Ziel und Wendungen kurze Rampen, Spitze ca. 1,2-mal das Mittel).
+  players.forEach(p=>{if(p.path&&!p.lin&&pathVmax(p.path,false)>RUN_MAX)p.lin=true;});
   const original=oldKickPresentation();
   if(original&&!comparisonFloor)comparisonFloor=courtTexture();
   floorMaterial.map=original?comparisonFloor:trainingFloor;
@@ -72,6 +130,10 @@ function buildScenario(seed,play,variant){
   spaceStartingPositions();
   const owner=info.feed?role(info.feed.from):info.ballAt?role(info.ballAt):Hd;
   ball.pass=null;ball.owner=owner;ball.hold=!!info.hold;ball.fl=null;owner.drib=0;
+  return frameScenario(info,T,seed,play,variant,owner);
+}
+// Kamera-Rahmen und Pass-Tasten für den Entscheidungsmoment (auch für die zweite Entscheidung, js/follow.js)
+function frameScenario(info,T,seed,play,variant,owner){
   // Kamera-Rahmen für den Entscheidungsmoment
   const end=p=>{const l=p.path[p.path.length-1];return pt(l[1],l[2]);};
   let he=end(Hd),dl=Math.hypot(he.x,he.z),dir;

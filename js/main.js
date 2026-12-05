@@ -72,6 +72,7 @@ function update(rdt,raw=rdt){
   else if(G.phase==='feedback'||G.phase==='summary')pdt=0;
   if(G.phase==='outcome'){G.t+=dt;const due=G.timers.filter(t=>t.t<=G.t);G.timers=G.timers.filter(t=>t.t>G.t);due.forEach(t=>t.fn());}
   movePlayers(pdt);
+  updMarkFollow();
   players.forEach(p=>faceP(p,dt));
   if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=dt*(G.phase==='feedback'||G.phase==='summary'?0:7.5);
   updBall(G.phase==='feedback'||G.phase==='summary'?0:dt);
