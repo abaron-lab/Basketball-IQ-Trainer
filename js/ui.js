@@ -167,6 +167,8 @@ function cardInit(){if(CARD.r)return true;if(CARD.fail)return false;
     const cm=new T3.PerspectiveCamera(24,1,.1,30),b=new T3.Mesh(ballMesh.geometry,ballMesh.material);
     Object.assign(CARD,{r,scene:sc,cam:cm,ball:b});return true;}catch(e){CARD.fail=true;return false;}}
 function cardRig(){if(!cardInit())return;if(CARD.rig){CARD.scene.remove(CARD.rig.root);CARD.rig.skeleton?.dispose();}const rg=(GLB.ok?makeGLBRig:makeRig)('home',PROFILE.num,myLook());CARD.rig=rg;CARD.scene.add(rg.root);
+  // ball.glb ist eine Einheitskugel und wird über scale auf BALL_RADIUS gebracht; Geometrie, Material und Größe jedes Mal übernehmen
+  CARD.ball.geometry=ballMesh.geometry;CARD.ball.material=ballMesh.material;CARD.ball.scale.copy(ballMesh.scale);
   CARD.ball.position.set(0,rg.glb?1.03:1.19,rg.glb?.30:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
   rg.torso.rotation.x=.03;rg.hips.position.y=.94;
   for(let i=0;i<2;i++){const sg=i?1:-1;rg.sh[i].rotation.x=-.2;rg.sh[i].rotation.z=-sg*.3;rg.el[i].rotation.x=-1.35;rg.hip[i].rotation.z=sg*.07;rg.hip[i].rotation.x=-.05;rg.kn[i].rotation.x=.1;}
