@@ -271,7 +271,7 @@ function showFeedback(){
   const q=!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
   $('feedback').querySelector('.card').classList.toggle('quiz',!!q);
   if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte auf den richtigen Punkt.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
-    say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
+    say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.v||q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
   else drawMini(ch);
   $('feedback').classList.remove('hidden');
 }
