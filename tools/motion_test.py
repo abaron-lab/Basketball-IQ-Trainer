@@ -8,7 +8,7 @@ Gemeldet wird
   (ball.hold, ohne Fangen, Pass, Wurf oder Korbleger). Wer mit dem Ball läuft, muss dribbeln.
 
 Aufruf:
-  python3 tools/motion_test.py --three package/build/three.min.js [--pos pg,wing,center,def] [--gpu]
+  python3 tools/motion_test.py --three package/build/three.min.js [--pos pg,wing,center,def] [--level 1,2,3] [--gpu]
 
 Liegt neben three.min.js auch package/examples/jsm (tar xzf three-0.149.0.tgz package/build package/examples/jsm),
 kommen GLTFLoader und SkeletonUtils von dort statt von jsDelivr.
@@ -28,6 +28,11 @@ window.poseP=function(p,dt){op(p,dt);const S=window.__MT.cur;if(!S||dt<=0||__G.p
   const held=ball.owner===p&&ball.hold&&!ball.pass&&!(p.act&&/catch|shoot|layup|pass/.test(p.act.k));
   if(held&&v>2.5){st.run+=dt;st.runMax=Math.max(st.runMax,v);}};})()'''
 
+# Wählt die richtige oder eine falsche Antwort und löst sie aus
+CHOOSE = '''w=>{const sc=__G.sc,o=sc.spots?sc.spots.map(s=>'spot:'+s.id):
+    ['drive','shot'].filter(k=>sc.labels[k]).concat(__players().filter(p=>p.sel).map(p=>'pass:'+p.role));
+  const c=w==='richtig'?sc.ans:o.find(x=>x!==sc.ans)||sc.ans;resolve(c);return c;}'''
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -39,7 +44,7 @@ async def run(a):
     bad = []
     async with async_playwright() as p:
         b = await p.chromium.launch(**launch_kw(a.chrome))
-        for pos in a.pos.split(','):
+        for pos, lv in [(x, l) for l in a.level.split(',') for x in a.pos.split(',')]:
             pg = await b.new_page(viewport={'width': 390, 'height': 844})
             pg.set_default_timeout(240000)
             # Eigene Schleife anhalten: Die Runden laufen nur über __ffUntil, sonst mischen echte Bilder mit
@@ -64,9 +69,13 @@ async def run(a):
             await pg.click(f'#pos .lvb[data-v="{pos}"]')
             await pg.click('#noLimit')
             await pg.click('#age .lvb[data-age="U12"]')
+            await pg.click(f'#lvl .lvb[data-l="{lv}"]')
+            await pg.evaluate('window.__chain=1')  # zweite Entscheidung immer, wo sie passt (nur Mittel/Profi)
             items = await pg.evaluate('''p=>{const o=[];playsOf(p).forEach(k=>{const vs=new Set();
               [4,5].forEach(m=>[1,2,3].forEach(l=>PLAYS[k].vars(m,l).forEach(v=>vs.add(v))));
-              vs.forEach(v=>{o.push([k,v,'richtig']);o.push([k,v,'falsch']);});});return o;}''', pos)
+              vs.forEach(v=>{o.push([k,v,'richtig']);o.push([k,v,'falsch']);o.push([k,v,'zweite']);});});return o;}''', pos)
+            if lv == '1':
+                items = [x for x in items if x[2] != 'zweite']
             await pg.evaluate('b=>{window.__bag=b.map(x=>[x[0],x[1]])}', items)
             await pg.evaluate(f'window.__G.rounds={len(items)}')
             await pg.click('#startBtn')
@@ -74,20 +83,22 @@ async def run(a):
                 await pg.wait_for_function('__G.phase==="approach"||__G.phase==="decide"', polling=100)
                 await pg.evaluate('__MT.cur={}')
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="approach",30)')
-                pick = await pg.evaluate('''w=>{const sc=__G.sc,o=sc.spots?sc.spots.map(s=>'spot:'+s.id):
-                    ['drive','shot'].filter(k=>sc.labels[k]).concat(__players().filter(p=>p.sel).map(p=>'pass:'+p.role));
-                  const c=w==='richtig'?sc.ans:o.find(x=>x!==sc.ans)||sc.ans;resolve(c);return c;}''', how)
+                pick = await pg.evaluate(CHOOSE, 'richtig' if how == 'zweite' else how)
+                # Zweite Entscheidung (Mittel/Profi, mit __chain=1 immer, wo sie passt): ebenso richtig bzw. falsch wählen
+                while await pg.evaluate('__G.phase==="approach" && !!__G.sc.chainOf'):
+                    await pg.evaluate('__ffUntil(()=>__G.phase!=="approach",30)')
+                    pick += ' → ' + await pg.evaluate(CHOOSE, 'falsch' if how == 'zweite' else how)
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="outcome",30)')
                 res = await pg.evaluate('__MT.cur')
                 for role, s in res.items():
                     if s['max'] > a.vmax:
-                        bad.append(f'{play}:{var} {how} ({pick}): {role} läuft {s["max"]:.1f} m/s ({s["maxAt"]})')
+                        bad.append(f'L{lv} {play}:{var} {how} ({pick}): {role} läuft {s["max"]:.1f} m/s ({s["maxAt"]})')
                     if s['run'] > a.hold:
-                        bad.append(f'{play}:{var} {how} ({pick}): {role} läuft {s["run"]:.2f} s mit dem Ball in den Händen (bis {s["runMax"]:.1f} m/s)')
+                        bad.append(f'L{lv} {play}:{var} {how} ({pick}): {role} läuft {s["run"]:.2f} s mit dem Ball in den Händen (bis {s["runMax"]:.1f} m/s)')
                 await pg.evaluate('()=>{G.quiz=null;document.querySelector("#nextBtn").click();}')
-            print(f'{pos}: {len(items)} Runden', flush=True)
+            print(f'{pos} Level {lv}: {len(items)} Runden', flush=True)
             if errs:
-                bad += [f'{pos}: JS-Fehler {e}' for e in errs]
+                bad += [f'{pos} L{lv}: JS-Fehler {e}' for e in errs]
             await pg.close()
         await b.close()
     srv.shutdown()
@@ -100,6 +111,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--three', required=True)
     ap.add_argument('--pos', default='pg,wing,center,def')
+    ap.add_argument('--level', default='1,2,3', help='Stufen, z. B. 3 oder 1,2,3')
     ap.add_argument('--vmax', type=float, default=8.0)
     ap.add_argument('--hold', type=float, default=.5)
     ap.add_argument('--chrome')

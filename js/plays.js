@@ -297,7 +297,7 @@ function buildCHigh(v,T,L,M){
   const oD=pt(-s*rand(5.6,6.0),rand(-4.6,-3.8));setPath(OW,[[0,-s*5.6,-7],[T*.7,oD.x,oD.z]]);const hO=homeOf(oD,1.1,hD);setPath(dO,[[0,-s*5.0,-6.4],[T*.7,hO.x,hO.z]]);
   if(K){const kD=pt(-s*rand(6.6,6.9),rand(.2,.6));setPath(K,[[0,-s*6.2,-1.8],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,1.2,hD);setPath(dK,[[0,-s*5.4,-1.4],[T*.7,hK.x,hK.z]]);}
   const wD=pt(s*rand(5.5,5.8),rand(-5.4,-4.8));let fake=false;
-  if(v==='backdoor'){setPath(W,[[0,s*5.8,-7.4],[T*.6,wD.x,wD.z],[T*.78,wD.x+s*.1,wD.z-.3],[T,s*4.3,-2.8]]);
+  if(v==='backdoor'){setPath(W,[[0,s*5.8,-7.4],[T*.6,wD.x,wD.z],[L===3?T*.72:T*.78,wD.x+s*.1,wD.z-.3],[T,s*4.3,-2.8]]);
     const dn=pt(wD.x+(hD.x-wD.x)*.17,wD.z+.1);setPath(dW,[[0,s*5.2,-6.6],[T*.6,dn.x,dn.z],[T,s*4.8,-4.0]]);}
   else{setPath(W,[[0,s*5.8,-7.4],[T*.6,wD.x,wD.z]]);const hW=homeOf(wD,1.0,hD);setPath(dW,[[0,s*5.2,-6.6],[T*.6,hW.x,hW.z]]);}
   if(v==='shot'){if(L>=2&&R()<(L===3?.7:.45)){fake=true;setPath(dH,[[0,s*1.9,-.6],[T*.7,s*.4,-3.7],[T,s*.35,-2.0]]);}else setPath(dH,[[0,s*1.9,-.6],[T*.7,s*.4,-2.2],[T,s*.35,-2.0]]);}
@@ -433,7 +433,10 @@ function buildLong(v,T,L,M,who){
   const xr=ctr?4.3:4.4;
   setPath(RL,[[0,-xr,zR-run],[T,-xr-.2,zR+(fL?.4:0)]],true);setPath(RR,[[0,xr,zR-run-.3],[T,xr+.2,zR+(fR?.4:0)]],true);
   // Verteidiger beim Läufer: läuft mit und steht zwischen Läufer und Korb. Sonst weit hinten.
-  const guard=(D,sg,free)=>{if(free){setPath(D,[[0,sg*(xr-.6),zR-run-1.5],[T,sg*(xr+.9),zR-7.4]],true);} // hängt hinten an der Seitenlinie, nicht im Passweg
+  // Ab Mittel läuft der Verteidiger des freien Läufers erst mit und hört dann auf zu sprinten (Profi später): genau hinschauen, wer vorne frei ist.
+  const late=L>=2?(L===3?.62:.45):0;
+  const guard=(D,sg,free)=>{if(free&&late){const zs=zR-run+run*late;setPath(D,[[0,sg*(xr-1.0),zR-run+1.2],[T*late,sg*(xr-.8),zs+.8],[T,sg*(xr+1.0),zs+.2]],true);}
+    else if(free){setPath(D,[[0,sg*(xr-.6),zR-run-1.5],[T,sg*(xr+.9),zR-7.4]],true);} // hängt hinten an der Seitenlinie, nicht im Passweg
     else{setPath(D,[[0,sg*(xr-1.0),zR-run+1.2],[T,sg*(xr-.75),zR+1.1]],true);}};
   guard(dL,-1,fL);guard(dR,1,fR);
   if(ctr){setPath(dH,[[0,-s*.2,-23.0],[T,-s*.4,zH+.6]]);
@@ -723,8 +726,9 @@ function buildCRun(v,T,L,M){
     else setPath(D,[[0,a.x,a.z],[T*.6,m.x,m.z],[T,h.x,h.z]]);return h;};
   const hW=guard(dW,wE,s),hO=guard(dO,oE,-s);
   let fake=false; // täuschen: macht einen Schritt in deinen Weg und läuft zurück zu seinem Läufer
-  if(v==='lay'&&L>=2&&R()<(L===3?.7:.45)){fake=true;const[D,h,g]=R()<.5?[dW,hW,s]:[dO,hO,-s],l=lane(g),a=pt(D.path[0][1],D.path[0][2]);
-    setPath(D,[[0,a.x,a.z],[T*.5,lerp(a.x,h.x,.6),lerp(a.z,h.z,.6)],[T*.75,lerp(h.x,l.x,.55),lerp(h.z,l.z,.55)],[T,h.x,h.z]]);}
+  // Er ist schon etwas weiter zurück (sonst müsste er bei der kurzen Zeit auf Mittel/Profi zu schnell laufen).
+  if(v==='lay'&&L>=2&&R()<(L===3?.7:.45)){fake=true;const[D,h,g]=R()<.5?[dW,hW,s]:[dO,hO,-s],l=lane(g),a=pt(D.path[0][1],D.path[0][2]+(L===3?4:2.5)),f=pt(lerp(h.x,l.x,.45),lerp(h.z,l.z,.45));
+    setPath(D,[[0,a.x,a.z],[T*.6,f.x,f.z],[T,h.x,h.z]],true);}
   const WHY={lay:'Du hast den Ball im Lauf bekommen, und die Verteidiger sind bei deinen Läufern geblieben. Vor dir war niemand: Mach den Korbleger!',
     helpW:`Der Verteidiger von deinem ${sideAdj(s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(s,'er')} Läufer frei.`,
     helpO:`Der Verteidiger von deinem ${sideAdj(-s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(-s,'er')} Läufer frei.`};

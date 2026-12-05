@@ -243,13 +243,15 @@ function buildDTwo(v,T,L,M5){
   const K=M5===5?addP('K','off',4,{sel:false}):null,dK=M5===5?addP('dK','def',10):null;
   [dB,O,dO,C,dC,K,dK].forEach(p=>p&&(p.trail=true));
   let b,m,good,spots;
-  if(early){b=pt(-s*rand(.3,.6),rand(-9.8,-9.3));m=pt(s*rand(4.6,5.0),rand(-7.6,-7.0));
+  // Ab Mittel liegen „noch weit weg“ und „schon an der Freiwurflinie“ näher beieinander: genau hinschauen, wie weit der Ballführer ist.
+  const nb=L===3?1.0:L===2?.5:0;
+  if(early){b=pt(-s*rand(.3,.6),rand(-9.8,-9.3)+nb);m=pt(s*rand(4.6,5.0),rand(-7.6,-7.0));
     setPath(B,[[0,-s*.2,-21],[T,b.x,b.z]],true);setPath(Mp,[[0,s*4.4,-20.5],[T,m.x,m.z]],true);
     setPath(H,[[0,s*.9,-11.5],[T,s*.8,-4.6]],true);
     good={x:lerp(b.x,m.x,.42)*.5,z:-3.4,name:'zwischen beiden vor dem Korb',res:'delay'};
     spots=mkSpots([good,{x:b.x+s*.2,z:b.z+1.4,name:'beim Ballführer',res:'passDrive',note:'Du bist zu früh zum Ballführer gelaufen. Ein Pass zu deinem Gegenspieler, und er hatte freie Bahn zum Korb.'},
       {x:m.x-s*.6,z:m.z+1.1,name:'bei deinem Gegenspieler',res:'driveB',note:'Du warst außen bei deinem Gegenspieler. Vor dem Korb stand keiner, und der Ballführer hatte freie Bahn.'}]);}
-  else{b=pt(-s*rand(.2,.5),rand(-5.6,-5.2));m=pt(s*rand(4.7,5.1),rand(-4.0,-3.4));
+  else{b=pt(-s*rand(.2,.5),rand(-5.6,-5.2)-nb*.5);m=pt(s*rand(4.7,5.1),rand(-4.0,-3.4));
     setPath(B,[[0,-s*.3,-17.5],[T*.55,-s*.4,-9.6],[T,b.x,b.z]],true);setPath(Mp,[[0,s*4.4,-17],[T,m.x,m.z]],true);
     setPath(H,[[0,s*1.0,-7.0],[T*.6,s*.9,-3.4],[T,s*.8,-3.0]]);
     const[v0,v1]=unitV(-b.x,-b.z);

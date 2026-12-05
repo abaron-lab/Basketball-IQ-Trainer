@@ -105,6 +105,85 @@ Inhaltlich ändert sich dadurch nichts: keine Screens/Blöcke, kein Pick and Rol
 
 Neue Inhalte folgen dieser Liste: Ein englisches Wort nur, wenn es im Jugendtraining üblich ist, dann überall gleich (Chip `SHORT`, Spielzugname, Schild, Merksatz, Trainer-Thema) und mit einem Satz im Reiter „Wörter“.
 
+## Die drei Stufen: Anfänger, Mittel, Profi
+
+Die Stufen unterscheiden sich nicht nur in der Zeit bis zur Entscheidung. Ab Mittel werden die Situationen selbst schwerer zu lesen. Die Antworten und Merksätze bleiben dieselben, es gelten weiter die DBB-Grundsätze (keine Blöcke, kein Doppeln, einfache Reads).
+
+- **Anfänger:** Die Situation ist eindeutig. Wer frei ist oder wo die Lücke ist, sieht man früh. Das erste Training (5 Runden nach dem Willkommen) spielt immer auf Anfänger.
+- **Mittel:** Weniger Zeit und etwas versteckter: Verteidiger bewegen sich später, manchmal täuschen sie, und in jeder zweiten Runde sieht ein zweiter Mitspieler halb frei aus. Ab und zu folgt eine zweite Entscheidung (siehe unten).
+- **Profi:** Noch weniger Zeit, die Verteidiger bewegen sich ganz spät, fast immer gibt es einen halb freien Mitspieler und öfter Täuschungen. Öfter folgt eine zweite Entscheidung. Varianten, in denen „Zum Korb“ stimmt, kommen nur halb so oft. In der Abwehr ist dein Gegenspieler nur am Anfang türkis markiert, danach musst du ihn selbst im Blick behalten.
+
+Was das genau heißt:
+
+- **Spät (S):** Wer die Situation entscheidet, bewegt sich später, im Angriff die Verteidiger, in der Abwehr der ganze Ablauf um deinen Gegenspieler. Im Entscheidungsmoment stehen alle wie auf Anfänger, man sieht es nur später (Mittel etwas, Profi deutlich).
+- **Halb frei (H):** Ein anderer Mitspieler sieht frei aus, sein Verteidiger steht aber genau im Passweg zwischen ihm und dir (Mittel jede zweite Runde, Profi immer, wenn es so einen Mitspieler gibt). Der Pass zu ihm wird abgefangen. Die Erklärung sagt das („sah halb frei aus, aber …“).
+- **Täuschung (T):** Ein Verteidiger läuft erst in die eine Richtung und dann in die andere (Mittel in etwa jeder zweiten Runde, Profi in etwa sieben von zehn).
+- **Weniger „Zum Korb“ (K, nur Profi):** Die naheliegende Lösung „Zum Korb“ ist seltener richtig.
+- **Ohne Markierung (M, nur Profi, Abwehr):** Dein Gegenspieler ist nur in der ersten Hälfte des Anlaufs markiert.
+
+| Position | Spielzug | Zeit in s (A / M / P) | Ab Mittel | Dazu auf Profi |
+|---|---|---|---|---|
+| Aufbau | Aufbau über die Mitte | 3,6 / 3,0 / 2,6 | S, H, T | K |
+| Aufbau | Schnellangriff | 3,3 / 2,9 / 2,5 | S, H | K |
+| Aufbau | Angriff über den Flügel | 3,4 / 3,0 / 2,6 | S, H, T | K |
+| Aufbau | Pass und geh | 3,6 / 3,1 / 2,7 | S, T | – |
+| Aufbau | Backdoor-Cut | 3,6 / 3,0 / 2,6 | S, H; zusätzliche Variante (Center hilft aus), die Lücke geht später auf | – |
+| Aufbau | 2 gegen 1 | 3,3 / 2,9 / 2,5 | S, H; der Verteidiger entscheidet sich manchmal um | – |
+| Aufbau | Center passt zurück | 3,6 / 3,1 / 2,7 | S, H; der Verteidiger kommt manchmal nur ein Stück heraus | – |
+| Aufbau | Durchbruch & Kick-out | 3,4 / 3,0 / 2,6 | S, H, T | K |
+| Aufbau | Ballgewinn: langer Pass? | 3,2 / 2,8 / 2,4 | Der Verteidiger des freien Läufers sprintet erst mit und hört dann auf (Profi später) | K |
+| Aufbau | Ball umkehren | 3,6 / 3,1 / 2,7 | S, H; der Helfer kehrt spät zurück | – |
+| Aufbau | Einwurf | 3,6 / 3,1 / 2,7 | S | – |
+| Aufbau | 3 gegen 1 | 3,6 / 3,2 / 2,8 | S | K |
+| Aufbau | Kein Vorteil vorne | 3,6 / 3,1 / 2,7 | S | K |
+| Flügel | Pass auf den Flügel | 3,6 / 3,1 / 2,7 | S, H, T | K |
+| Flügel | Ohne Ball: Backdoor? | 3,4 / 3,0 / 2,6 | S, T; der Ballführer dribbelt später heran | – |
+| Flügel | Schnellangriff als Läufer | 3,4 / 3,0 / 2,6 | S, H | K |
+| Flügel | Extra-Pass | 3,6 / 3,1 / 2,7 | S, H | – |
+| Flügel | Einer gegen zwei | 3,4 / 3,0 / 2,6 | S, H, T | – |
+| Flügel | Mitspieler zieht zum Korb | 3,4 / 3,0 / 2,6 | S | – |
+| Flügel | Ball in der Ecke | 3,6 / 3,1 / 2,7 | S, H | – |
+| Flügel | Durchbruch vom Flügel | 3,4 / 3,0 / 2,6 | S, H, T | K |
+| Flügel | Pass zum Center | 3,6 / 3,1 / 2,7 | S, H | – |
+| Flügel | Mitspieler in Not | 3,6 / 3,1 / 2,7 | S; der Aufbau nimmt den Ball später auf | – |
+| Flügel | Ballgewinn: Lauf los! | 3,4 / 3,0 / 2,6 | S | – |
+| Center | Ball am Brett | 3,6 / 3,2 / 2,8 | S, H, T | K |
+| Center | Ball an der Freiwurflinie | 3,4 / 3,0 / 2,6 | S, H, T | – |
+| Center | Aufbau zieht zum Korb | 3,4 / 3,0 / 2,6 | S, T | – |
+| Center | Rim Run | 3,6 / 3,1 / 2,7 | S (eine Variante) | – |
+| Center | Rebound & langer Pass | 3,2 / 2,8 / 2,4 | S; der Verteidiger des freien Läufers hört spät auf zu sprinten | – |
+| Center | Flash-Cut | 3,4 / 3,0 / 2,6 | S, T | – |
+| Center | Offensiv-Rebound | 3,6 / 3,1 / 2,7 | S, H, T | K |
+| Center | Rim Run mit Ball | 3,6 / 3,1 / 2,7 | S (Mittel), H, T | K |
+| Center | Drehen am Brett | 3,6 / 3,1 / 2,7 | S; der Verteidiger wechselt spät die Seite | – |
+| Abwehr | Gegenspieler mit Ball | 3,2 / 2,8 / 2,4 | S | M |
+| Abwehr | Ein Pass entfernt | 3,2 / 2,8 / 2,4 | S | M |
+| Abwehr | Zwei Pässe entfernt | 3,2 / 2,8 / 2,4 | S | M |
+| Abwehr | Aushelfen | 3,2 / 2,8 / 2,4 | S | M |
+| Abwehr | Close-out | 3,4 / 3,0 / 2,6 | S | M |
+| Abwehr | Mitgehen beim Pass | 3,4 / 3,0 / 2,6 | S | M |
+| Abwehr | Zurück in die Abwehr | 3,4 / 3,0 / 2,6 | S (eine Variante) | M |
+| Abwehr | Backdoor verteidigen | 3,4 / 3,0 / 2,6 | S | M |
+| Abwehr | Unterzahl 1 gegen 2 | 3,4 / 3,0 / 2,6 | „Noch weit weg“ und „schon an der Freiwurflinie“ liegen näher beieinander (Profi noch näher), S | M |
+| Abwehr | Ausblocken | 3,4 / 3,0 / 2,6 | S (dein Gegenspieler) | M |
+| Abwehr | Dribbling beendet | 3,4 / 3,0 / 2,6 | S (er nimmt den Ball später auf) | M |
+| Abwehr | Gegenspieler läuft zum Ball | 3,4 / 3,0 / 2,6 | S | M |
+| Abwehr | Einwurf verteidigen | 3,4 / 3,0 / 2,6 | S | M |
+
+Auf Profi sind die Zeiten kürzer **und** alles aus der Spalte „Ab Mittel“ kommt stärker bzw. öfter.
+
+### Zweite Entscheidung (Mittel und Profi)
+
+Auf Mittel kommt ab und zu, auf Profi öfter (aber nicht immer) direkt nach einer richtigen Wahl eine zweite Entscheidung. Die Szene läuft ohne Unterbrechung weiter, der Hinweis „Weiter geht's!“ kündigt sie an. Nur wenn beide richtig sind, ist die Runde richtig (ein Ergebnis). War die erste Wahl nicht richtig, gibt es keine zweite. Anfänger hat immer nur eine Entscheidung.
+
+| Nach … | Zweite Entscheidung | Merksatz |
+|---|---|---|
+| „Zum Korb“ (Angriff mit Ball, noch weit genug vom Korb) | Du ziehst weiter. Springt dir ein Verteidiger in den Weg, pass zu dem, den er allein lässt. Sonst Korbleger (auf Profi täuscht manchmal einer an) | wie „Durchbruch & Kick-out“ |
+| einem Pass (Angriff, dein Verteidiger ist bei dir) | Der Fänger wird gedeckt. Schaut dein Verteidiger zum Ball: zum Korb schneiden. Bleibt er zwischen dir und dem Korb: Platz machen | wie „Pass und geh“ |
+| einer Position in der Abwehr (Gegenspieler mit Ball, Ein Pass entfernt, Zwei Pässe entfernt, Close-out, Mitgehen beim Pass) | Der Ball wandert weiter. Einen Pass weg: Hand in den Passweg. Zwei Pässe weg: Helfer in der Zone | wie „Mitgehen beim Pass“ |
+
+In der Auswertung steht dann „2. Entscheidung“ hinter dem Spielzug. „Nochmal“ zeigt die zweite Entscheidung noch einmal.
+
 ## Die Position Abwehr
 
 Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du eine von drei Positionen (A, B, C) an. Dein Gegenspieler hat ein blaues Schild.
