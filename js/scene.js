@@ -22,7 +22,9 @@ renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMa
 const scene=new T3.Scene();
 scene.background=new T3.Color(0x05070d);scene.fog=new T3.Fog(0x05070d,34,80);
 const cam=new T3.PerspectiveCamera(50,1,.1,200);
-let W=innerWidth,H=cv.clientHeight||innerHeight;
+// H = Höhe des Canvas (100lvh, reicht in Safari unter die Leisten), VH = sichtbare Höhe (innerHeight).
+// Tasten, Schilder und Kamera-Ausschnitt richten sich nach VH, sonst landet das Feld unter der Steuerung.
+let W=innerWidth,H=cv.clientHeight||innerHeight,VH=Math.min(H,innerHeight||H);
 
 // Licht
 scene.add(new T3.HemisphereLight(0xbfcfe0,0x463226,.48));

@@ -434,9 +434,6 @@ function makeBubbles(){clearBubbles();
     makeDefenseArrows();
     const opponent=role('M');
     if(opponent){
-      // Keine Beschriftung im Feld: Der Fragetext sagt, was die türkisen Bögen bedeuten.
-      const q=G.sc.prompt||'Wo stellst du dich hin?';
-      $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
       opponentMark.position.copy(V(opponent.x,.014,opponent.z));
       opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
       opponentMark.visible=true;
@@ -452,7 +449,7 @@ function projectPlayerTag(p,oldHeight){
   return pv.project(cam);
 }
 // Pass-Schilder über den Mitspielern: Spitze zeigt auf den Kopf, Schilder weichen sich gegenseitig aus
-function layBubbles(mini){const th=30,gap=5,bt=H-($('bottom').offsetHeight||150)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w}]:[];let bad=0;
+function layBubbles(mini){const th=30,gap=5,bt=VH-($('bottom').offsetHeight||150)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w}]:[];let bad=0;
   bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini?30:b.w};})
   .sort((a,c)=>c.ay-a.ay).forEach(o=>{const w=o.w;let x=clamp(o.ax-w/2,6,W-6-w),y=clamp(o.ay-th-9,62,bt-th),hit;
     for(let k=0;k<6;k++){hit=placed.find(q=>x<q.x+q.w+gap&&q.x<x+w+gap&&y<q.y+th+gap&&q.y<y+th+gap);if(!hit)break;
@@ -466,7 +463,7 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
   if(on){projectPlayerTag(Hd,1.8);if(pv.z>1)on=false;}
   if(on!==ME.on){ME.on=on;meEl.classList.toggle('hidden',!on);if(on){ME.w=meEl.offsetWidth||40;ME.lx=-1;}}
   meEl.classList.toggle('dec',ph==='decide');if(!on)return;
-  const x=Math.round(clamp((pv.x+1)/2*W-ME.w/2,6,W-6-ME.w)),y=Math.round(clamp((1-pv.y)/2*H-37,62,H-40));ME.x=x;ME.y=y;
+  const x=Math.round(clamp((pv.x+1)/2*W-ME.w/2,6,W-6-ME.w)),y=Math.round(clamp((1-pv.y)/2*H-37,62,VH-40));ME.x=x;ME.y=y;
   if(x!==ME.lx||y!==ME.ly){ME.lx=x;ME.ly=y;meEl.style.transform=`translate(${x}px,${y}px)`;}}
 // Pass-Schilder über den Mitspielern: Spitze zeigt auf den Kopf, Schilder weichen sich aus.
 // Wird es zu eng (z. B. Handy quer), zeigen alle Schilder nur die Nummer.
@@ -489,7 +486,11 @@ const icoSvg=c=>`<svg viewBox="0 0 24 24">${ICO[c]||ICO['▲']}</svg>`;
 function buildButtons(){const sc=G.sc,np=passers().length;
   $('prompt').querySelector('.a').textContent='Was machst du?';
   const lb=sc.labels;document.querySelectorAll('#actRow .cb').forEach(b=>{const l=lb[b.dataset.c];b.classList.toggle('hidden',!l);if(l){b.querySelector('.ar').innerHTML=icoSvg(l[0]);b.querySelector('.lb').textContent=l[1];}});
-  $('promptB').textContent=sc.prompt||(np?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
+  // Abwehr: Keine Beschriftung im Feld, der Fragetext sagt, was die türkisen Bögen bedeuten.
+  // Schon hier setzen (nicht erst im Entscheidungsmoment), damit computeFit() die richtige Höhe der Steuerung misst.
+  const q=sc.prompt||'Wo stellst du dich hin?';
+  $('promptB').textContent=sc.spots&&role('M')?(q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.')
+    :sc.prompt||(np?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
 function setControls(on){const cont=$('controls');cont.classList.toggle('live',on&&!G.replay);cont.querySelectorAll('.cb').forEach(b=>{b.disabled=!on||G.replay;b.classList.remove('hint');});}
 function updateHud(){$('hRound').innerHTML=`${posBadge(G.pos)}${G.mode===5?'5:5':'4:4'} · ${Math.min(G.round,G.rounds)}/${G.rounds}`;$('hScore').textContent=G.score;$('hStreak').innerHTML=svgI('flame','fill')+' '+G.streak;drawBoard();}
 let bannerT=null;
