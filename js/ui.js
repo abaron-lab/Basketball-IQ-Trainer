@@ -17,7 +17,7 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <li><b>Gegenspieler umspielen</b>: den eigenen Verteidiger lesen. Steht er neben dir statt vor dir oder kommt mit Schwung angerannt, ziehst du an ihm vorbei.</li>
 <li><b>Überzahl nutzen, In den Lauf passen, Zusammenspiel, Anbieten und Orientieren</b>: wie im Leitfaden.</li>
 <li><b>Ins Ziel treffen</b> heißt im Spiel <b>Guter Wurf</b>. Treffen übt man in der Halle, hier geht es um die Wurfauswahl: „Wofür spielen wir? Korbnahe Abschlüsse, freie Dreier, Freiwürfe“ (DBB-Spielkonzeption). Wer wirft, obwohl ein Korbleger oder ein Pass besser war, bekommt dort einen Fehlversuch.</li>
-<li><b>Mann-Mann-Verteidigung</b>: im Minibasketball Pflicht (Miniregeln). Am Ball, ein Pass weg, zwei Pässe weg, Aushelfen, zurück zum Gegenspieler, beim Pass mitgehen, zurück in die Abwehr.</li></ul>
+<li><b>Mann-Mann-Verteidigung</b>: im Minibasketball Pflicht (Miniregeln). Am Ball, ein Pass weg, zwei Pässe weg, Aushelfen, Close-out (zurück zum Gegenspieler), beim Pass mitgehen, zurück in die Abwehr.</li></ul>
 <h3>Woran sich das Spiel hält</h3>
 <ul><li><b>Miniregeln 2024</b>: U10 und U12 spielen 4 gegen 4 (5 gegen 5 nur in der leistungsorientierten U12). Keine Blöcke, keine Übergaben aus der Hand, Doppeln verboten. Deshalb gibt es im Spiel keine Screens, und bei „Ball am Brett“ hilft ein zweiter Verteidiger erst aus, wenn der Center zum Korb zieht.</li>
 <li><b>Lernen durch Ausprobieren</b>: Der Leitfaden empfiehlt, den Kindern keine fertige Lösung vorzugeben, sondern Fragen zu stellen. Nach einer falschen Entscheidung fragt das Spiel deshalb zuerst, z. B. „Wer hat ausgeholfen?“, und erklärt erst danach.</li>
@@ -118,7 +118,7 @@ const THEMES=[
  {id:'umschalten',n:'Umschalten',d:'Nach Ballgewinn nach vorne, nach Ballverlust zurück',i:'bolt',plays:['plong','clong','wrun','break','ptrail','rimrun','dback','dtwo']},
  {id:'wurf',n:'Guter Wurf',d:'Wann werfen, wann ziehen, wann passen?',i:'ball',plays:['top','wcatch','xpass','chigh','creb','wcorner','pback']},
  {id:'backdoor',n:'Backdoor',d:'Steht der Verteidiger im Passweg: hinten rum!',i:'cut',plays:['backdoor','wcut','chigh','dcut','dinb']},
- {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, helfen, mitgehen, zurück, ausblocken, Einwurf',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dflash','dback','dcut','dtwo','dbox','dpick','dinb']}];
+ {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, aushelfen, Close-out, mitgehen, zurück, ausblocken, Einwurf',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dflash','dback','dcut','dtwo','dbox','dpick','dinb']}];
 const TASK=(()=>{const q=new URLSearchParams(location.search),t=THEMES.find(x=>x.id===q.get('aufgabe'));if(!t)return null;
   const r=+q.get('r'),l=+q.get('l');return{theme:t.id,txt:cleanName2(q.get('txt')||'')||t.n,r:r===5?5:10,l:[1,2,3].includes(l)?l:0};})();
 function cleanName2(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,60);}
