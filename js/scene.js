@@ -173,14 +173,15 @@ function stand(axis,from,to,startD,sign){ // axis 'z': Reihe läuft entlang x, h
   const rows=11;
   for(let i=0;i<rows;i++){const h=.5+i*.55,d=startD+i*.9;
     let geo,pos;
-    if(axis==='z'){geo=new T3.BoxGeometry(to-from,h,.9);pos=V((from+to)/2,h/2,d+.45);}
+    const zz=sign>0?d+.45:-24.85-(d+.45); // hinter dem eigenen Korb bzw. hinter dem anderen
+    if(axis==='z'){geo=new T3.BoxGeometry(to-from,h,.9);pos=V((from+to)/2,h/2,zz);}
     else{geo=new T3.BoxGeometry(.9,h,to-from);pos=V(sign*(d+.45),h/2,(from+to)/2);}
     const m=new T3.Mesh(geo,seatMat);m.position.copy(pos);m.receiveShadow=true;arenaDecor.add(m);
     for(let s=from+.3;s<to-.3;s+=.62){if(Math.random()<.18)continue;const j=(Math.random()-.5)*.15;
-      const x=axis==='z'?s+j:sign*(d+.45), z=axis==='z'?d+.45:s+j;
+      const x=axis==='z'?s+j:sign*(d+.45), z=axis==='z'?zz:s+j;
       fans.push({x,y:h,z,row:i,section:Math.floor((s-from)/6)});}}
 }
-stand('z',-17,17,5.2,1);
+stand('z',-17,17,5.2,1);stand('z',-17,17,5.2,-1);
 stand('x',-31,4.8,10.4,-1);stand('x',-31,4.8,10.4,1);
 // Trikotfarben nach Sitzblock. Das Oberranglicht wird einmal in die Instanzfarben eingerechnet.
 const fanSections=[
@@ -224,7 +225,7 @@ const signs=[];
   const mats=TX.map(([t,bg,fg])=>new T3.MeshStandardMaterial({color:0x91949a,map:canvasTex(256,150,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
     g.fillStyle=fg;g.font=`900 ${t.length>5?52:78}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,w/2,h/2+4);}),roughness:.7,emissive:0xffffff,emissiveIntensity:.08,side:T3.DoubleSide}));
   const geo=new T3.PlaneGeometry(.78,.46),pool=fans.filter(f=>f.y<5.6),pk=mulberry(5);
-  for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.lookAt(0,f.y+.6,6);scene.add(m);signs.push({m,f,ph:pk()*6});}}
+  for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.lookAt(0,f.y+.6,f.z<-12.425?18.6:6);scene.add(m);signs.push({m,f,ph:pk()*6});}}
 const tmpM=new T3.Matrix4(),tmpS=new T3.Matrix4();
 function updateCrowd({people,body,arms,head},t,ex,w){
   people.forEach((f,i)=>{
@@ -257,7 +258,7 @@ const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#354654';g.fillRect(0,0,w,
   items.forEach(s=>{g.fillStyle='#a7b6b9';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
 ledTex.wrapS=T3.RepeatWrapping;ledTex.repeat.set(1,1);
 const ledMat=new T3.MeshStandardMaterial({map:ledTex,emissive:0xffffff,emissiveMap:ledTex,emissiveIntensity:.12,roughness:1});
-[[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15),arenaDecor],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});
+[[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15),arenaDecor],[V(0,.45,-29.05),new T3.BoxGeometry(19,.9,.15),arenaDecor],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});
 // Videowand
 const vbTex=canvasTex(1024,440,()=>{});
 function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.width,h=c.height;
@@ -339,12 +340,12 @@ const netTex=canvasTex(128,128,(g,w)=>{g.clearRect(0,0,w,w);g.strokeStyle='#fff'
   g.beginPath();g.moveTo(0,0);g.lineTo(w,w);g.moveTo(w,0);g.lineTo(0,w);g.moveTo(-w/2,w/2);g.lineTo(w/2,w*1.5);g.moveTo(w/2,-w/2);g.lineTo(w*1.5,w/2);g.moveTo(w/2,w*1.5);g.lineTo(w*1.5,w/2);g.moveTo(-w/2,w/2);g.lineTo(w/2,-w/2);g.stroke();});
 netTex.wrapS=netTex.wrapT=T3.RepeatWrapping;
 const basketMount=new T3.Group();
-let rimG=null,basketPost=null;
+let rimG=null,basketPost=null,basketBase=null,farHoop=null;
 function rimHeight(){return rimG.position.y+basketMount.position.y;}
 {const g=basketMount;
   const dark=new T3.MeshStandardMaterial({color:0x1d2433,roughness:.5,metalness:.4});
   const pad=new T3.MeshStandardMaterial({color:'#646e68',roughness:.85});
-  const base=new T3.Mesh(new T3.BoxGeometry(1.5,1.1,2.2),pad);base.position.copy(V(0,.55,3.9));base.castShadow=true;scene.add(base);
+  const base=new T3.Mesh(new T3.BoxGeometry(1.5,1.1,2.2),pad);base.position.copy(V(0,.55,3.9));base.castShadow=true;scene.add(base);basketBase=base;
   const post=new T3.Mesh(new T3.BoxGeometry(.28,3.4,.28),dark);post.position.copy(V(0,2.6,3.5));post.castShadow=true;scene.add(post);basketPost=post;
   const arm=new T3.Mesh(new T3.BoxGeometry(.2,.2,3.1),dark);arm.position.copy(V(0,3.55,1.95));arm.castShadow=true;g.add(arm);
   const glass=new T3.Mesh(new T3.BoxGeometry(1.8,1.05,.03),new T3.MeshStandardMaterial({color:0xe8f4ff,transparent:true,opacity:.28,roughness:.05,metalness:.1}));glass.position.copy(V(0,3.425,.375));g.add(glass);
@@ -358,4 +359,19 @@ function rimHeight(){return rimG.position.y+basketMount.position.y;}
   const con=new T3.Mesh(new T3.BoxGeometry(.12,.05,.16),om);con.position.copy(V(0,3.05,.29));g.add(con);
   const net=new T3.Mesh(netGeo,new T3.MeshStandardMaterial({map:netTex,alphaTest:.45,side:T3.DoubleSide,roughness:.9,emissive:0x333333}));rimG.add(net);
   scene.add(g);updNet(0,0);}
+// Zweiter Korb am anderen Ende (Grundlinie z = -26,425), nur zum Ansehen: Spielzüge über das ganze Feld
+// (Rebound am anderen Korb, z. B. „Ballgewinn: Lauf los!“) schauen dorthin. Gespiegelte Kopie von Korb,
+// Ausleger und Ständer; Ring und Netz bekommen eigene Geometrie, damit sie das Federnetz nicht mitbewegt.
+function buildFarHoop(){
+  if(farHoop)scene.remove(farHoop);
+  const g=new T3.Group();g.name='Ferner Korb';g.rotation.y=Math.PI;g.position.copy(V(0,0,-24.85));
+  const mount=basketMount.clone(true),rim=mount.children[basketMount.children.indexOf(rimG)];
+  rim.rotation.set(0,0,0);rim.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone();});
+  const post=basketPost.clone(),base=basketBase.clone();
+  g.add(mount,post,base);g.userData={mount,post};
+  farHoop=g;scene.add(g);syncFarHoop();
+}
+function syncFarHoop(){if(!farHoop)return;const {mount,post}=farHoop.userData;
+  mount.position.y=basketMount.position.y;post.scale.y=basketPost.scale.y;post.position.y=basketPost.position.y;}
+buildFarHoop();
 
