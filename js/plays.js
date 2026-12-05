@@ -57,7 +57,7 @@ function buildTop(v,T,L,M){
 
 // --------- Spielzug 2: Schnellangriff 3 gegen 2 ---------
 function buildBreak(v,T,L,M){
-  const H=addP('H','off',1),LR=addP('LR','off',3,{name:'Läufer links',finish:'layup'}),RR=addP('RR','off',2,{name:'Läufer rechts',finish:'layup'});
+  const H=addP('H','off',1),LR=addP('LR','off',3,{name:'Flügel links',finish:'layup'}),RR=addP('RR','off',2,{name:'Flügel rechts',finish:'layup'});
   const C=addP('C','off',5,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dA=addP('dA','def',8),dB=addP('dB','def',6),dH=addP('dH','def',4),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   [C,K,dC,dK].forEach(p=>p&&(p.trail=true));
@@ -70,9 +70,9 @@ function buildBreak(v,T,L,M){
   if(v==='drive'){setPath(dA,[[0,-1.2,-12.5],[T*.6,-2.4,-6.6],[T,-3.6,-3.4]]);setPath(dB,[[0,1.4,-10.5],[T*.6,2.4,-5.5],[T,3.6,-3.2]]);}
   else{setPath(dA,[[0,-1.2,-12.5],[T*.6,-.6,-7.2],[T,xd*.5,-5.8]]);const s=v==='stopL'?1:-1;setPath(dB,[[0,1.4,-10.5],[T*.6,s*1.5,-4.6],[T,s*2.9,-2.9]]);}
   const ans={drive:'drive',stopL:'pass:LR',stopR:'pass:RR'}[v];
-  const WHY={drive:'Beide Verteidiger sind mit deinen Läufern zurückgelaufen. Niemand hat sich dir in den Weg gestellt, also war der Korbleger frei!',
-    stopL:'Der vordere Verteidiger hat sich dir in den Weg gestellt, der hintere hat sich um den Läufer rechts gekümmert. Dein Läufer links war frei.',
-    stopR:'Der vordere Verteidiger hat sich dir in den Weg gestellt, der hintere hat sich um den Läufer links gekümmert. Dein Läufer rechts war frei.'};
+  const WHY={drive:'Beide Verteidiger sind mit deinen Flügeln zurückgelaufen. Niemand hat sich dir in den Weg gestellt, also war der Korbleger frei!',
+    stopL:'Der vordere Verteidiger hat sich dir in den Weg gestellt, der hintere hat sich um den Flügel rechts gekümmert. Dein Flügel links war frei.',
+    stopR:'Der vordere Verteidiger hat sich dir in den Weg gestellt, der hintere hat sich um den Flügel links gekümmert. Dein Flügel rechts war frei.'};
   return{ans,helper:v==='drive'?null:'dA',fake:false,why:WHY[v],rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.'};
 }
 
@@ -229,7 +229,7 @@ function buildWCut(v,T,L,M){
 // --------- Flügel 3: Schnellangriff als Läufer ---------
 function buildWBreak(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau',finish:'layup'}),OR=addP('OR','off',s<0?2:3,{name:sideName('Läufer',-s),finish:'layup'});
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau',finish:'layup'}),OR=addP('OR','off',s<0?2:3,{name:sideName('Flügel',-s),finish:'layup'});
   const C=addP('C','off',5,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dA=addP('dA','def',8),dB=addP('dB','def',6),dH=addP('dH','def',4),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   [C,K,dH,dC,dK].forEach(p=>p&&(p.trail=true));
@@ -243,9 +243,9 @@ function buildWBreak(v,T,L,M){
   else if(v==='stopPG'){setPath(dA,[[0,-s*1,-11.5],[T*.6,-s*1.4,-6.5],[T,-s*2.9,-3.4]]);setPath(dB,[[0,s*1.2,-9.5],[T*.6,s*2.2,-5.6],[T,s*3.0,-3.9]]);GUARD={OR:dA};}
   else{setPath(dA,[[0,-s*1,-11.5],[T*.6,0,-8.6],[T,s*.3,-6.5]]);setPath(dB,[[0,s*1.2,-9.5],[T*.6,s*2.2,-5.6],[T,s*3.0,-3.9]]);GUARD={PG:dA};}
   const ans={drive:'drive',stopPG:'pass:PG',stopOR:'pass:OR'}[v];
-  const WHY={drive:'Kein Verteidiger hat sich dir in den Weg gestellt. Beide waren beim Aufbau und beim anderen Läufer. Freier Korbleger!',
-    stopPG:`Ein Verteidiger hat dich gestoppt, der andere ist zum ${sideAdj(-s)} Läufer gelaufen. Dein Aufbauspieler in der Mitte war ganz frei.`,
-    stopOR:'Ein Verteidiger hat dich gestoppt, der andere hat den Aufbau gestellt. Der Läufer auf der anderen Seite war frei.'};
+  const WHY={drive:'Kein Verteidiger hat sich dir in den Weg gestellt. Beide waren beim Aufbau und beim anderen Flügel. Freier Korbleger!',
+    stopPG:`Ein Verteidiger hat dich gestoppt, der andere ist zum ${sideAdj(-s)} Flügel gelaufen. Dein Aufbauspieler in der Mitte war ganz frei.`,
+    stopOR:'Ein Verteidiger hat dich gestoppt, der andere hat den Aufbau gestellt. Der Flügel auf der anderen Seite war frei.'};
   return{ans,helper:v==='drive'?null:'dB',fake:false,feed:{from:'PG',t0:T*.36,t1:T*.62},why:WHY[v],
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, ist ein anderer frei!',shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.'};
 }
@@ -420,7 +420,7 @@ function buildDKick(v,T,L,M,from){
 function buildLong(v,T,L,M,who){
   const s=R()<.5?-1:1,ctr=who==='center';
   const H=addP('H','off',ctr?5:1);
-  const RL=addP('RL','off',3,{name:'Läufer links',finish:'layup'}),RR=addP('RR','off',2,{name:'Läufer rechts',finish:'layup'});
+  const RL=addP('RL','off',3,{name:'Flügel links',finish:'layup'}),RR=addP('RR','off',2,{name:'Flügel rechts',finish:'layup'});
   const PG=ctr?addP('PG','off',1,{name:'Aufbau an der Seite'}):null;
   const TR=M===5?addP('TR','off',ctr?4:5,{sel:false}):null;
   const dH=addP('dH','def',ctr?9:4),dL=addP('dRL','def',8),dR=addP('dRR','def',6),dP=addP(ctr?'dPG':'dX','def',ctr?4:9),dT=M===5?addP('dTR','def',10):null;
@@ -447,9 +447,9 @@ function buildLong(v,T,L,M,who){
   if(TR){setPath(TR,[[0,-s*2.2,ctr?-25:-21.6],[T,-s*2.0,zH-1.2]],true);setPath(dT,[[0,-s*2.8,ctr?-24.6:-21],[T,-s*2.6,zH-.8]],true);}
   const ans=fL?'pass:RL':fR?'pass:RR':ctr?'pass:PG':'drive';
   const side=fL?'links':'rechts';
-  const why=fL||fR?`Dein Läufer ${side} ist an allen Verteidigern vorbeigesprintet. Vor ihm war nur noch der Korb. ${ctr?'Der lange Pass ist der schnellste Weg nach vorne!':'Ein langer Pass ist schneller als jedes Dribbling!'}`
-    :ctr?'Beide Läufer waren gedeckt, ein langer Pass wäre abgefangen worden. Der Aufbau an der Seite war frei: kurzer Pass, und er bringt den Ball nach vorne.'
-    :'Beide Läufer waren gedeckt, ein langer Pass wäre abgefangen worden. Vor dir war aber die Mitte frei: selbst nach vorne dribbeln!';
+  const why=fL||fR?`Dein Flügel ${side} ist an allen Verteidigern vorbeigesprintet. Vor ihm war nur noch der Korb. ${ctr?'Der lange Pass ist der schnellste Weg nach vorne!':'Ein langer Pass ist schneller als jedes Dribbling!'}`
+    :ctr?'Beide Flügel waren gedeckt, ein langer Pass wäre abgefangen worden. Der Aufbau an der Seite war frei: kurzer Pass, und er bringt den Ball nach vorne.'
+    :'Beide Flügel waren gedeckt, ein langer Pass wäre abgefangen worden. Vor dir war aber die Mitte frei: selbst nach vorne dribbeln!';
   const out={};
   if(ctr){out.outcome=(choice,ok,finish)=>{
     if(choice==='pass:PG'&&ok){passTo(PG,()=>{flash('Guter Pass!','#7ff0ad');sfx.good();
@@ -466,7 +466,7 @@ function buildLong(v,T,L,M,who){
     prompt:ctr?'Rebound! Wohin passt du?':'Ballgewinn! Was machst du?',
     rule:fL||fR?'Ist ein Läufer allein vorne, wirf sofort den langen Pass!':ctr?'Sind die Läufer gedeckt, spiel den kurzen Pass zum freien Aufbau.':'Sind die Läufer gedeckt, dribbel selbst schnell nach vorne.',
     driveNote:'Selbst dribbeln dauert zu lange. Bis du vorne bist, ist die Verteidigung zurück. Der Ball fliegt schneller!',
-    notes:{pass:fL||fR?'Dieser Pass ging zu einem gedeckten Mitspieler. Schau zuerst ganz nach vorne!':'Der Verteidiger lief direkt neben deinem Läufer. Der lange Pass wäre abgefangen worden.'}});
+    notes:{pass:fL||fR?'Dieser Pass ging zu einem gedeckten Mitspieler. Schau zuerst ganz nach vorne!':'Der Verteidiger lief direkt neben deinem Flügel. Der lange Pass wäre abgefangen worden.'}});
 }
 
 // ================= NEUE SPIELZÜGE (Prinzipien aus der DBB-Spielkonzeption, ohne Blöcke) =================
@@ -709,7 +709,7 @@ function buildCReb(v,T,L,M){
 // Kommt keiner, Korbleger. Springt dir der Verteidiger eines Läufers in den Weg, ist sein Läufer frei.
 function buildCRun(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:sideName('Läufer',s),finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Läufer',-s),finish:'layup'});
+  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s),finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s),finish:'layup'});
   const K=M===5?addP('K','off',7,{sel:false}):null;
   const dH=addP('dH','def',9),dP=addP('dPG','def',4),dW=addP('dW','def',8),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   if(K){K.trail=true;dK.trail=true;}
@@ -729,9 +729,9 @@ function buildCRun(v,T,L,M){
   // Er ist schon etwas weiter zurück (sonst müsste er bei der kurzen Zeit auf Mittel/Profi zu schnell laufen).
   if(v==='lay'&&L>=2&&R()<(L===3?.7:.45)){fake=true;const[D,h,g]=R()<.5?[dW,hW,s]:[dO,hO,-s],l=lane(g),a=pt(D.path[0][1],D.path[0][2]+(L===3?4:2.5)),f=pt(lerp(h.x,l.x,.45),lerp(h.z,l.z,.45));
     setPath(D,[[0,a.x,a.z],[T*.6,f.x,f.z],[T,h.x,h.z]],true);}
-  const WHY={lay:'Du hast den Ball im Lauf bekommen, und die Verteidiger sind bei deinen Läufern geblieben. Vor dir war niemand: Mach den Korbleger!',
-    helpW:`Der Verteidiger von deinem ${sideAdj(s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(s,'er')} Läufer frei.`,
-    helpO:`Der Verteidiger von deinem ${sideAdj(-s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(-s,'er')} Läufer frei.`};
+  const WHY={lay:'Du hast den Ball im Lauf bekommen, und die Verteidiger sind bei deinen Flügeln geblieben. Vor dir war niemand: Mach den Korbleger!',
+    helpW:`Der Verteidiger von deinem ${sideAdj(s)} Flügel ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(s,'er')} Flügel frei.`,
+    helpO:`Der Verteidiger von deinem ${sideAdj(-s)} Flügel ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(-s,'er')} Flügel frei.`};
   return{ans:{lay:'drive',helpW:'pass:W',helpO:'pass:OW'}[v],helper,fake,feed:{from:'PG',t0:T*.36,t1:T*.66},camSide:-s,
     prompt:'Rim Run! Du hast den Ball. Was machst du?',why:WHY[v],
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
@@ -810,7 +810,7 @@ function buildWCorner(v,T,L,M){
 // Ein Läufer und du gegen einen Verteidiger. Bleibt er beim Läufer, Korbleger. Stellt er sich dir in den Weg, Pass zum Läufer.
 function buildP2on1(v,T,L,M){
   const s=R()<.5?-1:1,lay=v==='lay';
-  const H=addP('H','off',1),RN=addP('RN','off',s<0?3:2,{name:'Läufer',finish:'layup'});
+  const H=addP('H','off',1),RN=addP('RN','off',s<0?3:2,{name:sideName('Flügel',s),finish:'layup'});
   const C=addP('C','off',5,{sel:false}),O=addP('O','off',s<0?2:3,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dA=addP('dA','def',8),dH=addP('dH','def',4),dC=addP('dC','def',9),dO=addP('dO','def',6),dK=M===5?addP('dK','def',10):null;
   [C,O,K,dH,dC,dO,dK].forEach(p=>p&&(p.trail=true));
@@ -829,12 +829,12 @@ function buildP2on1(v,T,L,M){
   fake=alt;
   return{ans:lay?'drive':'pass:RN',helper:lay?null:'dA',fake,camSide:-s,
     q:lay?{t:'Wo stand der Verteidiger?',r:'dA'}:{t:'Wer war frei?',r:'RN'},prompt:'Zwei gegen eins! Was machst du?',
-    why:lay?'Der einzige Verteidiger ist zu deinem Läufer gelaufen. Vor dir war der Weg zum Korb frei: Mach den Korbleger!'
-      :'Der einzige Verteidiger hat sich dir in den Weg gestellt. Dadurch war dein Läufer ganz frei: Pass, und er macht den Korbleger!',
+    why:lay?'Der einzige Verteidiger ist zu deinem Flügel gelaufen. Vor dir war der Weg zum Korb frei: Mach den Korbleger!'
+      :'Der einzige Verteidiger hat sich dir in den Weg gestellt. Dadurch war dein Flügel ganz frei: Pass, und er macht den Korbleger!',
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
     shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.',
     driveNote:'Der Verteidiger stand vor dir. Da wärst du direkt hineingelaufen.',
-    notes:{pass:'Der Verteidiger stand beim Läufer. Der Pass wäre abgefangen worden.'}};
+    notes:{pass:'Der Verteidiger stand beim Flügel. Der Pass wäre abgefangen worden.'}};
 }
 // --------- Aufbau 10: Center passt zurück (Rückpass vom Center) ---------
 // Der Center dreht sich am Brett zum Korb, dein Verteidiger hilft aus (Aushelfen nach Durchbruch, kein Doppeln) und
@@ -1017,7 +1017,7 @@ function buildWHelp(v,T,L,M){
 // ist noch hinter dir. Der Weg zum Korb ist frei: Korbleger.
 function buildP3on1(v,T,L,M){
   const lay=v==='lay',s=lay?(R()<.5?-1:1):(v==='passL'?1:-1); // s: Seite, auf der der Verteidiger steht
-  const H=addP('H','off',1),LR=addP('LR','off',3,{name:'Läufer links',finish:'layup'}),RR=addP('RR','off',2,{name:'Läufer rechts',finish:'layup'});
+  const H=addP('H','off',1),LR=addP('LR','off',3,{name:'Flügel links',finish:'layup'}),RR=addP('RR','off',2,{name:'Flügel rechts',finish:'layup'});
   const C=addP('C','off',5,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dA=addP('dA','def',8),dH=addP('dH','def',4),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   [C,K,dH,dC,dK].forEach(p=>p&&(p.trail=true));
@@ -1033,7 +1033,7 @@ function buildP3on1(v,T,L,M){
   if(lay)setPath(dA,[[0,s*.4,-12.0],[T*.55,s*1.8,-6.6],[T,s*3.7,-3.4]]);
   else setPath(dA,[[0,-s*.2,-12.0],[T*.55,xd*.5+s*.3,-7.8],[T,xd+s*.9,-6.3]]);
   const notes={['pass:'+near.role]:'Der Verteidiger stand auf dieser Seite. Der Pass wäre abgefangen worden.'};
-  if(lay)notes['pass:'+far.role]='Dieser Läufer war noch hinter dir. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.';
+  if(lay)notes['pass:'+far.role]='Dieser Flügel war noch hinter dir. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.';
   const outcome=(choice,ok,finish)=>{
     if(choice==='pass:'+far.role&&lay){passTo(far,()=>{goTo(dA,[[.7,far.x*.5,-5.0]]);goTo(dH,[[.9,far.x*.6,far.z+3.2]],true);
       later(.7,()=>{flash('Die Abwehr ist zurück','#ff7b72');sfx.bad();finish(.9);});});return;}
@@ -1045,8 +1045,8 @@ function buildP3on1(v,T,L,M){
     shootFrom(H,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});};
   return{ans:lay?'drive':'pass:'+far.role,helper:lay?null:'dA',fake:false,onBall:true,outcome,
     q:lay?{t:'Wo stand der Verteidiger?',r:'dA'}:{t:'Wer war frei?',r:far.role},prompt:'Drei gegen eins! Was machst du?',
-    why:lay?'Der einzige Verteidiger ist bei einem Läufer geblieben, der andere Läufer war noch hinter dir. Vor dir war der Weg zum Korb frei: Mach den Korbleger!'
-      :'Der einzige Verteidiger hat sich dir in den Weg gestellt und stand auf der Seite eines Läufers. Der Läufer auf der anderen Seite war ganz frei: Pass, und er macht den Korbleger!',
+    why:lay?'Der einzige Verteidiger ist bei einem Flügel geblieben, der andere Flügel war noch hinter dir. Vor dir war der Weg zum Korb frei: Mach den Korbleger!'
+      :'Der einzige Verteidiger hat sich dir in den Weg gestellt und stand auf der Seite eines Flügels. Der Flügel auf der anderen Seite war ganz frei: Pass, und er macht den Korbleger!',
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
     shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.',
     driveNote:'Der Verteidiger stand vor dir. Da wärst du direkt hineingelaufen.',notes};
@@ -1146,7 +1146,7 @@ function buildWRun(v,T,L,M){
 // reinzwängen, abbremsen und den Ball sichern, bis alle da sind.
 function buildPTrail(v,T,L,M){
   const s=R()<.5?-1:1,trail=v==='trail',lay=v==='lay',hold=v==='hold'; // s: Seite des Läufers
-  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:'Läufer',finish:'layup'}),C=addP('C','off',5,{name:'Nachläufer',finish:'layup'});
+  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s),finish:'layup'}),C=addP('C','off',5,{name:'Nachläufer',finish:'layup'});
   const OW=addP('OW','off',s<0?2:3,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dH=addP('dH','def',4),dW=addP('dW','def',8),dC=addP('dC','def',9),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   [OW,dO,K,dK].forEach(p=>p&&(p.trail=true));
@@ -1177,9 +1177,9 @@ function buildPTrail(v,T,L,M){
     if(Wp===C&&lay){passTo(C,()=>{players.forEach(p=>{if(p.team==='def'&&p.z<-8)goTo(p,[[1.0,p.x*.8,-4.5]],true);});
       later(.9,()=>{flash('Die Abwehr ist zurück','#ff7b72');sfx.bad();finish(.9);});});return;}
     passBad(Wp,finish,GUARD[Wp.role]);};
-  const WHY={trail:'Zwei Verteidiger waren schon zurück: einer beim Läufer, einer kam dir entgegen. Vorne gab es keinen Vorteil. Aber dein Center kam hinterher, und keiner hat auf ihn geachtet. Er war frei!',
-    lay:'Nur ein Verteidiger war zurück, und er ist bei deinem Läufer geblieben. Vor dir war der Weg frei: Mach den Korbleger!',
-    hold:'Alle waren gedeckt: der Läufer, du, und auch dein Center hatte einen Verteidiger bei sich. Dann bringt Reinzwängen nichts. Bremse ab, sichere den Ball und warte, bis alle da sind.'};
+  const WHY={trail:'Zwei Verteidiger waren schon zurück: einer beim Flügel, einer kam dir entgegen. Vorne gab es keinen Vorteil. Aber dein Center kam hinterher, und keiner hat auf ihn geachtet. Er war frei!',
+    lay:'Nur ein Verteidiger war zurück, und er ist bei deinem Flügel geblieben. Vor dir war der Weg frei: Mach den Korbleger!',
+    hold:'Alle waren gedeckt: der Flügel, du, und auch dein Center hatte einen Verteidiger bei sich. Dann bringt Reinzwängen nichts. Bremse ab, sichere den Ball und warte, bis alle da sind.'};
   const RULE={trail:'Kein Vorteil vorne? Schau nach hinten: Der Nachläufer ist frei!',
     lay:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
     hold:'Alle gedeckt? Nicht reinzwängen: Abbremsen und den Ball sichern.'};
@@ -1188,6 +1188,6 @@ function buildPTrail(v,T,L,M){
     q:trail?{t:'Wer war frei?',r:'C'}:lay?{t:'Wo stand der Verteidiger?',r:'dW'}:{t:'Wo stand der Verteidiger?',r:'dC'},
     driveNote:'Ein Verteidiger stand vor dir an der Freiwurflinie. Da wärst du direkt hineingelaufen.',
     notes:{shot:trail?'Abbremsen war nicht nötig: Dein Center kam hinterher und war frei.':'Vor dir war der Weg frei. Beim Abbremsen ist die Abwehr zurückgekommen.',
-      'pass:W':'Dein Läufer war gedeckt: Sein Verteidiger stand zwischen ihm und dem Korb.',
+      'pass:W':'Dein Flügel war gedeckt: Sein Verteidiger stand zwischen ihm und dem Korb.',
       'pass:C':lay?'Dein Center war noch weit hinten. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.':'Dein Center war gedeckt: Sein Verteidiger war schon zurück.'}};
 }
