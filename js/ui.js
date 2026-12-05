@@ -17,7 +17,7 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <li><b>Gegenspieler umspielen</b>: den eigenen Verteidiger lesen. Steht er neben dir statt vor dir oder kommt mit Schwung angerannt, ziehst du an ihm vorbei.</li>
 <li><b>Überzahl nutzen, In den Lauf passen, Zusammenspiel, Anbieten und Orientieren</b>: wie im Leitfaden.</li>
 <li><b>Ins Ziel treffen</b> heißt im Spiel <b>Guter Wurf</b>. Treffen übt man in der Halle, hier geht es um die Wurfauswahl: „Wofür spielen wir? Korbnahe Abschlüsse, freie Dreier, Freiwürfe“ (DBB-Spielkonzeption). Wer wirft, obwohl ein Korbleger oder ein Pass besser war, bekommt dort einen Fehlversuch.</li>
-<li><b>Mann-Mann-Verteidigung</b>: im Minibasketball Pflicht (Miniregeln). Am Ball, ein Pass weg, zwei Pässe weg, Aushelfen, zurück zum Gegenspieler, beim Pass mitgehen, zurück in die Abwehr.</li></ul>
+<li><b>Mann-Mann-Verteidigung</b>: im Minibasketball Pflicht (Miniregeln). Am Ball, ein Pass weg, zwei Pässe weg, Aushelfen, Close-out (zurück zum Gegenspieler), beim Pass mitgehen, zurück in die Abwehr.</li></ul>
 <h3>Woran sich das Spiel hält</h3>
 <ul><li><b>Miniregeln 2024</b>: U10 und U12 spielen 4 gegen 4 (5 gegen 5 nur in der leistungsorientierten U12). Keine Blöcke, keine Übergaben aus der Hand, Doppeln verboten. Deshalb gibt es im Spiel keine Screens, und bei „Ball am Brett“ hilft ein zweiter Verteidiger erst aus, wenn der Center zum Korb zieht.</li>
 <li><b>Lernen durch Ausprobieren</b>: Der Leitfaden empfiehlt, den Kindern keine fertige Lösung vorzugeben, sondern Fragen zu stellen. Nach einer falschen Entscheidung fragt das Spiel deshalb zuerst, z. B. „Wer hat ausgeholfen?“, und erklärt erst danach.</li>
@@ -118,7 +118,7 @@ const THEMES=[
  {id:'umschalten',n:'Umschalten',d:'Nach Ballgewinn nach vorne, nach Ballverlust zurück',i:'bolt',plays:['plong','clong','wrun','break','ptrail','rimrun','dback','dtwo']},
  {id:'wurf',n:'Guter Wurf',d:'Wann werfen, wann ziehen, wann passen?',i:'ball',plays:['top','wcatch','xpass','chigh','creb','wcorner','pback']},
  {id:'backdoor',n:'Backdoor',d:'Steht der Verteidiger im Passweg: hinten rum!',i:'cut',plays:['backdoor','wcut','chigh','dcut','dinb']},
- {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, helfen, mitgehen, zurück, ausblocken, Einwurf',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dflash','dback','dcut','dtwo','dbox','dpick','dinb']}];
+ {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, aushelfen, Close-out, mitgehen, zurück, ausblocken, Einwurf',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dflash','dback','dcut','dtwo','dbox','dpick','dinb']}];
 const TASK=(()=>{const q=new URLSearchParams(location.search),t=THEMES.find(x=>x.id===q.get('aufgabe'));if(!t)return null;
   const r=+q.get('r'),l=+q.get('l');return{theme:t.id,txt:cleanName2(q.get('txt')||'')||t.n,r:r===5?5:10,l:[1,2,3].includes(l)?l:0};})();
 function cleanName2(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,60);}
@@ -434,12 +434,8 @@ function makeBubbles(){clearBubbles();
     makeDefenseArrows();
     const opponent=role('M');
     if(opponent){
-      // Keine Beschriftung im Feld: Der Fragetext sagt, was die türkisen Bögen bedeuten.
-      const q=G.sc.prompt||'Wo stellst du dich hin?';
-      // Profi: keine Markierung im Entscheidungsmoment (nur am Anfang des Anlaufs, updMarkFollow)
-      if(HARD[G.level-1]?.mark&&!G.replay)$('promptB').textContent=q+' Dein Gegenspieler war am Anfang türkis markiert.';
-      else{
-        $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
+      // Profi: keine Markierung im Entscheidungsmoment (nur am Anfang des Anlaufs, updMarkFollow). Den Fragetext setzt buildButtons().
+      if(!(HARD[G.level-1]?.mark&&!G.replay)){
         opponentMark.position.copy(V(opponent.x,.014,opponent.z));
         opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
         opponentMark.visible=true;
@@ -456,7 +452,7 @@ function projectPlayerTag(p,oldHeight){
   return pv.project(cam);
 }
 // Pass-Schilder über den Mitspielern: Spitze zeigt auf den Kopf, Schilder weichen sich gegenseitig aus
-function layBubbles(mini){const th=30,gap=5,bt=H-($('bottom').offsetHeight||150)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w}]:[];let bad=0;
+function layBubbles(mini){const th=30,gap=5,bt=VH-($('bottom').offsetHeight||150)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w}]:[];let bad=0;
   bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini?30:b.w};})
   .sort((a,c)=>c.ay-a.ay).forEach(o=>{const w=o.w;let x=clamp(o.ax-w/2,6,W-6-w),y=clamp(o.ay-th-9,62,bt-th),hit;
     for(let k=0;k<6;k++){hit=placed.find(q=>x<q.x+q.w+gap&&q.x<x+w+gap&&y<q.y+th+gap&&q.y<y+th+gap);if(!hit)break;
@@ -470,7 +466,7 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
   if(on){projectPlayerTag(Hd,1.8);if(pv.z>1)on=false;}
   if(on!==ME.on){ME.on=on;meEl.classList.toggle('hidden',!on);if(on){ME.w=meEl.offsetWidth||40;ME.lx=-1;}}
   meEl.classList.toggle('dec',ph==='decide');if(!on)return;
-  const x=Math.round(clamp((pv.x+1)/2*W-ME.w/2,6,W-6-ME.w)),y=Math.round(clamp((1-pv.y)/2*H-37,62,H-40));ME.x=x;ME.y=y;
+  const x=Math.round(clamp((pv.x+1)/2*W-ME.w/2,6,W-6-ME.w)),y=Math.round(clamp((1-pv.y)/2*H-37,62,VH-40));ME.x=x;ME.y=y;
   if(x!==ME.lx||y!==ME.ly){ME.lx=x;ME.ly=y;meEl.style.transform=`translate(${x}px,${y}px)`;}}
 // Pass-Schilder über den Mitspielern: Spitze zeigt auf den Kopf, Schilder weichen sich aus.
 // Wird es zu eng (z. B. Handy quer), zeigen alle Schilder nur die Nummer.
@@ -493,7 +489,13 @@ const icoSvg=c=>`<svg viewBox="0 0 24 24">${ICO[c]||ICO['▲']}</svg>`;
 function buildButtons(){const sc=G.sc,np=passers().length;
   $('prompt').querySelector('.a').textContent='Was machst du?';
   const lb=sc.labels;document.querySelectorAll('#actRow .cb').forEach(b=>{const l=lb[b.dataset.c];b.classList.toggle('hidden',!l);if(l){b.querySelector('.ar').innerHTML=icoSvg(l[0]);b.querySelector('.lb').textContent=l[1];}});
-  $('promptB').textContent=sc.prompt||(np&&G.level<3?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
+  // Abwehr: Keine Beschriftung im Feld, der Fragetext sagt, was die türkisen Bögen bedeuten.
+  // Schon hier setzen (nicht erst im Entscheidungsmoment), damit computeFit() die richtige Höhe der Steuerung misst.
+  // Profi: Die Markierung gibt es nur am Anfang des Anlaufs (updMarkFollow).
+  const q=sc.prompt||'Wo stellst du dich hin?';
+  $('promptB').textContent=sc.spots&&role('M')?(HARD[G.level-1]?.mark&&!G.replay?q+' Dein Gegenspieler war am Anfang türkis markiert.'
+      :q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.')
+    :sc.prompt||(np&&G.level<3?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
 function setControls(on){const cont=$('controls');cont.classList.toggle('live',on&&!G.replay);cont.querySelectorAll('.cb').forEach(b=>{b.disabled=!on||G.replay;b.classList.remove('hint');});}
 function updateHud(){$('hRound').innerHTML=`${posBadge(G.pos)}${G.mode===5?'5:5':'4:4'} · ${Math.min(G.round,G.rounds)}/${G.rounds}`;$('hScore').textContent=G.score;$('hStreak').innerHTML=svgI('flame','fill')+' '+G.streak;drawBoard();}
 let bannerT=null;
@@ -547,6 +549,21 @@ function confetti(n){const fx=$('fx'),cols=['#ffc83d','#2ecc71','#4a86ff','#ff8a
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
 function ptsPop(t){const e=$('ptsPop');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go');}
 let waitingForVenue=false;
+// Querformat-Hinweis: höchstens einmal am Tag (pro Gerät) beim Spielstart im Hochformat. Nicht blockierend,
+// blendet sich nach ein paar Sekunden aus und sofort, sobald das Handy gedreht wird oder es zurück ins Menü geht.
+const ROT_KEY='pgt_rothint',rotMQ=(()=>{try{return matchMedia('(orientation:portrait)');}catch(e){return null;}})();
+let rotTimer=0;
+function rotHide(){const el=$('rotHint');clearTimeout(rotTimer);if(el.classList.contains('hidden'))return;
+  el.classList.remove('show');rotTimer=setTimeout(()=>el.classList.add('hidden'),500);}
+function rotHint(){
+  if(!rotMQ||!rotMQ.matches||(!MOBILE&&innerWidth>600))return;
+  const d=new Date(),day=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  if(store.get(ROT_KEY)===day)return;
+  store.set(ROT_KEY,day);
+  const el=$('rotHint');clearTimeout(rotTimer);el.classList.remove('hidden');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+  rotTimer=setTimeout(rotHide,5500);}
+if(rotMQ){const f=()=>{if(!rotMQ.matches)rotHide();};rotMQ.addEventListener?rotMQ.addEventListener('change',f):rotMQ.addListener&&rotMQ.addListener(f);}
 async function newGame(){
   if(waitingForVenue)return;
   ac();
@@ -562,7 +579,7 @@ async function newGame(){
   }
   if(!kickComparison)setClubHall(venue==='club');
   G.round=0;G.score=0;G.streak=0;G.bestStreak=0;G.results=[];G.win=WIN[G.level-1];G.bag=makeBag();
-  $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();}
+  $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();rotHint();}
 function showKickSwitch(){
   if(!kickComparison||G.replay||(HALL_COMPARE&&!clubHall))return;
   const before=kickComparison.version==='before',button=$('kickSwitch');
@@ -594,7 +611,7 @@ function startKickComparison(version){
 $('kickBefore').onclick=()=>startKickComparison('before');
 $('kickAfter').onclick=()=>startKickComparison('after');
 $('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.nextLv){G.level=G.nextLv;G.nextLv=0;markSel('lvl','l',G.level);refreshBest();}newGame();};$('menuBtn').onclick=toMenu;$('quitBtn').onclick=toMenu;$('fbMenu').onclick=toMenu;$('lgBtn').onclick=()=>{$('lgd').classList.remove('hidden');$('lgBtn').classList.add('hidden');};
-function toMenu(){hush();
+function toMenu(){hush();rotHide();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
     clearHallShotPause();

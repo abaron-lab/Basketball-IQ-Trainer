@@ -11,25 +11,49 @@ function camPose(hx,hz,dx,dz){
   // Beim Kick-out knapp neben der Schulter bleiben, damit die Hilfe nicht hinter der Spielfigur verschwindet.
   const side=featured?CP.side+.4:CP.side;
   const height=featured?CP.h-.35:CP.h;
-  return{pos:[hx-dx*CP.back+rx*side,height,hz-dz*CP.back+rz*side],
+  // Nie hinter Wänden oder in Tribünen: Beide Hallen haben ihre Seiten bei |x| = 10,4, die Stirnseite hinter
+  // dem Korb bei z ≈ 5,2. Liegt die Kamera außerhalb von CAM_BOX, rückt sie auf der Linie zum Spieler heran und
+  // geht dafür etwas höher (bis CAM_BOX.y), damit der Überblick bleibt (z. B. Ecke: Blick quer über das Feld).
+  const ox=-dx*CP.back+rx*side,oz=-dz*CP.back+rz*side,k=camInside(hx,hz,ox,oz);
+  return{pos:[hx+ox*k,Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),hz+oz*k],
     look:[hx+dx*CP.look+rx*side*.4,CP.lookY,hz+dz*CP.look+rz*side*.4]};
 }
+const CAM_BOX={x:9.6,zMin:-27.8,zMax:5,y:6.4}; // y: höchstens so hoch beim Heranrücken, das Dach der Vereinshalle liegt bei 7,6 m
+// Größter Anteil k (0–1) des Versatzes (ox, oz) ab (hx, hz), bei dem die Kamera noch in CAM_BOX steht.
+function camInside(hx,hz,ox,oz){let k=1;
+  if(ox)k=Math.min(k,((ox>0?CAM_BOX.x:-CAM_BOX.x)-hx)/ox);
+  if(oz)k=Math.min(k,((oz>0?CAM_BOX.zMax:CAM_BOX.zMin)-hz)/oz);
+  return clamp(k,0,1);}
 const tmpCam=new T3.PerspectiveCamera(50,1,.1,200);
 function computeFit(){
-  W=innerWidth;H=cv.clientHeight||innerHeight;fitPR();renderer.setSize(W,H,false);fxSize();
-  const ctrl=$('bottom'),ch=ctrl.classList.contains('hidden')?170:ctrl.offsetHeight;
-  const top=56+(G.sc&&passers().length?32:0),bot=H-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
+  W=innerWidth;H=cv.clientHeight||innerHeight;VH=Math.min(H,innerHeight||H);fitPR();renderer.setSize(W,H,false);fxSize();
+  // Unterkante aus der sichtbaren Höhe (VH), nicht aus dem Canvas: In Safari ist der Canvas um die Leisten höher,
+  // #bottom sitzt aber am unteren Rand des sichtbaren Bereichs (früher lagen DU und Zone unter den Tasten).
+  // buildButtons() hat Tasten und Fragetext dieser Runde schon gesetzt. Die Taste „Stehen bleiben“ (Abwehr) kommt
+  // erst im Entscheidungsmoment dazu: Platz dafür vorab freihalten, wenn eine Position auf dem eigenen Platz liegt.
+  const ctrl=$('bottom'),hp=G.sc?.spots&&Hd?.path?.[Hd.path.length-1];
+  const stand=hp&&!standOptions.childElementCount&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3)?52:0;
+  const ch=ctrl.classList.contains('hidden')?170:ctrl.offsetHeight+stand;
+  const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,6.2,t);CP.back=lerp(4.8,8.0,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
-  let mnx,mxx,mny,mxy,f;const v=new T3.Vector3();
-  {
+  const v=new T3.Vector3();
+  const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
-    mnx=1e9;mxx=-1e9;mny=1e9;mxy=-1e9;
+    let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
     sc.fitPts.forEach(p=>{v.copy(V(p[0],p[1],p[2])).applyMatrix4(tmpCam.matrixWorldInverse);const d=-v.z;if(d<1)return;const nx=v.x/d,ny=v.y/d;mnx=Math.min(mnx,nx);mxx=Math.max(mxx,nx);mny=Math.min(mny,ny);mxy=Math.max(mxy,ny);});
-    f=Math.min(rw/(mxx-mnx),rh/(mxy-mny))*.93;f=Math.min(f,H*1.5);
-  }
+    const f=Math.min(rw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
+    return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
+  let m=measure();
+  // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,
+  // (höchstens 4 m), bis die Spieler den Platz zwischen Kopfzeile und Tasten besser füllen: Die Figuren bleiben fast gleich groß,
+  // aber die Abstände in die Tiefe (wer wo steht, wohin er läuft) werden größer.
+  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=h0+lerp(0,4,t);let bh=h0;
+    for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){CP.h=h;CP.back=b0+(h-h0)*.25;const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
+    CP.h=bh;CP.back=b0+(bh-h0)*.25;}
+  const{mnx,mxx,mny,mxy,f}=m;
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
@@ -90,8 +114,8 @@ function beginApproach(){
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
   G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;players.forEach(p=>p.act=null);
-  computeFit();camDir=startDir();updCam(0,true);
-  buildButtons();setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
+  buildButtons();computeFit();camDir=startDir();updCam(0,true); // erst Tasten und Fragetext, dann deren Höhe messen
+  setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   $('kickSwitch').classList.add('hidden');
   markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();
@@ -139,8 +163,8 @@ function startFollow(kind,rt){
   continueApproach();showBanner('Weiter geht\'s!','Noch eine Entscheidung');}
 function continueApproach(){
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
-  computeFit();
-  buildButtons();setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
+  buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
+  setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();}
 function nearestDef(x,z,excl){let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def'||p===excl)return;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;b=p;}});return b;}
@@ -294,7 +318,7 @@ function showFeedback(){
   const q=!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
   $('feedback').querySelector('.card').classList.toggle('quiz',!!q);
   if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte auf den richtigen Punkt.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
-    say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
+    say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.v||q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
   else drawMini(ch);
   $('feedback').classList.remove('hidden');
 }
