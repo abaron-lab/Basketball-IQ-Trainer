@@ -115,7 +115,7 @@ function buildWing(v,T,L,M){
 // --------- Spielzug 4: Backdoor-Cut ---------
 function buildBackdoor(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',1),Wc=addP('W','off',s<0?3:2,{name:'Cutter (Backdoor)',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
+  const H=addP('H','off',1),Wc=addP('W','off',s<0?3:2,{name:'Backdoor-Cut',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
   const K=M===5?addP('K','off',7,{name:'Ecke'}):null;
   const dH=addP('dH','def',4),dW=addP('dW','def',8),dO=addP('dOW','def',6),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,OW:dO,C:dC,K:dK};

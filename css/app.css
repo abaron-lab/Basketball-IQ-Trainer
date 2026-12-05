@@ -220,6 +220,9 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .pno{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#9b7bff,#6440e0);border:2px solid #fff;color:#fff;font:900 16px/1 Nunito,system-ui,sans-serif}
 .pno.two{border-radius:17px;flex-basis:46px;display:flex;justify-content:center;gap:6px}.pno.two i{font-style:normal}
 .note{font-size:12.5px;color:#8fa0c6;line-height:1.4;margin-top:10px}
+.gli{margin:4px 0 6px;font-size:13.5px;color:#c9d4ee}
+.gloss{display:grid;gap:0 16px}@media (min-width:560px){.gloss{grid-template-columns:1fr 1fr}}
+.gl{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}.gl b{display:block;font-size:15px}.gl b small{font-weight:700;font-size:12.5px;color:#aab7d6;margin-left:4px}.gl p{margin:1px 0 0;font-size:13px;line-height:1.3}
 /* Feedback */
 .card.fb{width:min(880px,100%)}
 .fbhead{display:flex;align-items:center;gap:12px;padding:16px 18px 14px;background:linear-gradient(180deg,rgba(46,204,113,.28),rgba(46,204,113,0));flex:0 0 auto}
