@@ -68,12 +68,15 @@ function updCam(dt,snap){
 }
 
 // ================= Ablauf =================
+// Profi: Varianten, in denen „Zum Korb“ stimmt, kommen seltener (HARD.easy in js/playlist.js)
+function pickVar(vs){const H=HARD[G.level-1],w=vs.map(v=>H&&EASY_VARS.has(v)?H.easy:1);let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<vs.length;i++){r-=w[i];if(r<0)return vs[i];}return vs[vs.length-1];}
 function makeBag(){
   if(kickComparison)return HALL_COMPARE?[['dkick','kickL']]:[['dkick','lay'],['dkick','kickL']];
   if(window.__bag)return window.__bag.slice(); // nur für Tests
   const plays=G.plays.slice();for(let i=plays.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[plays[i],plays[j]]=[plays[j],plays[i]];}
   const bag=[],last={};
-  for(let i=0;i<G.rounds;i++){const p=plays[i%plays.length];const vs=PLAYS[p].vars(G.mode,G.level);let v;do{v=vs[(Math.random()*vs.length)|0];}while(vs.length>1&&v===last[p]);last[p]=v;bag.push([p,v]);}
+  for(let i=0;i<G.rounds;i++){const p=plays[i%plays.length];const vs=PLAYS[p].vars(G.mode,G.level);let v;do{v=pickVar(vs);}while(vs.length>1&&v===last[p]);last[p]=v;bag.push([p,v]);}
   for(let i=bag.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[bag[i],bag[j]]=[bag[j],bag[i]];}
   return bag;}
 function startRound(){hush();
@@ -88,9 +91,14 @@ function beginApproach(){
   computeFit();camDir=startDir();updCam(0,true);
   buildButtons();setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   $('kickSwitch').classList.add('hidden');
+  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();
 }
-function startDecide(){
+// Profi in der Abwehr: Der Gegenspieler ist nur in der ersten Hälfte des Anlaufs markiert, danach musst du ihn im Blick behalten.
+let markFollow=null;
+function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='approach'&&G.t<G.sc.T*.5;opponentMark.visible=on;
+  if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
+function startDecide(){markFollow=null;
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
   setControls(true);$('prompt').classList.add('on');$('vig').classList.add('on');

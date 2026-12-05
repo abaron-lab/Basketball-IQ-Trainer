@@ -19,7 +19,7 @@ Menschen ansehen sollen, kann --full die volle Grafik einschalten.
 Die Seite wird über einen kleinen lokalen HTTP-Server geladen (Module und player.glb
 lassen sich über file:// nicht laden). GLTFLoader/SkeletonUtils kommen von jsDelivr.
 """
-import argparse, asyncio, os, random, pathlib, threading, functools, http.server
+import argparse, asyncio, os, random, pathlib, threading, functools, http.server, urllib.parse
 from playwright.async_api import async_playwright
 from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 
@@ -58,6 +58,13 @@ async def run(a):
         pg.set_default_timeout(120000)  # Klicks usw.: SwiftShader rendert im Hintergrund weiter, unter Last reichen 30 s nicht
         await pg.route('**/three.min.js', lambda r: r.fulfill(body=three, content_type='application/javascript'))
         await pg.route('**/config.js', lambda r: r.abort())  # Test schreibt nicht in die echte Online-Rangliste
+        # Liegt neben three.min.js auch package/examples/jsm, kommen GLTFLoader usw. von dort statt von jsDelivr (wie motion_test.py)
+        jsm = pathlib.Path(a.three).resolve().parent.parent / 'examples' / 'jsm'
+        if jsm.exists():
+            def local(r):
+                f = jsm / urllib.parse.urlparse(r.request.url).path.split('/examples/jsm/', 1)[1]
+                return r.fulfill(body=f.read_bytes(), content_type='application/javascript') if f.exists() else r.continue_()
+            await pg.route('https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/**', local)
         # Kurze Ansagen können schon vor dem nächsten Screenshot beendet sein.
         await pg.add_init_script("""(() => {
             window.spokenClips = [];

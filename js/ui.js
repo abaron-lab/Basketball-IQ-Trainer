@@ -436,10 +436,14 @@ function makeBubbles(){clearBubbles();
     if(opponent){
       // Keine Beschriftung im Feld: Der Fragetext sagt, was die türkisen Bögen bedeuten.
       const q=G.sc.prompt||'Wo stellst du dich hin?';
-      $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
-      opponentMark.position.copy(V(opponent.x,.014,opponent.z));
-      opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
-      opponentMark.visible=true;
+      // Profi: keine Markierung im Entscheidungsmoment (nur am Anfang des Anlaufs, updMarkFollow)
+      if(HARD[G.level-1]?.mark&&!G.replay)$('promptB').textContent=q+' Dein Gegenspieler war am Anfang türkis markiert.';
+      else{
+        $('promptB').textContent=q.includes('Dein Gegenspieler')?q.replace('Dein Gegenspieler','Dein Gegenspieler (türkis)'):q+' Dein Gegenspieler ist türkis markiert.';
+        opponentMark.position.copy(V(opponent.x,.014,opponent.z));
+        opponentMark.rotation.y=Math.atan2(cam.position.x-opponent.x,cam.position.z+opponent.z);
+        opponentMark.visible=true;
+      }
     }
     posBubbles(true);return;}
   passers().forEach(p=>{const b=document.createElement('button');b.className='tag'+(G.replay?' off':'');b.dataset.r=p.role;b.dataset.c='pass:'+p.role;b.setAttribute('aria-label','Pass zu '+(p.name||'Mitspieler'));
@@ -489,7 +493,7 @@ const icoSvg=c=>`<svg viewBox="0 0 24 24">${ICO[c]||ICO['▲']}</svg>`;
 function buildButtons(){const sc=G.sc,np=passers().length;
   $('prompt').querySelector('.a').textContent='Was machst du?';
   const lb=sc.labels;document.querySelectorAll('#actRow .cb').forEach(b=>{const l=lb[b.dataset.c];b.classList.toggle('hidden',!l);if(l){b.querySelector('.ar').innerHTML=icoSvg(l[0]);b.querySelector('.lb').textContent=l[1];}});
-  $('promptB').textContent=sc.prompt||(np?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
+  $('promptB').textContent=sc.prompt||(np&&G.level<3?'Passen? Tippe auf das lila Schild über dem Mitspieler.':'Entscheide dich!');}
 function setControls(on){const cont=$('controls');cont.classList.toggle('live',on&&!G.replay);cont.querySelectorAll('.cb').forEach(b=>{b.disabled=!on||G.replay;b.classList.remove('hint');});}
 function updateHud(){$('hRound').innerHTML=`${posBadge(G.pos)}${G.mode===5?'5:5':'4:4'} · ${Math.min(G.round,G.rounds)}/${G.rounds}`;$('hScore').textContent=G.score;$('hStreak').innerHTML=svgI('flame','fill')+' '+G.streak;drawBoard();}
 let bannerT=null;
