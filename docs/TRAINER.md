@@ -53,7 +53,7 @@ Für Minis gelten die Miniregeln. Die Kriterien dienen als Orientierung für die
 - Am Ball: unmittelbar zwischen Gegenspieler und Korb, höchstens 1,5 m Abstand („eine Armlänge“).
 - Einen Passweg vom Ball entfernt: höchstens 1,5 m absinken, zum Ball hin („Ball, du, Gegenspieler“).
 - Zwei oder mehr Passwege entfernt: weiter absinken, als Helfer in die Zone.
-- Erhält der Gegenspieler den Ball, sofort den Abstand verkürzen (Spielzug „Zurück zum Gegenspieler“).
+- Erhält der Gegenspieler den Ball, sofort den Abstand verkürzen (Spielzug „Close-out“).
 - Helfen nach einem Durchbruch ist erlaubt, danach sofort zurück zum eigenen Gegenspieler.
 
 Nicht aus den Kriterien, sondern gängige Lehre: Nimmt der Gegenspieler den Ball auf (Dribbling beendet), ganz eng ran und Hände hoch, denn er kann nicht mehr ziehen. Solange er noch dribbelt, bleibt es bei einer Armlänge (Spielzug „Dribbling beendet“).
@@ -76,6 +76,35 @@ Aushelfen nach einem Durchbruch ist auch im Minibasketball erlaubt und gilt nich
 - **Unterzahl verteidigen** (Kap. 5.3, Transition): im 1 gegen 2 den Korb schützen, zwischen beiden stehen und erst spät zum Ball („Unterzahl 1 gegen 2“).
 - **Keine Zonenverteidigung, kein Doppeln** (Kap. 5.2) wie in den Miniregeln.
 
+## Fachbegriffe: Deutsch mit gängigen Fachwörtern
+
+Im Vereinstraining hören Kinder viele englische Wörter. Das Spiel bleibt deutsch, verwendet aber die Fachwörter, die Trainer im Jugendtraining wirklich sagen und die auch in den DBB-Unterlagen stehen. Ein englisches Wort steht im Spiel dort, wo es das übliche Wort ist (z. B. „Rebound“, „Rim Run“, „Extra-Pass“). Wo der DBB-Leitfaden Minibasketball ein deutsches Wort benutzt („Schnellangriff“, „Durchbruch“, „Ausblocken“, „Aushelfen“), bleibt das deutsche Wort, und das englische steht im Glossar. Erklärungen unter „Warum?“ und die Merksätze bleiben deutsch und kurz. Alle Begriffe erklärt die Hilfe im Reiter **Wörter** in je einem Satz.
+
+Inhaltlich ändert sich dadurch nichts: keine Screens/Blöcke, kein Pick and Roll und kein Doppeln (Miniregeln), auch nicht als Begriff.
+
+| Englisch | Deutsch | Angezeigt | Wo im Spiel | Begründung |
+|---|---|---|---|---|
+| Rebound | Abpraller | Rebound | „Offensiv-Rebound“, „Rebound & langer Pass“, Chips „Rebound“, „Rebound vorne“ | Im Deutschen das übliche Wort, auch beim DBB |
+| Center | – | Center | Position 5 | Übliches Wort, Positionsname |
+| Cut | Schnitt, schneiden | Cut in Zusammensetzungen | „Backdoor-Cut“, „Flash-Cut“, Schild „Backdoor-Cut“; die Taste in „Pass und geh“ heißt weiter „Zum Korb schneiden“ | FIBA Coaching Manual, Vereinstraining; allein ist „schneiden“ für Kinder klarer |
+| Backdoor-Cut | hinten rum | Backdoor-Cut, Backdoor | Spielzüge „Backdoor-Cut“, „Ohne Ball: Backdoor?“, „Backdoor verteidigen“, Thema „Backdoor“ | Steht schon so im Spiel und im FIBA-Manual |
+| Flash-Cut | zum Ball laufen | Flash-Cut | Spielzug „Flash-Cut“ (Center), Merksatz | FIBA-Manual |
+| Rim Run | Sprint zum Korb | Rim Run | Spielzüge „Rim Run“, „Rim Run mit Ball“ | DBB-Spielkonzeption |
+| Extra-Pass | noch ein Pass | Extra-Pass | Spielzug „Extra-Pass“ (Flügel) | DBB-Spielkonzeption |
+| Kick-out | Pass nach außen | Kick-out | „Durchbruch & Kick-out“ | Vereinstraining (Drive and Kick) |
+| Close-out | hinlaufen und abstoppen | **Close-out** (neu) | Spielzug „Close-out“ (Abwehr, vorher „Zurück zum Gegenspieler“), Thema „Mann-Mann-Verteidigung“, Hilfe → Abwehr | Im Training allgemein üblich, kurz; der Merksatz beschreibt es deutsch („Zurück, abstoppen, Hände hoch!“) |
+| Deny | Passweg zustellen | Deny (in Klammern) | Hilfe → Abwehr: „eine Hand in den Passweg (Deny)“; Spielzug heißt weiter „Ein Pass entfernt“ | DBB-Spielkonzeption („¾ Deny“); als Spielzugname passt „Ein Pass entfernt“ zu „Zwei Pässe entfernt“ |
+| Help, Helpside | Aushelfen, Hilfeseite | Aushelfen, Helfer; Help in Klammern | Spielzug „Aushelfen“, Frage „Wer hat ausgeholfen?“, Hilfe → Abwehr „Helfer (Help)“ | DBB-Leitfaden und MMV-Kriterien sagen „Helfen“; die gesprochene Frage bleibt deutsch |
+| Fast Break | Schnellangriff | Schnellangriff | Spielzüge „Schnellangriff“, „Schnellangriff als Läufer“, Thema „Schnellangriff“, Merksätze | DBB-Leitfaden; Merksätze und Ansagen sagen „Schnellangriff“ |
+| Drive | Durchbruch | Durchbruch | „Durchbruch & Kick-out“, „Durchbruch vom Flügel“, Merksätze | DBB-Leitfaden; „Drive“ steht nur im Glossar und in der Trainer-Info („Wurf, Drive oder Pass“) |
+| Box-out | Ausblocken | Ausblocken | Spielzug „Ausblocken“ (Abwehr) | Im deutschen Training üblich, DBB-Wort |
+| Spacing | Platz machen | Platz machen | Spielzug „Mitspieler zieht zum Korb“, Chip „Platz machen“, Tasten „Platz machen“, „Platz lassen“ | Für Kinder anschaulicher |
+| Trailer | Nachläufer | Nachläufer | Spielzug „Kein Vorteil vorne“, Schild „Nachläufer“, Merksatz | Für Kinder anschaulicher, gesprochen im Merksatz |
+| Outlet-Pass | erster Pass, kurzer Pass | kurzer Pass | „Rebound & langer Pass“, „Ballgewinn: Lauf los!“, Merksatz | Für Kinder anschaulicher, gesprochen im Merksatz |
+| Screen, Pick and Roll, Double Team | Block, Doppeln | – | nicht im Spiel | Miniregeln: keine Blöcke, kein Doppeln |
+
+Neue Inhalte folgen dieser Liste: Ein englisches Wort nur, wenn es im Jugendtraining üblich ist, dann überall gleich (Chip `SHORT`, Spielzugname, Schild, Merksatz, Trainer-Thema) und mit einem Satz im Reiter „Wörter“.
+
 ## Die Position Abwehr
 
 Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du eine von drei Positionen (A, B, C) an. Dein Gegenspieler hat ein blaues Schild.
@@ -86,7 +115,7 @@ Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du
 | Ein Pass entfernt | Etwas zum Ball hin, eine Hand im Passweg (am Brett seitlich vor dem Center, nicht hinter ihm) |
 | Zwei Pässe entfernt | Als Helfer in der Zone |
 | Aushelfen | Dem Ballführer in den Weg, wenn er an seinem Verteidiger vorbei ist, auch an der Grundlinie |
-| Zurück zum Gegenspieler | Zurücklaufen und eine Armlänge vor ihm abstoppen |
+| Close-out | Zurücklaufen und eine Armlänge vor ihm abstoppen |
 | Mitgehen beim Pass | Geht der Ball weg von deinem Gegenspieler: ab in die Zone. Kommt er näher: zurück in den Passweg |
 | Zurück in die Abwehr | Nach Ballverlust: erst den Korb sichern, dann den Ball stoppen, dann den Gegenspieler finden |
 | Backdoor verteidigen | Schneidet dein Gegenspieler hinter deinem Rücken zum Korb: mitlaufen, zwischen ihm und dem Ball bleiben. Täuscht er nur an und kommt zurück: zurück in den Passweg |

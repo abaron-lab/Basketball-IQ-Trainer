@@ -18,6 +18,7 @@
 <canvas id="c"></canvas>
 <div id="vig"></div>
 <div id="meTag" class="hidden" aria-hidden="true"><span>DU</span></div>
+<div id="rotHint" class="hidden" role="status"><svg class="i"><use href="#i-rotate"/></svg><span>Quer siehst du mehr</span></div>
 <div id="tags"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <radialGradient id="lgB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb066"/><stop offset=".6" stop-color="#f26b1d"/><stop offset="1" stop-color="#b8430a"/></radialGradient>
@@ -62,6 +63,7 @@
 <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.5-2.2h5.4L16.2 7h2.3A1.5 1.5 0 0 1 20 8.5v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="14" rx="1.8"/><path d="M11 14.5h2"/><path d="M4.5 13.5a8 8 0 0 0 7.5 7.5M3 15.5l1.5-2.2 2.2 1.4"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
 <symbol id="i-dive" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M6 20h12"/></symbol>
 </defs></svg>
@@ -202,6 +204,7 @@
         <button class="lvb" data-t="3"><b>Center</b></button>
         <button class="lvb" data-t="4"><b>Abwehr</b></button>
         <button class="lvb" data-t="5" aria-label="Positionen 1 bis 5"><b>1–5</b></button>
+        <button class="lvb" data-t="6" aria-label="Wörter aus dem Training"><b>Wörter</b></button>
       </div>
       <div class="tpane on" data-t="0">
         <div class="tip"><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><div><b>Schau genau hin</b><p>Du stehst hinter deinem Spieler mit dem <b style="color:#ffd23d">gelben Ring</b> und dem Schild <b style="color:#ffd23d">DU</b>. Beobachte das Team in den <b>marineblauen Trikots</b>. Dann friert das Bild ein.</p></div></div>
@@ -224,8 +227,8 @@
         <div class="tip"><div class="ic"><svg class="i"><use href="#i-bolt"/></svg></div><div><b>Nach dem Rebound</b><p>Schau sofort nach vorne. Ist ein Läufer allein, wirf den langen Pass. Sonst kurz zum freien Aufbau.</p></div></div>
       </div>
       <div class="tpane" data-t="4">
-        <div class="tip"><div class="ic"><svg class="i"><use href="#i-shield"/></svg></div><div><b>Am Ball</b><p>Stell dich zwischen deinen Gegenspieler und den Korb, eine Armlänge weg. Ist er einen Pass vom Ball entfernt: eine Hand in den Passweg.</p></div></div>
-        <div class="tip"><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><div><b>Weit weg vom Ball</b><p>Ab in die Zone als Helfer. Ist ein Ballführer durch, stell dich in den Weg. Kommt der Ball zu deinem Gegenspieler: zurück und Hände hoch. Doppeln ist verboten.</p></div></div>
+        <div class="tip"><div class="ic"><svg class="i"><use href="#i-shield"/></svg></div><div><b>Am Ball</b><p>Stell dich zwischen deinen Gegenspieler und den Korb, eine Armlänge weg. Ist er einen Pass vom Ball entfernt: eine Hand in den Passweg (Deny).</p></div></div>
+        <div class="tip"><div class="ic"><svg class="i"><use href="#i-eye"/></svg></div><div><b>Weit weg vom Ball</b><p>Ab in die Zone als Helfer (Help). Ist ein Ballführer durch, stell dich in den Weg. Kommt der Ball zu deinem Gegenspieler: zurück und Hände hoch (Close-out). Doppeln ist verboten.</p></div></div>
       </div>
       <div class="tpane" data-t="5">
         <div class="posgrid"><div class="posmap">
@@ -239,11 +242,32 @@
           </svg>
         </div><div class="poslist">
         <div class="tip pos"><span class="pno">1</span><div><b>Aufbau <small>Point Guard · PG</small></b><p>Bringt den Ball nach vorne und schaut, wer frei ist.</p></div></div>
-        <div class="tip pos"><span class="pno two">2<i>3</i></span><div><b>Flügel <small>SG · SF</small></b><p>Stehen außen an den Seiten. Werfen, ziehen zum Korb und laufen im Schnellangriff vorne mit.</p></div></div>
+        <div class="tip pos"><span class="pno two">2<i>3</i></span><div><b>Flügel <small>SG · SF</small></b><p>Stehen außen links und rechts, mit Blick zum Korb wie im Spiel. Werfen, ziehen zum Korb und laufen im Schnellangriff vorne mit.</p></div></div>
         <div class="tip pos"><span class="pno">4</span><div><b>Großer Flügel <small>Power Forward · PF</small></b><p>In der Ecke oder nah am Korb. Im 4 gegen 4 (U10) meist nicht dabei.</p></div></div>
         <div class="tip pos"><span class="pno">5</span><div><b>Center <small>C</small></b><p>Nah am Korb: Rebounds holen und nach dem Ballgewinn zum Korb laufen.</p></div></div>
         </div></div>
         <p class="note">Im Minibasketball lernen alle alles. Die Zahl auf dem lila Schild zeigt, wo dein Mitspieler steht, das Wort darunter, was er gerade macht.</p>
+      </div>
+      <div class="tpane" data-t="6">
+        <p class="gli">Diese Wörter hörst du im Training. Im Spiel stehen manche auf Englisch, manche auf Deutsch.</p>
+        <div class="gloss">
+          <div class="gl"><b>Backdoor-Cut <small>hinten rum</small></b><p>Stellt dein Verteidiger den Passweg zu, lauf hinter seinem Rücken zum Korb.</p></div>
+          <div class="gl"><b>Box-out <small>Ausblocken</small></b><p>Nach dem Wurf stellst du dich zwischen deinen Gegenspieler und den Korb.</p></div>
+          <div class="gl"><b>Close-out <small>hinlaufen und abstoppen</small></b><p>Bekommt dein Gegenspieler den Ball, lauf zu ihm, stopp eine Armlänge vor ihm und nimm die Hände hoch.</p></div>
+          <div class="gl"><b>Cut <small>Schnitt</small></b><p>Ein schneller Lauf ohne Ball zum Korb oder zum Ball.</p></div>
+          <div class="gl"><b>Deny <small>Passweg zu</small></b><p>Eine Hand in den Passweg, damit dein Gegenspieler den Ball nicht bekommt.</p></div>
+          <div class="gl"><b>Drive <small>Durchbruch</small></b><p>Mit Dribbling an deinem Verteidiger vorbei zum Korb.</p></div>
+          <div class="gl"><b>Extra-Pass <small>noch ein Pass</small></b><p>Kommt ein Verteidiger zu dir, pass weiter zu dem, der jetzt frei ist.</p></div>
+          <div class="gl"><b>Fast Break <small>Schnellangriff</small></b><p>Nach dem Ballgewinn schnell nach vorne, bevor die Abwehr zurück ist.</p></div>
+          <div class="gl"><b>Flash-Cut <small>zum Ball laufen</small></b><p>Schnell in die freie Lücke zum Ball laufen und die Hände zeigen.</p></div>
+          <div class="gl"><b>Help <small>Aushelfen</small></b><p>Zieht ein Angreifer zum Korb, stellt sich ein zweiter Verteidiger in den Weg. Die Helpside ist die Seite ohne Ball.</p></div>
+          <div class="gl"><b>Kick-out <small>Pass nach außen</small></b><p>Hilft ein Verteidiger beim Durchbruch aus, passt du raus. Wer hilft, lässt jemanden frei.</p></div>
+          <div class="gl"><b>Outlet-Pass <small>erster Pass</small></b><p>Der kurze Pass nach dem Rebound, meist zum Aufbau.</p></div>
+          <div class="gl"><b>Rebound <small>Abpraller</small></b><p>Den Ball holen, wenn ein Wurf danebengeht.</p></div>
+          <div class="gl"><b>Rim Run <small>Sprint zum Korb</small></b><p>Nach dem Ballgewinn auf dem kürzesten Weg zum Korb laufen.</p></div>
+          <div class="gl"><b>Spacing <small>Platz machen</small></b><p>Abstand halten, damit Platz für Pässe und Durchbrüche bleibt.</p></div>
+          <div class="gl"><b>Trailer <small>Nachläufer</small></b><p>Kommt im Schnellangriff hinterher und ist oft frei.</p></div>
+        </div>
       </div>
       <p class="note"><button class="lnk" id="tipsInfo" style="padding:0">Für Trainer und Eltern: Lernziele und Quellen</button></p>
       <p class="note">Ab „Mittel“ tun manche Verteidiger nur so, als würden sie helfen. Entscheidend ist, wo sie stehen, wenn das Bild einfriert. Am Computer: Zahl auf dem Schild (1–5) für Pässe, ↑ für die blaue Taste, Leertaste für die orange Taste.</p>
