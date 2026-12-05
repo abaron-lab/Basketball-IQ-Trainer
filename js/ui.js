@@ -543,6 +543,21 @@ function confetti(n){const fx=$('fx'),cols=['#ffc83d','#2ecc71','#4a86ff','#ff8a
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
 function ptsPop(t){const e=$('ptsPop');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go');}
 let waitingForVenue=false;
+// Querformat-Hinweis: höchstens einmal am Tag (pro Gerät) beim Spielstart im Hochformat. Nicht blockierend,
+// blendet sich nach ein paar Sekunden aus und sofort, sobald das Handy gedreht wird oder es zurück ins Menü geht.
+const ROT_KEY='pgt_rothint',rotMQ=(()=>{try{return matchMedia('(orientation:portrait)');}catch(e){return null;}})();
+let rotTimer=0;
+function rotHide(){const el=$('rotHint');clearTimeout(rotTimer);if(el.classList.contains('hidden'))return;
+  el.classList.remove('show');rotTimer=setTimeout(()=>el.classList.add('hidden'),500);}
+function rotHint(){
+  if(!rotMQ||!rotMQ.matches||(!MOBILE&&innerWidth>600))return;
+  const d=new Date(),day=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  if(store.get(ROT_KEY)===day)return;
+  store.set(ROT_KEY,day);
+  const el=$('rotHint');clearTimeout(rotTimer);el.classList.remove('hidden');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+  rotTimer=setTimeout(rotHide,5500);}
+if(rotMQ){const f=()=>{if(!rotMQ.matches)rotHide();};rotMQ.addEventListener?rotMQ.addEventListener('change',f):rotMQ.addListener&&rotMQ.addListener(f);}
 async function newGame(){
   if(waitingForVenue)return;
   ac();
@@ -558,7 +573,7 @@ async function newGame(){
   }
   if(!kickComparison)setClubHall(venue==='club');
   G.round=0;G.score=0;G.streak=0;G.bestStreak=0;G.results=[];G.win=WIN[G.level-1];G.bag=makeBag();
-  $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();}
+  $('menu').classList.add('hidden');$('summary').classList.add('hidden');$('hud').classList.remove('hidden');$('bottom').classList.remove('hidden');setControls(false);startRound();rotHint();}
 function showKickSwitch(){
   if(!kickComparison||G.replay||(HALL_COMPARE&&!clubHall))return;
   const before=kickComparison.version==='before',button=$('kickSwitch');
@@ -590,7 +605,7 @@ function startKickComparison(version){
 $('kickBefore').onclick=()=>startKickComparison('before');
 $('kickAfter').onclick=()=>startKickComparison('after');
 $('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.nextLv){G.level=G.nextLv;G.nextLv=0;markSel('lvl','l',G.level);refreshBest();}newGame();};$('menuBtn').onclick=toMenu;$('quitBtn').onclick=toMenu;$('fbMenu').onclick=toMenu;$('lgBtn').onclick=()=>{$('lgd').classList.remove('hidden');$('lgBtn').classList.add('hidden');};
-function toMenu(){hush();
+function toMenu(){hush();rotHide();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
     clearHallShotPause();

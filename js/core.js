@@ -97,3 +97,9 @@ function setGirl(on){GIRL=!!on;document.documentElement.classList.toggle('girl',
 // Weltkoordinaten: x nach rechts, z Richtung Korb (Korb bei 0/0). three.js: (x, y, -z)
 const V=(x,y,z)=>new T3.Vector3(x,y,-z);
 
+
+// Seiten: links/rechts aus Sicht der Angreifer mit Blick zum Korb. So schaut auch die Kamera, in der Abwehr ebenso,
+// und die Mini-Karte hat den Korb oben. x < 0 ist links, x > 0 rechts.
+// sideName('Flügel', x) → „Flügel links“ (Schilder, Namen); sideAdj(x) → „linken“ (für Sätze: „vom linken Flügel“).
+function sideName(kind,x){return kind+(x<0?' links':' rechts');}
+function sideAdj(x,end){return(x<0?'link':'recht')+(end===undefined?'en':end);}

@@ -79,8 +79,8 @@ function buildBreak(v,T,L,M){
 // --------- Spielzug 3: Angriff über den Flügel ---------
 function buildWing(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',1),TOP=addP('TOP','off',2,{name:'Mitspieler oben'}),OW=addP('OW','off',3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
-  const K=M===5?addP('K','off',7,{name:'Ecke'}):null;
+  const H=addP('H','off',1),TOP=addP('TOP','off',2,{name:'Mitspieler oben'}),OW=addP('OW','off',3,{name:sideName('Flügel',-s)}),C=addP('C','off',5,{name:'Center',finish:'layup'});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',s)}):null;
   const dH=addP('dH','def',4),dT=addP('dTOP','def',6),dO=addP('dOW','def',8),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   GUARD={TOP:dT,OW:dO,C:dC,K:dK};
   const hD=pt(s*5.1,-5.5),B=hD;
@@ -115,8 +115,8 @@ function buildWing(v,T,L,M){
 // --------- Spielzug 4: Backdoor-Cut ---------
 function buildBackdoor(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',1),Wc=addP('W','off',s<0?3:2,{name:'Backdoor-Cut',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
-  const K=M===5?addP('K','off',7,{name:'Ecke'}):null;
+  const H=addP('H','off',1),Wc=addP('W','off',s<0?3:2,{name:'Backdoor-Cut',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)}),C=addP('C','off',5,{name:'Center',finish:'layup'});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',4),dW=addP('dW','def',8),dO=addP('dOW','def',6),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,OW:dO,C:dC,K:dK};
   const px0=rand(-1.4,1.4),xd=clamp(px0*.4+rand(-.6,.6),-1.1,1.1),B=pt(xd,-7.6);
@@ -148,8 +148,8 @@ function maybeFake(L,cand,homes,T){if(L>=2&&cand.length&&R()<(L===3?.7:.45)){con
 // --------- Flügel 1: Pass auf den Flügel ---------
 function buildWCatch(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
-  const K=M===5?addP('K','off',7,{name:'Ecke'}):null;
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)}),C=addP('C','off',5,{name:'Center',finish:'layup'});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',s)}):null;
   const dH=addP('dH','def',4),dP=addP('dPG','def',6),dO=addP('dOW','def',8),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   GUARD={PG:dP,OW:dO,C:dC,K:dK};
   const hD=pt(s*5.2,-4.0);
@@ -229,7 +229,7 @@ function buildWCut(v,T,L,M){
 // --------- Flügel 3: Schnellangriff als Läufer ---------
 function buildWBreak(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau',finish:'layup'}),OR=addP('OR','off',s<0?2:3,{name:'Läufer gegenüber',finish:'layup'});
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau',finish:'layup'}),OR=addP('OR','off',s<0?2:3,{name:sideName('Läufer',-s),finish:'layup'});
   const C=addP('C','off',5,{sel:false}),K=M===5?addP('K','off',7,{sel:false}):null;
   const dA=addP('dA','def',8),dB=addP('dB','def',6),dH=addP('dH','def',4),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   [C,K,dH,dC,dK].forEach(p=>p&&(p.trail=true));
@@ -244,7 +244,7 @@ function buildWBreak(v,T,L,M){
   else{setPath(dA,[[0,-s*1,-11.5],[T*.6,0,-8.6],[T,s*.3,-6.5]]);setPath(dB,[[0,s*1.2,-9.5],[T*.6,s*2.2,-5.6],[T,s*3.0,-3.9]]);GUARD={PG:dA};}
   const ans={drive:'drive',stopPG:'pass:PG',stopOR:'pass:OR'}[v];
   const WHY={drive:'Kein Verteidiger hat sich dir in den Weg gestellt. Beide waren beim Aufbau und beim anderen Läufer. Freier Korbleger!',
-    stopPG:'Ein Verteidiger hat dich gestoppt, der andere ist zum Läufer gegenüber gelaufen. Dein Aufbauspieler in der Mitte war ganz frei.',
+    stopPG:`Ein Verteidiger hat dich gestoppt, der andere ist zum ${sideAdj(-s)} Läufer gelaufen. Dein Aufbauspieler in der Mitte war ganz frei.`,
     stopOR:'Ein Verteidiger hat dich gestoppt, der andere hat den Aufbau gestellt. Der Läufer auf der anderen Seite war frei.'};
   return{ans,helper:v==='drive'?null:'dB',fake:false,feed:{from:'PG',t0:T*.36,t1:T*.62},why:WHY[v],
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, ist ein anderer frei!',shotNote:'Im Schnellangriff willst du einen leichten Korbleger, keinen weiten Wurf.'};
@@ -254,8 +254,8 @@ function buildWBreak(v,T,L,M){
 // --------- Center 1: Ball am Brett (Low Post) ---------
 function buildCPost(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',5),W=addP('W','off',s<0?3:2,{name:'Flügel'}),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber',sel:false});
-  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const H=addP('H','off',5),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s)}),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s),sel:false});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',9),dW=addP('dW','def',8),dP=addP('dPG','def',4),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,PG:dP,OW:dO,K:dK};
   // Miniregeln: Doppeln ist verboten. Der Center dreht sich zur Mitte und zieht zum Korb, erst dann hilft ein zweiter Verteidiger aus.
@@ -278,7 +278,7 @@ function buildCPost(v,T,L,M){
   const WHY={drive:'Du hast dich zur Mitte gedreht, und keiner kam zur Hilfe. Eins gegen eins am Korb: Mach den Korbleger!',
     helpW:'Als du zum Korb gezogen bist, hat der Verteidiger vom Flügel ausgeholfen. Dadurch stand dein Flügelspieler frei.',
     helpT:'Als du zum Korb gezogen bist, ist der Verteidiger vom Aufbau in die Zone gekommen. Dadurch war dein Aufbauspieler oben frei.',
-    helpK:'Als du zum Korb gezogen bist, ist der Verteidiger aus der Ecke gegenüber ausgeholfen. Dein Mitspieler in der Ecke war frei.'};
+    helpK:`Als du zum Korb gezogen bist, ist der Verteidiger aus der ${sideAdj(-s)} Ecke ausgeholfen. Dein Mitspieler in der Ecke war frei.`};
   const dir=Math.hypot(.09,1);
   return{ans,helper,fake,feed:{from:'W',t0:T*.5,t1:T*.76},camFix:{x:s*.8,z:-6.6,dx:s*.09/dir,dz:1/dir},
     labels:{drive:['↻','Korbleger'],shot:null},why:WHY[v],
@@ -288,8 +288,8 @@ function buildCPost(v,T,L,M){
 // --------- Center 2: Ball an der Freiwurflinie (High Post) ---------
 function buildCHigh(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:'Flügel',finish:v==='backdoor'?'layup':'shot'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
-  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s),finish:v==='backdoor'?'layup':'shot'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',9),dP=addP('dPG','def',4),dW=addP('dW','def',8),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,OW:dO,K:dK};
   const hD=pt(s*.4,-4.7);setPath(H,[[0,s*2.4,-1.2],[T*.7,hD.x,hD.z]]);
@@ -334,7 +334,7 @@ function buildCDive(v,T,L,M){
     const outW=(choice,ok,finish)=>{
       if(choice==='shot'){goTo(H,[[.5,s*3.6,.2]]);goTo(PG,[[.2,PG.x,PG.z]]);later(.15,()=>passOk(OW,finish));later(.4,()=>goTo(dO,[[1.2,lerp(dO.x,OW.x,.7),lerp(dO.z,OW.z,.7)]]));}
       else{goTo(H,[[.6,s*1.0,-1.0]],true);goTo(dH,[[.5,s*.9,-1.7]]);later(.15,()=>blocked(PG,dO,finish,'Zu eng!'));}};
-    return{ans:'shot',helper:null,fake,why:'Geholfen hat der Verteidiger vom Flügel gegenüber, nicht deiner. Dein Verteidiger ist bei dir geblieben. Bleibst du draußen, ist die Zone frei, und der Aufbau kann zum freien Flügel passen.',
+    return{ans:'shot',helper:null,fake,why:`Geholfen hat der Verteidiger vom ${sideAdj(-s)} Flügel, nicht deiner. Dein Verteidiger ist bei dir geblieben. Bleibst du draußen, ist die Zone frei, und der Aufbau kann zum freien Flügel passen.`,
       outcome:outW,ballAt:'PG',camFix:{x:s*1.8,z:-6.6,dx:-s*.05/dir,dz:1/dir},
       labels:{drive:['⤓','Zum Korb laufen'],shot:['✋','Platz lassen']},prompt:'Dein Aufbauspieler zieht zum Korb. Was machst du?',
       rule:'Schau auf deinen eigenen Verteidiger! Bleibt er bei dir, lass die Zone frei, auch wenn ein anderer aushilft.',
@@ -367,8 +367,8 @@ function buildDKick(v,T,L,M,from){
     mates=[['LW',3,'Flügel links',pt(rand(-6.3,-5.8),rand(-4.6,-3.8))],['RW',2,'Flügel rechts',pt(rand(5.8,6.3),rand(-4.6,-3.8))],['C',5,'Center',pt(-s*rand(2.7,3.0),rand(-.8,-.4)),'layup']];
     if(M===5)mates.push(['K',7,s<0?'Ecke links':'Ecke rechts',pt(s*rand(6.6,6.9),rand(.2,.6))]);}
   else{hS=pt(s*5.5,-6.9);hE=pt(s*1.75,-2.3);
-    mates=[['TOP',1,'Aufbau oben',pt(-s*rand(.6,1.2),rand(-8.0,-7.4))],['OW',s<0?2:3,'Flügel gegenüber',pt(-s*rand(5.8,6.3),rand(-4.6,-3.8))],['C',5,'Center',pt(-s*rand(2.7,3.0),rand(-.8,-.4)),'layup']];
-    if(M===5)mates.push(['K',7,'Ecke',pt(s*rand(6.6,6.9),rand(.2,.6))]);}
+    mates=[['TOP',1,'Aufbau oben',pt(-s*rand(.6,1.2),rand(-8.0,-7.4))],['OW',s<0?2:3,sideName('Flügel',-s),pt(-s*rand(5.8,6.3),rand(-4.6,-3.8))],['C',5,'Center',pt(-s*rand(2.7,3.0),rand(-.8,-.4)),'layup']];
+    if(M===5)mates.push(['K',7,sideName('Ecke',s),pt(s*rand(6.6,6.9),rand(.2,.6))]);}
   const off={};mates.forEach(([r,n,name,e,fin])=>{off[r]=addP(r,'off',n,{name,finish:fin||'shot'});off[r].end=e;});
   const dH=addP('dH','def',4),defs={};mates.forEach(([r],i)=>{defs[r]=addP('d'+r,'def',[8,6,9,10][i]);});
   GUARD={};mates.forEach(([r])=>GUARD[r]=defs[r]);
@@ -404,7 +404,7 @@ function buildDKick(v,T,L,M,from){
     kickL:'Der Verteidiger deines linken Flügelspielers ist dir in der Zone in den Weg gesprungen. Dadurch stand dein Mitspieler links frei für den Wurf. Pass raus!',
     kickR:'Der Verteidiger deines rechten Flügelspielers ist dir in der Zone in den Weg gesprungen. Dadurch stand dein Mitspieler rechts frei für den Wurf. Pass raus!',
     kickTop:'Der Verteidiger deines Aufbauspielers ist dir in den Weg gesprungen. Dadurch stand dein Aufbau oben frei für den Wurf. Pass raus!',
-    kickOW:'Der Verteidiger vom Flügel gegenüber ist in die Zone gerückt, um dich zu stoppen. Dadurch stand dein Mitspieler auf der anderen Seite frei. Pass raus!',
+    kickOW:`Der Verteidiger vom ${sideAdj(-s)} Flügel ist in die Zone gerückt, um dich zu stoppen. Dadurch stand dein Mitspieler auf der anderen Seite frei. Pass raus!`,
     kickK:'Der Verteidiger aus der Ecke ist dir in den Weg gesprungen. Dadurch stand dein Mitspieler in der Ecke frei für den Wurf. Pass raus!'};
   const why=WHY[v];
   return{ans,helper,fake,featured,camSide:s,why,labels:{drive:LBL_DEF.drive,shot:null},camFix:{x:cf.x,z:cf.z,dx:cd.x,dz:cd.z},
@@ -504,8 +504,8 @@ function buildGive(v,T,L,M){
 // --------- Flügel 4: Extra-Pass (nach dem Zuspiel aus dem Zug zum Korb) ---------
 function buildXPass(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),K=addP('K','off',4,{name:'Ecke'}),C=addP('C','off',5,{name:'Center',finish:'layup'});
-  const OW=M===5?addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}):null;
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),K=addP('K','off',4,{name:sideName('Ecke',s)}),C=addP('C','off',5,{name:'Center',finish:'layup'});
+  const OW=M===5?addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)}):null;
   const dH=addP('dH','def',8),dP=addP('dPG','def',6),dK=addP('dK','def',10),dC=addP('dC','def',9),dO=M===5?addP('dOW','def',7):null;
   GUARD={PG:dP,K:dK,C:dC,OW:dO};
   const hD=pt(s*rand(5.2,5.5),rand(-4.8,-4.3));setPath(H,[[0,s*5.6,-5.6],[T*.5,hD.x,hD.z]]);
@@ -588,7 +588,7 @@ function buildRimRun(v,T,L,M){
 // Der Ball kommt vom Flügel zurück zu dir nach oben. Die Abwehr steht noch auf der Seite, wo der Ball war.
 function buildSwing(v,T,L,M){
   const s=R()<.5?-1:1; // Ball kommt von Seite s, umgekehrt wird zur Seite -s
-  const H=addP('H','off',1),W1=addP('W1','off',s<0?3:2,{name:'Flügel'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'}),C=addP('C','off',5,{name:'Center',finish:v==='gap'?'shot':'layup'});
+  const H=addP('H','off',1),W1=addP('W1','off',s<0?3:2,{name:sideName('Flügel',s)}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)}),C=addP('C','off',5,{name:'Center',finish:v==='gap'?'shot':'layup'});
   const K=M===5?addP('K','off',7,{sel:false}):null;
   const dH=addP('dH','def',4),dW=addP('dW1','def',8),dO=addP('dOW','def',6),dC=addP('dC','def',9),dK=M===5?addP('dK','def',10):null;
   GUARD={W1:dW,OW:dO,C:dC};
@@ -615,7 +615,7 @@ function buildSwing(v,T,L,M){
     rule:{swing:'Steht die Abwehr auf einer Seite, spiel den Ball schnell auf die andere Seite!',gap:'Läuft ein Mitspieler in die Lücke zwischen zwei Verteidigern, spiel ihm den Ball!',drive:'Steht dein Verteidiger neben dir statt vor dir? Ab zum Korb!'}[v],
     driveNote:'Dein Verteidiger stand direkt vor dir, da war kein Weg frei.',
     notes:{shot:v==='drive'?'Dein Verteidiger stand neben dir, der Weg zum Korb war frei. Ein Korbleger ist viel sicherer als ein weiter Wurf.':'Von so weit draußen ist ein Wurf schwer, und ein Mitspieler war frei.'},
-    q:v==='swing'?{t:'Wo stand der Verteidiger vom Flügel gegenüber?',r:'dOW'}:v==='gap'?{t:'Wer war frei?',r:'C'}:null};
+    q:v==='swing'?{t:`Wo stand der Verteidiger vom ${sideAdj(-s)} Flügel?`,v:'Wo stand der Verteidiger?',r:'dOW'}:v==='gap'?{t:'Wer war frei?',r:'C'}:null};
 }
 // --------- Center 6: Flash-Cut (ohne Ball) ---------
 // Dein Flügel wird bedrängt. Ist der Platz an der Freiwurflinie frei, lauf zum Ball. Steht dort schon jemand, bleib unten und lass Platz.
@@ -655,7 +655,7 @@ function buildCFlash(v,T,L,M){
       :'An der Freiwurflinie stand schon ein Helfer. Wärst du dorthin gelaufen, hätte er den Pass abgefangen. Also unten bleiben und Platz lassen: Der Helfer hat seinen Flügel allein gelassen, und der Pass geht zu ihm.',
     rule:v==='flash'?'Ist der Platz zwischen dir und dem Ball frei, lauf ihm entgegen: Flash-Cut!':'Steht dort schon jemand, lauf nicht auch noch hin. Bleib unten und lass Platz.',
     notes:{drive:'An der Freiwurflinie stand der Helfer. Du bist direkt zu ihm gelaufen, und er hat den Pass abgefangen.',shot:'Dein Flügel war bedrängt und brauchte Hilfe. Der Platz an der Freiwurflinie war frei, aber keiner kam zum Ball.'},
-    q:v==='busy'?{t:'Wo stand der Verteidiger vom Flügel gegenüber?',r:'dOW'}:null};
+    q:v==='busy'?{t:`Wo stand der Verteidiger vom ${sideAdj(-s)} Flügel?`,v:'Wo stand der Verteidiger?',r:'dOW'}:null};
 }
 
 
@@ -666,8 +666,8 @@ function buildCFlash(v,T,L,M){
 // jemand frei: Pass raus. (Kein Doppeln: Der zweite läuft zum Ball am Ring, nicht zu dir.)
 function buildCReb(v,T,L,M){
   const s=R()<.5?-1:1; // Werfer auf Seite s, du holst den Rebound auf der anderen Seite
-  const H=addP('H','off',5),W=addP('W','off',s<0?3:2,{name:'Werfer'}),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
-  const K=M===5?addP('K','off',7,{name:'Ecke'}):null;
+  const H=addP('H','off',5),W=addP('W','off',s<0?3:2,{name:'Werfer'}),PG=addP('PG','off',1,{name:'Aufbau'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',9),dW=addP('dW','def',8),dP=addP('dPG','def',4),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,PG:dP,OW:dO,K:dK};
   // Zeitplan: Rebound bei t1; der Wurf startet so, dass der Ball etwa 0,55 s nach dem Ring bei dir ankommt
@@ -690,7 +690,7 @@ function buildCReb(v,T,L,M){
   if(v==='put'){const cand=[[dO,spot.dOW],[dP,spot.dPG]];if(dK)cand.push([dK,spot.dK]);fake=maybeFake(L,cand,homes,T);}
   const n=Math.hypot(.04,1);
   const WHY={put:'Der Ball ist zu dir abgeprallt, und dein Verteidiger stand weit weg in der Mitte. Zwischen dir und dem Korb war niemand: Geh sofort wieder hoch und mach den Korbleger!',
-    kickO:'Dein Verteidiger stand zwischen dir und dem Korb, und der Verteidiger vom Flügel gegenüber ist zum Rebound unter den Korb gelaufen. Unter dem Korb war es zu voll, aber draußen war dein Mitspieler frei.',
+    kickO:`Dein Verteidiger stand zwischen dir und dem Korb, und der Verteidiger vom ${sideAdj(-s)} Flügel ist zum Rebound unter den Korb gelaufen. Unter dem Korb war es zu voll, aber draußen war dein Mitspieler frei.`,
     kickP:'Dein Verteidiger stand zwischen dir und dem Korb, und der Verteidiger vom Aufbau ist zum Rebound unter den Korb gelaufen. Unter dem Korb war es zu voll, aber oben war dein Aufbauspieler frei.',
     kickK:'Dein Verteidiger stand zwischen dir und dem Korb, und der Verteidiger aus der Ecke ist zum Rebound unter den Korb gelaufen. Unter dem Korb war es zu voll, aber in der Ecke war dein Mitspieler frei.'};
   return{ans:{put:'drive',kickO:'pass:OW',kickP:'pass:PG',kickK:'pass:K'}[v],helper:v==='put'?null:'dH',fake,hold:true,rel:crash?[crash]:[],
@@ -706,7 +706,7 @@ function buildCReb(v,T,L,M){
 // Kommt keiner, Korbleger. Springt dir der Verteidiger eines Läufers in den Weg, ist sein Läufer frei.
 function buildCRun(v,T,L,M){
   const s=R()<.5?-1:1;
-  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:'Läufer',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Läufer gegenüber',finish:'layup'});
+  const H=addP('H','off',5),PG=addP('PG','off',1,{sel:false}),W=addP('W','off',s<0?3:2,{name:sideName('Läufer',s),finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Läufer',-s),finish:'layup'});
   const K=M===5?addP('K','off',7,{sel:false}):null;
   const dH=addP('dH','def',9),dP=addP('dPG','def',4),dW=addP('dW','def',8),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   if(K){K.trail=true;dK.trail=true;}
@@ -726,8 +726,8 @@ function buildCRun(v,T,L,M){
   if(v==='lay'&&L>=2&&R()<(L===3?.7:.45)){fake=true;const[D,h,g]=R()<.5?[dW,hW,s]:[dO,hO,-s],l=lane(g),a=pt(D.path[0][1],D.path[0][2]);
     setPath(D,[[0,a.x,a.z],[T*.5,lerp(a.x,h.x,.6),lerp(a.z,h.z,.6)],[T*.75,lerp(h.x,l.x,.55),lerp(h.z,l.z,.55)],[T,h.x,h.z]]);}
   const WHY={lay:'Du hast den Ball im Lauf bekommen, und die Verteidiger sind bei deinen Läufern geblieben. Vor dir war niemand: Mach den Korbleger!',
-    helpW:'Der Verteidiger von deinem Läufer ist dir in den Weg gesprungen. Dadurch war dein Läufer frei.',
-    helpO:'Der Verteidiger von deinem Läufer gegenüber ist dir in den Weg gesprungen. Dadurch war dein Läufer auf der anderen Seite frei.'};
+    helpW:`Der Verteidiger von deinem ${sideAdj(s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(s,'er')} Läufer frei.`,
+    helpO:`Der Verteidiger von deinem ${sideAdj(-s)} Läufer ist dir in den Weg gesprungen. Dadurch war dein ${sideAdj(-s,'er')} Läufer frei.`};
   return{ans:{lay:'drive',helpW:'pass:W',helpO:'pass:OW'}[v],helper,fake,feed:{from:'PG',t0:T*.36,t1:T*.66},camSide:-s,
     prompt:'Rim Run! Du hast den Ball. Was machst du?',why:WHY[v],
     rule:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
@@ -837,7 +837,7 @@ function buildP2on1(v,T,L,M){
 // der Center passt zu dir zurück. fly: Dein Verteidiger kommt angerannt → vorbeiziehen. shot: Er bleibt in der Zone → werfen.
 function buildPBack(v,T,L,M){
   const s=R()<.5?-1:1,fly=v==='fly';
-  const H=addP('H','off',1),C=addP('C','off',5,{sel:false}),W=addP('W','off',s<0?2:3,{name:'Flügel gegenüber'}),O=addP('O','off',4,{sel:false});
+  const H=addP('H','off',1),C=addP('C','off',5,{sel:false}),W=addP('W','off',s<0?2:3,{name:sideName('Flügel',-s)}),O=addP('O','off',4,{sel:false});
   const K=M===5?addP('K','off',7,{sel:false,pos:2}):null;
   const dH=addP('dH','def',4),dC=addP('dC','def',9),dW=addP('dW','def',8),dO=addP('dO','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW};
@@ -861,7 +861,7 @@ function buildPBack(v,T,L,M){
     rule:fly?'Kommt dein Verteidiger angerannt und keiner ist frei? Zieh an ihm vorbei!':'Ist dein Verteidiger beim Fangen weit weg? Dann wirf!',
     driveNote:'Dein Verteidiger stand noch in der Zone. Dort hätte er auf dich gewartet.',
     shotNote:fly?'Dein Verteidiger kam mit Schwung angerannt. Der Wurf wäre gestört worden.':null,
-    notes:{pass:'Dein Flügel gegenüber war gedeckt. Du selbst hattest die bessere Chance.'}};
+    notes:{pass:`Dein Mitspieler am ${sideAdj(-s)} Flügel war gedeckt. Du selbst hattest die bessere Chance.`}};
 }
 
 // ================= AUFBAU: EINWURF =================
@@ -870,13 +870,13 @@ function buildPBack(v,T,L,M){
 // come: Flügel läuft erst zum Korb und kommt dann zum Ball, sein Verteidiger ist hinter ihm → Pass zum Flügel.
 // back: Der Verteidiger stellt den Passweg zu, der Flügel läuft hinter seinem Rücken zum Korb → Pass in den Lauf.
 // post: Der Center kommt von der anderen Seite ans Brett, sein Verteidiger bleibt hinter ihm → Pass ans Brett.
-// safe: Flügel und Center sind zugestellt, der Flügel gegenüber kommt hoch zum Ball → Pass zu ihm.
+// safe: Flügel und Center sind zugestellt, der Flügel auf der anderen Seite kommt hoch zum Ball → Pass zu ihm.
 // Kamera: Hinter der Seitenlinie stehen Banden und Tribünen, deshalb fest an der Seitenlinie mit Blick Richtung Grundlinie.
 function buildInbound(v,T,L,M){
   const s=R()<.5?-1:1,cut=v==='back',post=v==='post',safe=v==='safe';
-  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:'Flügel',finish:cut?'layup':'shot'}),C=addP('C','off',5,{name:'Center',finish:'layup'}),
-    OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
-  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s),finish:cut?'layup':'shot'}),C=addP('C','off',5,{name:'Center',finish:'layup'}),
+    OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',4),dW=addP('dW','def',8),dC=addP('dC','def',9),dO=addP('dOW','def',6),dK=M===5?addP('dK','def',10):null;
   GUARD={W:dW,C:dC,OW:dO,K:dK};
   const zI=rand(-5.1,-4.7),B=pt(s*7.75,zI);
@@ -892,13 +892,13 @@ function buildInbound(v,T,L,M){
     setPath(dW,[[0,w0.x-s*.4,w0.z+.9],[T*.45,d1.x,d1.z],[T*.7,d1.x-s*.1,d1.z],[T,lerp(d1.x,wE.x,.3),lerp(d1.z,wE.z,.3)]]);} // stellt zu und dreht sich zu spät um
   else{const w=safe?pt(s*rand(5.3,5.5),zI+rand(2.5,2.7)):pt(s*rand(5.3,5.6),zI-rand(1.5,1.8)),d=denyOf(w,B,.95); // bei „safe“ tief, damit sein Verteidiger nicht im Passweg nach oben steht
     setPath(W,[[0,w.x-s*.5,w.z-.6],[T*.6,w.x,w.z]]);setPath(dW,[[0,w.x-s*.9,w.z],[T*.6,d.x,d.z]]);} // Passweg zugestellt
-  // Center: sonst am Block gegenüber, sein Verteidiger vor ihm; bei „post“ kommt er ans Brett auf deiner Seite
+  // Center: sonst am Block auf der anderen Seite, sein Verteidiger vor ihm; bei „post“ kommt er ans Brett auf deiner Seite
   const c0=pt(-s*rand(1.6,1.9),rand(-1.1,-.8));
   if(post){const cE=pt(s*rand(2.5,2.8),rand(-1.6,-1.3)),[u0,u1]=unitV(cE.x-B.x,cE.z-B.z);
     setPath(C,[[0,c0.x,c0.z],[T*.25,c0.x,c0.z],[T*.85,cE.x,cE.z]]);
     setPath(dC,[[0,c0.x+s*.6,c0.z-.5],[T*.3,c0.x+s*.6,c0.z-.5],[T,cE.x+u0*.8,cE.z+u1*.8]]);} // läuft hinter ihm her
   else{const [u0,u1]=unitV(B.x-c0.x,B.z-c0.z);setPath(C,[[0,c0.x,c0.z-.3],[T*.5,c0.x,c0.z]]);setPath(dC,[[0,c0.x+u0*.5,c0.z+u1*.5],[T*.5,c0.x+u0*.75,c0.z+u1*.75]]);}
-  // Flügel gegenüber: sonst weit weg auf der anderen Seite; bei „safe“ kommt er hoch zum Ball, sein Verteidiger bleibt in der Mitte
+  // Flügel auf der anderen Seite: sonst weit weg auf der anderen Seite; bei „safe“ kommt er hoch zum Ball, sein Verteidiger bleibt in der Mitte
   const o0=pt(-s*rand(5.2,5.6),rand(-5.4,-4.6)),hO=homeOf(o0,1.4,B);
   if(safe){const oE=pt(s*rand(2.4,2.8),rand(-7.4,-7.0));
     setPath(OW,[[0,o0.x,o0.z],[T*.3,o0.x+s*.3,o0.z+.3],[T*.95,oE.x,oE.z]]);setPath(dO,[[0,hO.x,hO.z],[T*.5,hO.x+s*.4,hO.z],[T,lerp(hO.x,oE.x,.3),lerp(hO.z,oE.z,.3)+.6]]);}
@@ -933,8 +933,8 @@ function buildInbound(v,T,L,M){
 // dessen Verteidiger in der Mitte hilft. sag: Dein Verteidiger sinkt in den Passweg zum Center → du bist frei, wirf.
 function buildWPost(v,T,L,M){
   const s=R()<.5?-1:1,behind=v==='behind',front=v==='front',sag=v==='sag';
-  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),C=addP('C','off',5,{name:'Center am Brett',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:'Flügel gegenüber'});
-  const K=M===5?addP('K','off',7,{name:'Ecke gegenüber'}):null;
+  const H=addP('H','off',s<0?3:2),PG=addP('PG','off',1,{name:'Aufbau'}),C=addP('C','off',5,{name:'Center am Brett',finish:'layup'}),OW=addP('OW','off',s<0?2:3,{name:sideName('Flügel',-s)});
+  const K=M===5?addP('K','off',7,{name:sideName('Ecke',-s)}):null;
   const dH=addP('dH','def',4),dP=addP('dPG','def',6),dC=addP('dC','def',9),dO=addP('dOW','def',8),dK=M===5?addP('dK','def',10):null;
   GUARD={PG:dP,C:dC,OW:dO,K:dK};
   const hD=pt(s*rand(5.1,5.4),rand(-4.6,-4.2));setPath(H,[[0,s*5.9,-6.8],[T*.3,s*4.9,-3.6],[T*.6,hD.x,hD.z]]); // V-Schnitt, dann fangen
