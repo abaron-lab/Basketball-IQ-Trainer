@@ -53,7 +53,7 @@ function buildDPass(v,T,L,M5){
 }
 // --------- Abwehr 3: Zwei Pässe entfernt (Helfer) ---------
 function buildDHelp(v,T,L,M5){
-  const s=R()<.5?-1:1,corner=v==='corner',top=v==='top'; // top: Ball in der Ecke gegenüber, Gegenspieler oben
+  const s=R()<.5?-1:1,corner=v==='corner',top=v==='top'; // top: Ball in der Ecke auf der anderen Seite, Gegenspieler oben
   const H=addP('H','def',5),Mp=addP('M','off',top?1:corner?4:(s<0?3:2),{sel:false}),B=addP('B','off',top?4:corner?(s<0?3:2):1,{sel:false}),dB=addP('dB','def',6);
   const m=top?pt(s*rand(2.8,3.2),rand(-7.8,-7.3)):corner?pt(s*rand(6.4,6.8),rand(.0,.5)):pt(s*rand(5.3,5.7),rand(-4.8,-4.2)),b=top?pt(-s*rand(6.4,6.7),rand(.0,.4)):pt(-s*rand(5.0,5.4),rand(-5.0,-4.4));
   setPath(Mp,[[0,m.x,m.z-1.2],[T*.6,m.x,m.z]]);setPath(B,top?[[0,-s*5.2,-5.0],[T*.75,b.x,b.z]]:[[0,-s*1.6,-8.6],[T*.75,b.x,b.z]]);
@@ -111,7 +111,7 @@ function buildDRotBase(T,L,M5){
 }
 // --------- Abwehr 5: Zurück zum Gegenspieler (Close-out) ---------
 function buildDClose(v,T,L,M5){
-  const s=R()<.5?-1:1,corner=v==='corner',top=v==='top'; // top: Gegenspieler oben, der Ball kommt vom Flügel gegenüber
+  const s=R()<.5?-1:1,corner=v==='corner',top=v==='top'; // top: Gegenspieler oben, der Ball kommt vom Flügel auf der anderen Seite
   const H=addP('H','def',5),Mp=addP('M','off',top?1:corner?4:(s<0?3:2),{sel:false}),B=addP('B','off',top?(s<0?2:3):corner?(s<0?3:2):1,{sel:false}),dB=addP('dB','def',6);
   const m=top?pt(s*rand(.6,1.0),rand(-8.6,-8.1)):corner?pt(s*rand(6.4,6.8),rand(.0,.4)):pt(s*rand(5.2,5.6),rand(-5.0,-4.4));
   const b=top?pt(-s*rand(5.0,5.4),rand(-5.0,-4.4)):corner?pt(s*rand(4.6,5.0),rand(-6.6,-6.0)):pt(-s*rand(.4,.9),rand(-8.4,-7.8));
@@ -269,7 +269,7 @@ function buildDTwo(v,T,L,M5){
 // --------- Abwehr 10: Ausblocken (Defensiv-Rebound) ---------
 // Der Ballführer wirft, im Entscheidungsmoment ist der Ball in der Luft (shotUp). Richtig: den eigenen Gegenspieler suchen,
 // zwischen ihn und den Korb stellen (ausblocken), dann den Ball holen. Falsch: nur zum Ball schauen oder zum Werfer laufen.
-// wing: Gegenspieler am Flügel gegenüber läuft zum Korb (du bist Helfer). post: Gegenspieler ist der Center am Brett.
+// wing: Gegenspieler am Flügel auf der anderen Seite läuft zum Korb (du bist Helfer). post: Gegenspieler ist der Center am Brett.
 // top: Gegenspieler oben, der lange Rebound springt bis zur Freiwurflinie.
 function buildDBox(v,T,L,M5){
   const s=R()<.5?-1:1,post=v==='post',top=v==='top'; // Werfer auf Seite s
@@ -297,7 +297,7 @@ function buildDBox(v,T,L,M5){
     prompt:'Der Ball fliegt zum Korb! Wo stellst du dich hin?',
     why:post?'Der Werfer hat geworfen, und dein Gegenspieler steht direkt am Brett. Dreh dich zu ihm, stell dich zwischen ihn und den Korb und halt ihn mit dem Rücken weg. Dann holst du den Ball.'
       :top?'Der Werfer hat geworfen, und dein Gegenspieler ist von oben zum Korb gelaufen. Lange Würfe springen weit ab. Stell dich ihm vor der Freiwurflinie in den Weg, dann holst du den Ball.'
-      :'Der Werfer hat geworfen, und dein Gegenspieler ist vom Flügel gegenüber zum Korb gelaufen. Fehlwürfe springen oft auf diese Seite. Stell dich zwischen ihn und den Korb, dann holst du den Ball.',
+      :`Der Werfer hat geworfen, und dein Gegenspieler ist vom ${sideAdj(-s)} Flügel zum Korb gelaufen. Fehlwürfe springen oft auf diese Seite. Stell dich zwischen ihn und den Korb, dann holst du den Ball.`,
     rule:'Wurf! Such deinen Gegenspieler, stell dich zwischen ihn und den Korb, dann hol den Ball.'});
 }
 // --------- Abwehr 11: Dribbling beendet ---------
@@ -334,7 +334,7 @@ function buildDPick(v,T,L,M5){
 // --------- Abwehr 12: Gegenspieler läuft zum Ball (Flash-Cut verteidigen) ---------
 // Du bist Helfer, zwei Pässe vom Ball weg. Dein Gegenspieler läuft zum Ball. Geh mit und bleib auf der Ballseite.
 // high: Er kommt von unten hoch zur Freiwurflinie (Flash-Cut), noch weit weg vom Korb: zwischen ihn und den Ball, Hand im Passweg.
-// mid: Er läuft vom Flügel gegenüber quer durch die Zone zum Brett auf der Ballseite. Gefragt wird mitten im Schnitt:
+// mid: Er läuft vom Flügel auf der anderen Seite quer durch die Zone zum Brett auf der Ballseite. Gefragt wird mitten im Schnitt:
 // Stell dich ihm in den Weg, bevor er am Brett ist (nie einen Schnitt von der Gegenseite frei durch die Zone lassen).
 // Steht er erst einmal am Brett, liegen Ball, er und der Korb auf einer Linie, und es gibt nur noch knifflige Lösungen (¾-Deny).
 function buildDFlash(v,T,L,M5){

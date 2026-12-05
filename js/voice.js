@@ -12,7 +12,7 @@ const VOICE={
   look:'Schau noch mal genau hin.',time:'Die Zeit ist um.',
   q_free:'Wer war frei?',q_help:'Wer hat ausgeholfen?',q_def:'Wo stand dein Verteidiger?',q_opp:'Wo stand dein Gegenspieler?',
   q_opp2:'Wo war dein Gegenspieler?',q_ball:'Wo war der Ball?',q_bh:'Wo war der Ballführer?',q_had:'Wer hatte den Ball?',
-  q_thedef:'Wo stand der Verteidiger?',q_dow:'Wo stand der Verteidiger vom Flügel gegenüber?',
+  q_thedef:'Wo stand der Verteidiger?',
   q_thru:'Wer war durch?',q_pass:'Wohin ging der Pass?',q_safe:'Wer sicherte schon euren Korb?',
   tap:'Tippe auf der Karte auf den richtigen Punkt.',nudge:'Erst die Frage beantworten: Tippe auf der Karte auf einen Spieler.',
   nudge2:'Tippe direkt auf einen Spieler.',
