@@ -605,7 +605,7 @@ function toMenu(){hush();
   if(G.first){G.first=false;G.rounds=10;}
   tape(false);G.phase='menu';G.timers=[];renderStrip();endCam();G.ts=1;G.slowT=0;['summary','feedback','hud','bottom'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');clearBubbles();$('vig').classList.remove('on');refreshBest();demo();drawBoard();}
 $('nextBtn').onclick=()=>{if(G.quiz)return quizNudge();$('feedback').classList.add('hidden');if(G.round<G.rounds)startRound();else if(kickComparison)toMenu();else showSummary();};
-$('replayBtn').onclick=()=>{if(G.quiz)return quizNudge();$('feedback').classList.add('hidden');const sc=G.sc;G.sc=buildScenario(sc.seed,sc.play,sc.variant);G.replay=true;beginApproach();showBanner('Wiederholung','Achte auf die Verteidiger');};
+$('replayBtn').onclick=()=>{if(G.quiz)return quizNudge();$('feedback').classList.add('hidden');const sc=G.sc;G.sc=sc.chainOf?replayFollow(sc):buildScenario(sc.seed,sc.play,sc.variant);G.replay=true;beginApproach();showBanner('Wiederholung','Achte auf die Verteidiger');};
 const mb=$('muteBtn'),mbI=()=>mb.innerHTML=svgI(muted?'mute':'sound');mbI();mb.onclick=()=>{muted=!muted;store.set('pgt_mute',muted?'1':'0');mbI();ac();};
 // Sprache an/aus: in der Kopfzeile und im Fragekasten der Auswertung (auf dem Handy verdeckt die Auswertung die Kopfzeile)
 const vbs=[$('voiceBtn'),$('fbVoice')],vbI=()=>vbs.forEach(b=>{b.innerHTML=svgI(voiceOn?'voice':'voiceoff');b.classList.toggle('off',!voiceOn);});vbI();

@@ -28,6 +28,11 @@ window.poseP=function(p,dt){op(p,dt);const S=window.__MT.cur;if(!S||dt<=0||__G.p
   const held=ball.owner===p&&ball.hold&&!ball.pass&&!(p.act&&/catch|shoot|layup|pass/.test(p.act.k));
   if(held&&v>2.5){st.run+=dt;st.runMax=Math.max(st.runMax,v);}};})()'''
 
+# Wählt die richtige oder eine falsche Antwort und löst sie aus
+CHOOSE = '''w=>{const sc=__G.sc,o=sc.spots?sc.spots.map(s=>'spot:'+s.id):
+    ['drive','shot'].filter(k=>sc.labels[k]).concat(__players().filter(p=>p.sel).map(p=>'pass:'+p.role));
+  const c=w==='richtig'?sc.ans:o.find(x=>x!==sc.ans)||sc.ans;resolve(c);return c;}'''
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -65,9 +70,12 @@ async def run(a):
             await pg.click('#noLimit')
             await pg.click('#age .lvb[data-age="U12"]')
             await pg.click(f'#lvl .lvb[data-l="{lv}"]')
+            await pg.evaluate('window.__chain=1')  # zweite Entscheidung immer, wo sie passt (nur Mittel/Profi)
             items = await pg.evaluate('''p=>{const o=[];playsOf(p).forEach(k=>{const vs=new Set();
               [4,5].forEach(m=>[1,2,3].forEach(l=>PLAYS[k].vars(m,l).forEach(v=>vs.add(v))));
-              vs.forEach(v=>{o.push([k,v,'richtig']);o.push([k,v,'falsch']);});});return o;}''', pos)
+              vs.forEach(v=>{o.push([k,v,'richtig']);o.push([k,v,'falsch']);o.push([k,v,'zweite']);});});return o;}''', pos)
+            if lv == '1':
+                items = [x for x in items if x[2] != 'zweite']
             await pg.evaluate('b=>{window.__bag=b.map(x=>[x[0],x[1]])}', items)
             await pg.evaluate(f'window.__G.rounds={len(items)}')
             await pg.click('#startBtn')
@@ -75,9 +83,11 @@ async def run(a):
                 await pg.wait_for_function('__G.phase==="approach"||__G.phase==="decide"', polling=100)
                 await pg.evaluate('__MT.cur={}')
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="approach",30)')
-                pick = await pg.evaluate('''w=>{const sc=__G.sc,o=sc.spots?sc.spots.map(s=>'spot:'+s.id):
-                    ['drive','shot'].filter(k=>sc.labels[k]).concat(__players().filter(p=>p.sel).map(p=>'pass:'+p.role));
-                  const c=w==='richtig'?sc.ans:o.find(x=>x!==sc.ans)||sc.ans;resolve(c);return c;}''', how)
+                pick = await pg.evaluate(CHOOSE, 'richtig' if how == 'zweite' else how)
+                # Zweite Entscheidung (Mittel/Profi, mit __chain=1 immer, wo sie passt): ebenso richtig bzw. falsch wählen
+                while await pg.evaluate('__G.phase==="approach" && !!__G.sc.chainOf'):
+                    await pg.evaluate('__ffUntil(()=>__G.phase!=="approach",30)')
+                    pick += ' → ' + await pg.evaluate(CHOOSE, 'falsch' if how == 'zweite' else how)
                 await pg.evaluate('__ffUntil(()=>__G.phase!=="outcome",30)')
                 res = await pg.evaluate('__MT.cur')
                 for role, s in res.items():

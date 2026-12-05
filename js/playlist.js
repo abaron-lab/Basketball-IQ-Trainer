@@ -130,6 +130,10 @@ function buildScenario(seed,play,variant){
   spaceStartingPositions();
   const owner=info.feed?role(info.feed.from):info.ballAt?role(info.ballAt):Hd;
   ball.pass=null;ball.owner=owner;ball.hold=!!info.hold;ball.fl=null;owner.drib=0;
+  return frameScenario(info,T,seed,play,variant,owner);
+}
+// Kamera-Rahmen und Pass-Tasten für den Entscheidungsmoment (auch für die zweite Entscheidung, js/follow.js)
+function frameScenario(info,T,seed,play,variant,owner){
   // Kamera-Rahmen für den Entscheidungsmoment
   const end=p=>{const l=p.path[p.path.length-1];return pt(l[1],l[2]);};
   let he=end(Hd),dl=Math.hypot(he.x,he.z),dir;

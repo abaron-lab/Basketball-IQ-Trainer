@@ -81,8 +81,8 @@ Aushelfen nach einem Durchbruch ist auch im Minibasketball erlaubt und gilt nich
 Die Stufen unterscheiden sich nicht nur in der Zeit bis zur Entscheidung. Ab Mittel werden die Situationen selbst schwerer zu lesen. Die Antworten und Merksätze bleiben dieselben, es gelten weiter die DBB-Grundsätze (keine Blöcke, kein Doppeln, einfache Reads).
 
 - **Anfänger:** Die Situation ist eindeutig. Wer frei ist oder wo die Lücke ist, sieht man früh. Das erste Training (5 Runden nach dem Willkommen) spielt immer auf Anfänger.
-- **Mittel:** Weniger Zeit und etwas versteckter: Verteidiger bewegen sich später, manchmal täuschen sie, und in jeder zweiten Runde sieht ein zweiter Mitspieler halb frei aus.
-- **Profi:** Noch weniger Zeit, die Verteidiger bewegen sich ganz spät, fast immer gibt es einen halb freien Mitspieler und öfter Täuschungen. Varianten, in denen „Zum Korb“ stimmt, kommen nur halb so oft. In der Abwehr ist dein Gegenspieler nur am Anfang türkis markiert, danach musst du ihn selbst im Blick behalten.
+- **Mittel:** Weniger Zeit und etwas versteckter: Verteidiger bewegen sich später, manchmal täuschen sie, und in jeder zweiten Runde sieht ein zweiter Mitspieler halb frei aus. Ab und zu folgt eine zweite Entscheidung (siehe unten).
+- **Profi:** Noch weniger Zeit, die Verteidiger bewegen sich ganz spät, fast immer gibt es einen halb freien Mitspieler und öfter Täuschungen. Öfter folgt eine zweite Entscheidung. Varianten, in denen „Zum Korb“ stimmt, kommen nur halb so oft. In der Abwehr ist dein Gegenspieler nur am Anfang türkis markiert, danach musst du ihn selbst im Blick behalten.
 
 Was das genau heißt:
 
@@ -142,6 +142,18 @@ Was das genau heißt:
 | Abwehr | Einwurf verteidigen | 3,4 / 3,0 / 2,6 | S | M |
 
 Auf Profi sind die Zeiten kürzer **und** alles aus der Spalte „Ab Mittel“ kommt stärker bzw. öfter.
+
+### Zweite Entscheidung (Mittel und Profi)
+
+Auf Mittel kommt ab und zu, auf Profi öfter (aber nicht immer) direkt nach einer richtigen Wahl eine zweite Entscheidung. Die Szene läuft ohne Unterbrechung weiter, der Hinweis „Weiter geht's!“ kündigt sie an. Nur wenn beide richtig sind, ist die Runde richtig (ein Ergebnis). War die erste Wahl nicht richtig, gibt es keine zweite. Anfänger hat immer nur eine Entscheidung.
+
+| Nach … | Zweite Entscheidung | Merksatz |
+|---|---|---|
+| „Zum Korb“ (Angriff mit Ball, noch weit genug vom Korb) | Du ziehst weiter. Springt dir ein Verteidiger in den Weg, pass zu dem, den er allein lässt. Sonst Korbleger (auf Profi täuscht manchmal einer an) | wie „Durchbruch & Kick-out“ |
+| einem Pass (Angriff, dein Verteidiger ist bei dir) | Der Fänger wird gedeckt. Schaut dein Verteidiger zum Ball: zum Korb schneiden. Bleibt er zwischen dir und dem Korb: Platz machen | wie „Pass und geh“ |
+| einer Position in der Abwehr (Gegenspieler mit Ball, Ein Pass entfernt, Zwei Pässe entfernt, Zurück zum Gegenspieler, Mitgehen beim Pass) | Der Ball wandert weiter. Einen Pass weg: Hand in den Passweg. Zwei Pässe weg: Helfer in der Zone | wie „Mitgehen beim Pass“ |
+
+In der Auswertung steht dann „2. Entscheidung“ hinter dem Spielzug. „Nochmal“ zeigt die zweite Entscheidung noch einmal.
 
 ## Die Position Abwehr
 

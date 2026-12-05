@@ -82,6 +82,8 @@ function makeBag(){
 function startRound(){hush();
   G.round++;G.replay=false;
   const[p,v]=G.bag[G.round-1];G.sc=buildScenario(kickComparison?4173:(Math.random()*1e9)|0,p,v);
+  // Zweite Entscheidung (js/follow.js): nur auf Mittel und Profi, und nur in einem Teil der Runden
+  {const c=window.__chain??FOLLOW_P[G.level-1];G.sc.chainWanted=!kickComparison&&G.level>=2&&Math.random()<c;}
   beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
 }
 function beginApproach(){
@@ -117,17 +119,30 @@ function resolve(choice){
   if(G.phase!=='decide')return;
   const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
-  tape(false);G.phase='outcome';G.t=0;G.timers=[];G.choice=choice;
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
+  // Richtig, und es geht weiter: zweite Entscheidung ohne Auswertung dazwischen. Gezählt wird erst am Ende.
+  const kind=ok&&!G.replay&&sc.chainWanted?followKind(sc):null;
+  if(kind){vib(25);ptsPop('Richtig!');startFollow(kind,rt);return;}
+  tape(false);G.phase='outcome';G.t=0;G.timers=[];G.choice=choice;
   if(!G.replay){let pts=0;
     if(ok){const bonus=G.noLimit?0:Math.round(50*clamp(1-rt/G.win,0,1));pts=Math.round((100+bonus)*(1+.1*Math.min(G.streak,5)));G.score+=pts;G.streak++;G.bestStreak=Math.max(G.bestStreak,G.streak);}
     else G.streak=0;
-    const off=!!sc.outcome&&!sc.onBall,lz=lzOf(sc.play,sc.variant,sc.ans,off),lz2=lz2Of(sc,choice,lz,off);
-    G.results.push({play:sc.play,ans:sc.ans,choice,ok,rt:choice?rt:null,pts,off:off&&!sc.def,def:!!sc.def,lz,lz2});updateHud();
+    const off=!!sc.outcome&&!sc.onBall,lz=sc.lz||lzOf(sc.play,sc.variant,sc.ans,off),lz2=lz2Of(sc,choice,lz,off);
+    G.results.push({play:sc.play,ans:sc.ans,choice,ok,rt:choice?rt:null,pts,off:off&&!sc.def,def:!!sc.def,lz,lz2,two:!!sc.chainOf});updateHud();
     if(ok){vib(25);ptsPop('+'+pts);}else vib([40,60,40]);}
   animateOutcome(choice,ok);
 }
+// Zweite Entscheidung starten: Die Szene läuft aus der Entscheidungsstellung weiter, ohne Schnitt und ohne Auswertung.
+function startFollow(kind,rt){
+  const base=G.sc;G.sc=makeFollow(base,kind,(base.seed*7+13)>>>0);G.sc.rt1=rt;
+  continueApproach();showBanner('Weiter geht\'s!','Noch eine Entscheidung');}
+function continueApproach(){
+  tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
+  computeFit();
+  buildButtons();setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
+  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
+  updateHud();}
 function nearestDef(x,z,excl){let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def'||p===excl)return;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;b=p;}});return b;}
 function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.helper);
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
@@ -253,7 +268,7 @@ function showFeedback(){
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
   $('fbTitle').textContent=ok?'Richtig!':ch===null?'Die Zeit ist um':'Schau noch mal hin';
   // Reaktionszeit nur bei richtiger Wahl: Nach einer falschen Wahl hilft sie nicht und verleitet eher zum schnellen Raten.
-  $('fbPlay').textContent=PLAYS[sc.play].name+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
+  $('fbPlay').textContent=PLAYS[sc.play].name+(sc.chainOf?' · 2. Entscheidung':'')+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
   const pts=!G.replay&&r&&r.pts;$('fbPts').textContent=pts?'+'+r.pts:'';$('fbPts').classList.toggle('hidden',!pts);
   // Weniger ist mehr (DBB: wenig reden, viel spielen): eine Zeile Wahl → Lösung, ein Erklärsatz, der Merksatz.
   // Alles Weitere steckt unter „Warum?“ (#fbMore), die Legende hinter „Was bedeuten die Farben?“.
