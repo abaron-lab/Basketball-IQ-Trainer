@@ -15,10 +15,15 @@ function camPose(hx,hz,dx,dz){
   // dem Korb bei z ≈ 5,2. Liegt die Kamera außerhalb von CAM_BOX, rückt sie auf der Linie zum Spieler heran und
   // geht dafür etwas höher (bis CAM_BOX.y), damit der Überblick bleibt (z. B. Ecke: Blick quer über das Feld).
   const ox=-dx*CP.back+rx*side,oz=-dz*CP.back+rz*side,k=camInside(hx,hz,ox,oz);
-  return{pos:[hx+ox*k,Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),hz+oz*k],
+  return{pos:[hx+ox*k,Math.min(Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),camTop()),hz+oz*k],
     look:[hx+dx*CP.look+rx*side*.4,CP.lookY,hz+dz*CP.look+rz*side*.4]};
 }
 const CAM_BOX={x:9.6,zMin:-27.8,zMax:5,y:6.4}; // y: höchstens so hoch beim Heranrücken, das Dach der Vereinshalle liegt bei 7,6 m
+// Höchste Kamera: In der Vereinshalle hängen die Leimholzbinder bis 6,74 m herunter, darüber liegt das Dach.
+// Ohne Grenze stieg die Kamera im Hochformat (computeFit hebt sie um bis zu 4 m an) in die Decke.
+// Die Arena hat keine geschlossene Decke über dem Feld.
+const CAM_TOP_CLUB=6.4;
+function camTop(){return clubHallVisible?CAM_TOP_CLUB:Infinity;}
 // Größter Anteil k (0–1) des Versatzes (ox, oz) ab (hx, hz), bei dem die Kamera noch in CAM_BOX steht.
 function camInside(hx,hz,ox,oz){let k=1;
   if(ox)k=Math.min(k,((ox>0?CAM_BOX.x:-CAM_BOX.x)-hx)/ox);
@@ -50,7 +55,7 @@ function computeFit(){
   // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,
   // (höchstens 4 m), bis die Spieler den Platz zwischen Kopfzeile und Tasten besser füllen: Die Figuren bleiben fast gleich groß,
   // aber die Abstände in die Tiefe (wer wo steht, wohin er läuft) werden größer.
-  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=h0+lerp(0,4,t);let bh=h0;
+  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=Math.min(h0+lerp(0,4,t),Math.max(h0,camTop()));let bh=h0;
     for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){CP.h=h;CP.back=b0+(h-h0)*.25;const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
     CP.h=bh;CP.back=b0+(bh-h0)*.25;}
   const{mnx,mxx,mny,mxy,f}=m;

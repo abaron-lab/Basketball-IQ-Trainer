@@ -27,19 +27,25 @@ CHECK = """() => {
   ray.camera = cam;  // Sprites (Lichter) brauchen eine Kamera, zählen aber nicht als Wand
   const keep = {level: G.level, mode: G.mode, CP: {...CP}};
   // Wie computeFit(): t = 0 Querformat, t = 1 Hochformat
-  const formats = [0, 1].map(t => ({h: lerp(2.6, 6.2, t), back: lerp(4.8, 8.0, t), look: lerp(7, 4, t), side: lerp(.85, .6, t)}));
+  const formats = [0, 1].map(t => ({h: lerp(2.6, 6.2, t), back: lerp(4.8, 8.0, t), look: lerp(7, 4, t), side: lerp(.85, .6, t), label: t ? 'hoch' : 'quer'}));
+  // Hochformat mit größter Anhebung aus computeFit() (+4 m, back +1 m); in der Vereinshalle begrenzt camTop() die Höhe
+  formats.push({...formats[1], h: formats[1].h + 4, back: formats[1].back + 1, label: 'hoch angehoben'});
+  const keepClub = clubHallVisible;
   let poses = 0;
   const check = (where, hx, hz, dx, dz, px, pz) => {
-    for (const f of formats) {
-      Object.assign(CP, f);
+    for (const f of formats) for (const h of halls) {
+      const {label, ...cp} = f;
+      Object.assign(CP, cp);
+      clubHallVisible = h === clubHall;  // camTop() hängt von der Halle ab
       const {pos} = camPose(hx, hz, dx, dz);
       poses++;
       const out = Math.abs(pos[0]) > CAM_BOX.x + 1e-6 || pos[2] < CAM_BOX.zMin - 1e-6 || pos[2] > CAM_BOX.zMax + 1e-6;
-      // Sichtlinie: vom eigenen Spieler (Brusthöhe) zur Kamera
+      // Sichtlinie: vom eigenen Spieler (Brusthöhe) zur Kamera, plus 0,3 m darüber hinaus (Nahebene, Bildrand)
       from.copy(V(px, 1.4, pz)); to.copy(V(...pos));
-      const len = from.distanceTo(to); ray.set(from, to.clone().sub(from).normalize()); ray.far = len;
-      let hit = null; for (const h of halls) { const v = h.visible; h.visible = true; const r = ray.intersectObject(h, true).find(i => i.object.isMesh && !i.object.material.transparent); h.visible = v; if (r && !hit) hit = {name: (r.object.name || r.object.parent?.name || '?') + ' in ' + (h === clubHall ? 'Vereinshalle' : 'Arena')}; }
-      if (out || hit) bad.push(`${where} ${f.h < 4 ? 'quer' : 'hoch'} Kamera (${pos[0].toFixed(1)}, ${pos[2].toFixed(1)})${hit ? ' Sicht blockiert: ' + hit.name : ''}`);
+      const len = from.distanceTo(to); ray.set(from, to.clone().sub(from).normalize()); ray.far = len + .3;
+      const v = h.visible; h.visible = true; const r = ray.intersectObject(h, true).find(i => i.object.isMesh && !i.object.material.transparent); h.visible = v;
+      const hit = r && {name: (r.object.name || r.object.parent?.name || '?') + ' in ' + (h === clubHall ? 'Vereinshalle' : 'Arena')};
+      if (out || hit) bad.push(`${where} ${label} Kamera (${pos[0].toFixed(1)}, ${pos[1].toFixed(1)}, ${pos[2].toFixed(1)})${hit ? ' Sicht blockiert: ' + hit.name : ''}`);
     }
   };
   for (const play of Object.keys(PLAYS)) for (const mode of [4, 5]) for (const level of [1, 2, 3]) {
@@ -60,7 +66,7 @@ CHECK = """() => {
       for (let t = 0; t < sc.T; t += .25) pose(t, ` Anlauf ${t.toFixed(2)} s`);
     }
   }
-  Object.assign(CP, keep.CP); G.level = keep.level; G.mode = keep.mode; G.sc = null; clearPlayers();
+  clubHallVisible = keepClub; Object.assign(CP, keep.CP); G.level = keep.level; G.mode = keep.mode; G.sc = null; clearPlayers();
   return {poses, bad};
 }"""
 
