@@ -28,15 +28,17 @@ CHECK = """() => {
   const keep = {level: G.level, mode: G.mode, CP: {...CP}};
   // Wie computeFit(): t = 0 Querformat, t = 1 Hochformat
   const formats = [0, 1].map(t => ({h: lerp(2.6, 6.2, t), back: lerp(4.8, 8.0, t), look: lerp(7, 4, t), side: lerp(.85, .6, t), label: t ? 'hoch' : 'quer'}));
-  // Hochformat mit größter Anhebung aus computeFit() (+4 m, back +1 m); in der Vereinshalle begrenzt camTop() die Höhe
+  // Hochformat mit größter Anhebung aus computeFit() (+4 m, back +1 m); in der Vereinshalle rückt die Kamera unter camTop() näher heran
   formats.push({...formats[1], h: formats[1].h + 4, back: formats[1].back + 1, label: 'hoch angehoben'});
   const keepClub = clubHallVisible;
   let poses = 0;
   const check = (where, hx, hz, dx, dz, px, pz) => {
     for (const f of formats) for (const h of halls) {
       const {label, ...cp} = f;
-      Object.assign(CP, cp);
       clubHallVisible = h === clubHall;  // camTop() hängt von der Halle ab
+      // Wie computeFit(): über camTop() rücken Höhe und Abstand im selben Verhältnis heran
+      if (cp.h > camTop()) { const s = camTop() / cp.h; cp.h *= s; cp.back *= s; }
+      Object.assign(CP, cp);
       const {pos} = camPose(hx, hz, dx, dz);
       poses++;
       const out = Math.abs(pos[0]) > CAM_BOX.x + 1e-6 || pos[2] < CAM_BOX.zMin - 1e-6 || pos[2] > CAM_BOX.zMax + 1e-6;

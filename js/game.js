@@ -55,9 +55,12 @@ function computeFit(){
   // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,
   // (höchstens 4 m), bis die Spieler den Platz zwischen Kopfzeile und Tasten besser füllen: Die Figuren bleiben fast gleich groß,
   // aber die Abstände in die Tiefe (wer wo steht, wohin er läuft) werden größer.
-  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=Math.min(h0+lerp(0,4,t),Math.max(h0,camTop()));let bh=h0;
-    for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){CP.h=h;CP.back=b0+(h-h0)*.25;const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
-    CP.h=bh;CP.back=b0+(bh-h0)*.25;}
+  // Unter einer Decke (Vereinshalle, camTop()) wird die Kamera stattdessen auf gleichem Blickwinkel näher herangerückt:
+  // Höhe und Abstand schrumpfen im selben Verhältnis, der Blick wird genauso steil wie in der Arena.
+  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=h0+lerp(0,4,t),cap=Math.max(h0,camTop());let bh=h0;
+    const lift=h=>{const b=b0+(h-h0)*.25,s=h>cap?cap/h:1;CP.h=h*s;CP.back=b*s;};
+    for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){lift(h);const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
+    lift(bh);}
   const{mnx,mxx,mny,mxy,f}=m;
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
