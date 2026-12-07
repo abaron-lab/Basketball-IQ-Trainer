@@ -43,13 +43,15 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,6.2,t);CP.back=lerp(4.8,8.0,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
-  const v=new T3.Vector3();
+  const v=new T3.Vector3(),zw=lerp(1,1/.93,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
     let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
     sc.fitPts.forEach(p=>{v.copy(V(p[0],p[1],p[2])).applyMatrix4(tmpCam.matrixWorldInverse);const d=-v.z;if(d<1)return;const nx=v.x/d,ny=v.y/d;mnx=Math.min(mnx,nx);mxx=Math.max(mxx,nx);mny=Math.min(mny,ny);mxy=Math.max(mxy,ny);});
-    const f=Math.min(rw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
+    // Hochformat: Die Breite bestimmt die Größe, darüber bleibt viel Hallendecke. Deshalb dort ohne seitlichen Rand
+    // (zw bis 1/0,93): Die äußeren Spieler stehen knapp am Bildrand, ihre Körpermitte bleibt im Bild.
+    const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
   let m=measure();
   // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,

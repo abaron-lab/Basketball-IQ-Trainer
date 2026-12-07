@@ -2,7 +2,8 @@
 
 Spielt je Größe die angegebenen Spielzüge bis zum Entscheidungsmoment, macht Screenshots und misst:
 - Anteil der Höhe zwischen Kopfzeile und Steuerung, den die relevanten Spieler (fitPts) einnehmen,
-- ob ein Spieler, ein Pass-Schild oder das „DU“-Schild unter der Steuerung (#bottom) liegt.
+- ob ein Spieler, ein Pass-Schild oder das „DU“-Schild unter der Steuerung (#bottom) liegt,
+- edge: kleinster Abstand eines relevanten Spielers (fitPts) zum linken oder rechten Bildrand in px (unter 0 = abgeschnitten).
 
 Safari zeigt im Hochformat oben und unten Leisten. Der Canvas ist 100lvh hoch und reicht darunter,
 innerHeight ist nur der sichtbare Teil. Nachgestellt mit --bar: Fenster = sichtbarer Teil, Canvas um
@@ -24,12 +25,12 @@ MEASURE = '''() => {
   const scr=(x,y,z)=>{v.set(x,y,-z).project(cam);return [(v.x+1)/2*W,(1-v.y)/2*cv.clientHeight];};
   const under=[];
   __players().forEach(p=>{if(!p.rig.root.visible)return;const[sx,sy]=scr(p.x,0,p.z);if(sy>b.top+2&&sy<vh&&sx>0&&sx<W)under.push(p.role);});
-  sc.fitPts.forEach(p=>{const[,sy]=scr(...p);mny=Math.min(mny,sy);mxy=Math.max(mxy,sy);});
+  let edge=1e9;sc.fitPts.forEach(p=>{const[sx,sy]=scr(...p);mny=Math.min(mny,sy);mxy=Math.max(mxy,sy);edge=Math.min(edge,sx,W-sx);});
   const tags=[...document.querySelectorAll('#tags .tag, #meTag')].filter(e=>e.offsetParent!==null&&!e.classList.contains('hidden')).map(e=>{const r=e.getBoundingClientRect();return {t:e.textContent.trim().slice(0,14),bottom:Math.round(r.bottom),over:r.bottom>b.top+1};});
   const pr=document.getElementById('prompt').getBoundingClientRect();
   return {vh,canvas:cv.clientHeight,bottomTop:Math.round(b.top),promptTop:Math.round(pr.top),
     fill:+((Math.min(mxy,b.top)-Math.max(mny,top))/(b.top-top)).toFixed(2),fitTop:Math.round(mny),fitBottom:Math.round(mxy),
-    playersUnderControls:under,tagsUnderControls:tags.filter(t=>t.over).map(t=>t.t),camH:+cam.position.y.toFixed(2)};
+    playersUnderControls:under,tagsUnderControls:tags.filter(t=>t.over).map(t=>t.t),camH:+cam.position.y.toFixed(2),edge:Math.round(edge)};
 }'''
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
