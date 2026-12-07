@@ -3,6 +3,8 @@
 
 // ================= Kamera =================
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
+// Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
+const CAM_HI={h:4.2,back:7};
 let camDir={x:0,z:1},camPos=null,fit={f:600,px:0,py:0};
 function camPose(hx,hz,dx,dz){
   const cs=G.sc?.camSide||1,rx=dz*cs,rz=-dx*cs;
@@ -41,7 +43,7 @@ function computeFit(){
   const ch=ctrl.classList.contains('hidden')?170:ctrl.offsetHeight+stand;
   const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
-  CP.h=lerp(2.6,6.2,t);CP.back=lerp(4.8,8.0,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
+  CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
   const v=new T3.Vector3(),zw=lerp(1,1/.93,t);
   const measure=()=>{
@@ -54,15 +56,8 @@ function computeFit(){
     const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
   let m=measure();
-  // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,
-  // (höchstens 4 m), bis die Spieler den Platz zwischen Kopfzeile und Tasten besser füllen: Die Figuren bleiben fast gleich groß,
-  // aber die Abstände in die Tiefe (wer wo steht, wohin er läuft) werden größer.
-  // Unter einer Decke (Vereinshalle, camTop()) wird die Kamera stattdessen auf gleichem Blickwinkel näher herangerückt:
-  // Höhe und Abstand schrumpfen im selben Verhältnis, der Blick wird genauso steil wie in der Arena.
-  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=h0+lerp(0,4,t),cap=Math.max(h0,camTop());let bh=h0;
-    const lift=h=>{const b=b0+(h-h0)*.25,s=h>cap?cap/h:1;CP.h=h*s;CP.back=b*s;};
-    for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){lift(h);const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
-    lift(bh);}
+  // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
+  // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
