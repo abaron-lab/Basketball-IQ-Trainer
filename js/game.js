@@ -3,6 +3,8 @@
 
 // ================= Kamera =================
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
+// Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
+const CAM_HI={h:4.2,back:7};
 let camDir={x:0,z:1},camPos=null,fit={f:600,px:0,py:0};
 function camPose(hx,hz,dx,dz){
   const cs=G.sc?.camSide||1,rx=dz*cs,rz=-dx*cs;
@@ -15,10 +17,15 @@ function camPose(hx,hz,dx,dz){
   // dem Korb bei z ≈ 5,2. Liegt die Kamera außerhalb von CAM_BOX, rückt sie auf der Linie zum Spieler heran und
   // geht dafür etwas höher (bis CAM_BOX.y), damit der Überblick bleibt (z. B. Ecke: Blick quer über das Feld).
   const ox=-dx*CP.back+rx*side,oz=-dz*CP.back+rz*side,k=camInside(hx,hz,ox,oz);
-  return{pos:[hx+ox*k,Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),hz+oz*k],
+  return{pos:[hx+ox*k,Math.min(Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),camTop()),hz+oz*k],
     look:[hx+dx*CP.look+rx*side*.4,CP.lookY,hz+dz*CP.look+rz*side*.4]};
 }
 const CAM_BOX={x:9.6,zMin:-27.8,zMax:5,y:6.4}; // y: höchstens so hoch beim Heranrücken, das Dach der Vereinshalle liegt bei 7,6 m
+// Höchste Kamera: In der Vereinshalle hängen die Leimholzbinder bis 6,74 m herunter, darüber liegt das Dach.
+// Ohne Grenze stieg die Kamera im Hochformat (computeFit hebt sie um bis zu 4 m an) in die Decke.
+// Die Arena hat keine geschlossene Decke über dem Feld.
+const CAM_TOP_CLUB=6.4;
+function camTop(){return clubHallVisible?CAM_TOP_CLUB:Infinity;}
 // Größter Anteil k (0–1) des Versatzes (ox, oz) ab (hx, hz), bei dem die Kamera noch in CAM_BOX steht.
 function camInside(hx,hz,ox,oz){let k=1;
   if(ox)k=Math.min(k,((ox>0?CAM_BOX.x:-CAM_BOX.x)-hx)/ox);
@@ -36,23 +43,21 @@ function computeFit(){
   const ch=ctrl.classList.contains('hidden')?170:ctrl.offsetHeight+stand;
   const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
-  CP.h=lerp(2.6,6.2,t);CP.back=lerp(4.8,8.0,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
+  CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
-  const v=new T3.Vector3();
+  const v=new T3.Vector3(),zw=lerp(1,1/.93,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
     let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
     sc.fitPts.forEach(p=>{v.copy(V(p[0],p[1],p[2])).applyMatrix4(tmpCam.matrixWorldInverse);const d=-v.z;if(d<1)return;const nx=v.x/d,ny=v.y/d;mnx=Math.min(mnx,nx);mxx=Math.max(mxx,nx);mny=Math.min(mny,ny);mxy=Math.max(mxy,ny);});
-    const f=Math.min(rw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
+    // Hochformat: Die Breite bestimmt die Größe, darüber bleibt viel Hallendecke. Deshalb dort ohne seitlichen Rand
+    // (zw bis 1/0,93): Die äußeren Spieler stehen knapp am Bildrand, ihre Körpermitte bleibt im Bild.
+    const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
   let m=measure();
-  // Hochformat: Die Breite des Halbfelds bestimmt die Größe, oben bliebe nur Hallendecke. Dann die Kamera anheben,
-  // (höchstens 4 m), bis die Spieler den Platz zwischen Kopfzeile und Tasten besser füllen: Die Figuren bleiben fast gleich groß,
-  // aber die Abstände in die Tiefe (wer wo steht, wohin er läuft) werden größer.
-  if(t>0&&m.fill<.85){const h0=CP.h,b0=CP.back,hMax=h0+lerp(0,4,t);let bh=h0;
-    for(let h=h0+.5;h<=hMax+1e-6&&m.fill<.85;h+=.5){CP.h=h;CP.back=b0+(h-h0)*.25;const n=measure();if(n.f<m.f*.9)break;m=n;bh=h;}
-    CP.h=bh;CP.back=b0+(bh-h0)*.25;}
+  // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
+  // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
