@@ -215,18 +215,22 @@ Mädchen spielen in den gleichen Altersklassen nach den gleichen Regeln: Die DBB
 
 Im Menü über das Klemmbrett-Symbol:
 
-- **Themen:** Trainingsthemen mit passenden Spielzügen aus allen Positionen, z. B. „Wer hilft, lässt jemanden frei“, „Ohne Ball“, „Ball bewegen“, „Schnellangriff“, „Umschalten“, „Guter Wurf“, „Eins gegen eins“, „Backdoor“, „Mann-Mann-Verteidigung“.
-- **Aufgabe:** Erzeugt einen Link mit Thema, Text, Schwierigkeit, Rundenzahl und optional Mädchen- oder Jungenteam, z. B. als Hausaufgabe für die Team-Gruppe. Wer den Link öffnet, sieht oben im Menü „Aufgabe vom Trainer“ und kann direkt starten.
-  Beispiel: `…/?team=u12-tigers&aufgabe=backdoor&txt=Diese+Woche:+Backdoor&l=1&r=10`
-- **Team:** Zeigt pro Kind, wie gut es welches Lernziel liest. Grundlage sind die Spiele, die mit Namen in die Rangliste eingetragen wurden: online in der Team-Rangliste (`?team=name`) oder ohne Online-Rangliste nur auf diesem Gerät.
+- **Themen** mischen passende Spielzüge aus allen Positionen. Bei „Ecke besetzen“ übt ihr zum Beispiel den Lauf in die Ecke und Entscheidungen mit Ball in der Ecke. Im 5 gegen 5 kommen Pässe in die Ecke dazu. „Platz machen“ enthält auch den Lauf in die Lücke. „Eins gegen eins“ trainiert das Lesen des direkten Gegenspielers.
+- **Homework** öffnen und das Thema wählen. Die Vorschau zeigt das Lernziel und zwei Spielsituationen. Unter „Alle … Spielzüge anzeigen und auswählen“ findet ihr die ganze Liste und könnt einzelne Spielzüge abwählen. Die App mischt die passenden Spielzüge für die gewählte Rundenzahl. Spielzüge mit dem Hinweis „5 gegen 5“ entfallen in der U10. Für die U10 mindestens einen anderen Spielzug ausgewählt lassen.
+- Schwierigkeit, 5 oder 10 Runden, einen kurzen Text und bei Bedarf ein Datum einstellen. Mädchen oder Jungen lässt sich für neue Profile vorwählen. Keine Namen in den Text schreiben. **Teilen**, **Kopieren** und **QR-Code zeigen** verwenden denselben Link. Für eine weitere Aufgabe mit gleichen Einstellungen „Neue Aufgabe mit diesen Einstellungen“ wählen.
+- **Hausaufgaben** erscheint nach dem Öffnen des Links im Menü des gewählten Spielers. Die Aufgabe bleibt in diesem Browser bis einschließlich des gewählten Tages sichtbar. Ohne Datum bleibt sie sichtbar. Der Link funktioniert auch ohne Konto. Der beste vollständige Versuch zählt. Für ein Häkchen braucht man 4 von 5 oder 7 von 10 richtigen Entscheidungen in einem Spiel. Fünf verschiedene erledigte Aufgaben bringen das Abzeichen „Fleißig“.
+- **Team** zeigt die Lernziele oder die gewählte Aufgabe mit dem besten gemeldeten Versuch je Spitzname. Für ein eigenes Team das Spiel vor dem Erstellen mit dem Team-Link öffnen (`?team=u12-tigers`). Die Aufgabenliste mit Titel und Text liegt beim Trainer lokal. Auf einem anderen Gerät kann man den geteilten Link öffnen, um die Aufgabe auch dort auszuwählen.
+- Ohne Konto nach dem Spiel mit einem Spitznamen **Eintragen** wählen, mit Konto und Spitznamen erfolgt das automatisch. Bei gleicher Schreibweise werden Ergebnisse zusammengefasst. „Kein Eintrag“ heißt, dass für einen aus der Rangliste bekannten Namen keine Meldung vorliegt. Ob das Kind lokal gespielt hat, lässt sich daraus nicht ablesen. Eine vollständige Mitgliederliste gibt es noch nicht.
 
-Für die Team-Ansicht online müssen die Firestore-Regeln aktuell sein (Datei `firestore.rules`, neu: Feld `lz` für die Lernziele und die Positionen `def` und `mix`). Mit den alten Regeln speichert das Spiel weiter, aber ohne Lernziele, und Spiele in der Abwehr oder mit einem Thema bleiben auf dem Gerät.
+Beispiellink mit eigener Auswahl und fünf Runden
+`?team=u12-tigers&aufgabe=ecke&a=ab12cd34&l=1&r=5&s=wspace:corner,wcorner`
+
+Für die Online-Auswertung muss die aktuelle Datei `firestore.rules` mit dem Feld `task` in Firestore veröffentlicht sein. Die App fragt die Versuche einer Aufgabe separat ab. Auch Ergebnisse unterhalb der besten 500 zählen. Offline sind nur auf diesem Gerät eingetragene Ergebnisse sichtbar.
 
 ## Datenschutz
 
-- Spielerkarte, Statistik und Abzeichen werden nur auf dem Gerät gespeichert (`localStorage`), auf Wunsch für mehrere Spieler pro Gerät.
-- Der Spieler-Link (Spielerkarte → Sichern) enthält Spitzname, Trikotnummer, Aussehen und Spielwerte direkt im Link. Er wird nirgends hochgeladen; wer den Link hat, kann den Spieler auf sein Gerät holen. Der QR-Code wird im Browser erzeugt (Programm `qrcode-generator` von jsDelivr, nur beim Öffnen von „Sichern“ geladen).
-- In die Rangliste kommt nur, wer nach dem Spiel einen Vornamen oder Spitznamen einträgt. Gespeichert werden Name, Punkte, richtige Antworten, Position, Spielform, Schwierigkeit, Lernziel-Ergebnisse und Zeitpunkt.
+- Die Aufgaben und ihr Fortschritt bleiben im jeweiligen Browser. Die Spielerkarte kann über das freiwillige Elternkonto gesichert werden. Die QR-Codes entstehen im Browser.
+- Die Team-Rangliste ist öffentlich. Neben Spitzname, Punkten, richtigen Antworten, Position, Spielform, Schwierigkeit, Lernzielen und Zeitpunkt enthält der Eintrag bei Hausaufgaben die Aufgaben-ID. Text und Datum stehen nur im Link und im lokalen Speicher. Siehe [Datenschutz](../datenschutz.html).
 
 ## Quellen
 

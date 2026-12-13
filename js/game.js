@@ -105,7 +105,9 @@ function makeBag(){
   if(window.__bag)return window.__bag.slice(); // nur für Tests
   const plays=G.plays.slice();for(let i=plays.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[plays[i],plays[j]]=[plays[j],plays[i]];}
   const bag=[],last={};
-  for(let i=0;i<G.rounds;i++){const p=plays[i%plays.length];const vs=PLAYS[p].vars(G.mode,G.level);let v;do{v=pickVar(vs);}while(vs.length>1&&v===last[p]);last[p]=v;bag.push([p,v]);}
+  for(let i=0;i<G.rounds;i++){const [p,fixed]=plays[i%plays.length].split(':');
+    if(fixed){bag.push([p,fixed]);continue;}
+    const vs=PLAYS[p].vars(G.mode,G.level);let v;do{v=pickVar(vs);}while(vs.length>1&&v===last[p]);last[p]=v;bag.push([p,v]);}
   for(let i=bag.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[bag[i],bag[j]]=[bag[j],bag[i]];}
   return bag;}
 function startRound(){hush();
@@ -412,6 +414,7 @@ function showSummary(){
   const key=bestKey(),prev=+(store.get(key)||0);
   if(G.score>prev){store.set(key,G.score);$('sBest').innerHTML=svgI('star','fill')+(prev?`Neuer Rekord! (vorher ${prev})`:'Erster Rekord gesetzt!');if(st)setTimeout(()=>confetti(60),400);}
   else $('sBest').textContent=`Dein Rekord mit diesen Einstellungen: ${prev}`;
+  finishHomework(ok,n);
   const res=recordGame({n,ok,stars:st,mode:G.mode,level:G.level,record:G.score>prev&&prev>0,fast:G.results.some(r=>r.ok&&r.rt!=null&&r.rt<1)}),L=lvlOf(PROFILE.xp);
   $('sXpLv').textContent=L.name;$('sXpN').textContent='+'+res.xp+' XP';$('sXpBar').style.width='0';setTimeout(()=>$('sXpBar').style.width=(L.f*100)+'%',300);
   $('cardNum').textContent=PROFILE.num;
@@ -424,7 +427,7 @@ function showSummary(){
   if(G.first){G.first=false;G.rounds=10;}
   $('sSave').classList.toggle('hidden',!needSave());
   G.saved=false;$('nameIn').readOnly=false;$('nameIn').value=store.get('pgt_name')||'';$('saveBtn').disabled=false;$('saveBtn').innerHTML='Eintragen';$('nameRow').classList.remove('hidden');
-  if(!autoScore())showBoardIn($('sBoard'),{pos:G.pos,mode:G.mode,level:G.level},null);
+  if(!autoScore())showBoardIn($('sBoard'),{pos:G.pos,mode:G.mode,level:G.level},null,null,G.task?.team||TEAMID);
   $('summary').classList.remove('hidden');
 }
 
