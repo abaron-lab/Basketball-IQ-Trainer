@@ -20,7 +20,7 @@ service cloud.firestore {
     // nur dieses Konto darf sie löschen (beim Löschen des Kontos). Ändern geht nur in der Firebase-Konsole.
     match /teams/{team}/scores/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['name','score','correct','rounds','pos','mode','level','learn','ts','lz','uid'])
+      allow create: if request.resource.data.keys().hasOnly(['name','score','correct','rounds','pos','mode','level','learn','ts','lz','uid','task'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 14
         && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 2500
@@ -32,6 +32,9 @@ service cloud.firestore {
         && request.resource.data.level in [1, 2, 3]
         && request.resource.data.learn is bool
         && request.resource.data.ts is int
+        && (!('task' in request.resource.data) || (request.resource.data.task is string
+          && request.resource.data.task.matches('^[a-zA-Z0-9_-]{8,24}$')
+          && request.resource.data.rounds in [5, 10]))
         // Lernziele, z. B. "luecke:3/4,zusammen:2/2" (optional)
         && (!('lz' in request.resource.data) || (request.resource.data.lz is string && request.resource.data.lz.size() <= 160))
         // Konto (optional): nur die uid des eigenen Kontos (Besitzer oder verbundenes Gerät)

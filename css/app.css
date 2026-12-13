@@ -123,11 +123,34 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .sec-t{font-size:13px;font-weight:900;letter-spacing:.2px;color:#8fa0c6;margin:11px 0 6px}
 .sec-t:first-child{margin-top:4px}
 .mhead{display:flex;align-items:center;gap:12px}
-@media (max-width:420px){#pos .lvb>span{display:none}#pos .lvb{padding:7px 2px 7px}.chips .chip{padding:4px 8px;font-size:12px}#plays{gap:5px}#taskBar{padding:5px 9px;margin-top:8px}#taskBar small{display:inline;margin-right:6px}#taskBar b{display:inline}#taskBar em{padding:4px 10px}#taskBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#taskBar .vt{display:none}#plays .chip .ck{display:none}#pcTabs .lvb b{font-size:13px}}
+@media (max-width:420px){#pos .lvb>span{display:none}#pos .lvb{padding:7px 2px 7px}.chips .chip{padding:4px 8px;font-size:12px}#plays{gap:5px}#plays .chip .ck{display:none}#pcTabs .lvb b{font-size:13px}}
 @media (max-width:560px){.mhead{gap:7px}.mhead .rbtn{width:36px;height:36px}.mhead h1{font-size:30px}.mhead .logo{width:36px!important;height:36px!important;flex-basis:36px!important}}
 .taskbar{cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;margin:10px 0 0;padding:8px 10px;border-radius:14px;border:1.5px solid rgba(46,204,113,.5);background:rgba(46,204,113,.13);color:#fff;font-family:Nunito,system-ui,sans-serif;text-align:left}
 .taskbar .i{width:24px;height:24px;color:#7ff0ad;flex:0 0 auto}.taskbar span{flex:1;min-width:0}.taskbar small{display:block;font-size:12px;font-weight:900;color:#7ff0ad}
 .taskbar .vt{font-style:normal}.taskbar b{display:block;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.taskbar em{font-style:normal;font-weight:900;background:#2ecc71;color:#06210f;border-radius:10px;padding:6px 12px}
+#homework{flex:none}
+#taskList{max-height:32vh;overflow:auto}
+#taskList .taskbar{margin:0 0 6px;min-height:54px}
+#taskList b,#taskList small,.kid span{white-space:normal;overflow-wrap:anywhere}
+#taskList .taskbar.done{background:rgba(46,204,113,.08)}
+#taskList .done em{background:none;color:#7ff0ad;padding:0}
+#taskResult{padding:10px;border-radius:12px;background:#1f3651;color:#ffda76;font-weight:900;text-align:center}
+#taskResult.done,.kid small.done{color:#7ff0ad}
+#coachTabs{grid-template-columns:1fr 1.3fr .8fr .7fr}
+@media(max-width:360px){#coachTabs .lvb b{font-size:13px}}
+#hwCustom{padding:12px;border-radius:14px;background:rgba(74,134,255,.09);border:1px solid var(--line)}
+#hwGoal{font-size:14px;font-weight:900;color:#ffc83d;padding-bottom:5px}
+#hwPlays.compact label:nth-child(n+3){display:none}
+#hwPlays label small{display:block;color:#b8c6e4;font-size:13px;font-weight:600;line-height:1.35;margin-top:3px}
+#hwMore{background:none;border:0;color:#9fc3ff;font:900 14px Nunito,system-ui,sans-serif;cursor:pointer;min-height:44px;padding:0;text-align:left}
+#hwPlays label{padding:9px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;margin:0;color:#dce7ff;font-size:14px;font-weight:800}
+#hwPlays input{flex:none;width:20px;height:20px;accent-color:#2ecc71}
+#hwCanvas{width:min(100%,360px);height:auto;align-self:center;border-radius:10px}
+#hwDue{color-scheme:dark;min-height:44px}
+#hwNote,#tmHead{overflow-wrap:anywhere}
+#hwCount{padding-top:5px}
+#taskList button:disabled em{color:#dce7ff;background:#34416a}
+#taskList em{max-width:30%}
 .cpane{display:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:10px;flex-direction:column;gap:8px}
 .cpane>*{flex-shrink:0} /* sonst stauchen niedrige Fenster Auswahlfeld und Link-Feld, statt zu scrollen */.cpane.on{display:flex}
 .thm{cursor:pointer;text-align:left;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);color:#fff;font-family:Nunito,system-ui,sans-serif;display:flex;gap:10px;align-items:center}

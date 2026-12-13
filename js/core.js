@@ -14,7 +14,7 @@ let R=Math.random;
 const rand=(a,b)=>a+R()*(b-a);
 const pick=a=>a[(R()*a.length)|0];
 // Mehrere Spieler pro Gerät: Spielerdaten liegen unter "<schlüssel>@<id>" (der erste Spieler ohne Zusatz).
-const PER=/^(pgt_profile|pgt_name|pgt_welcome|pgt_pos|pgt_mode|pgt4_best_)/;
+const PER=/^(pgt_tasks|pgt_profile|pgt_name|pgt_welcome|pgt_pos|pgt_mode|pgt4_best_)/;
 let CUR=(()=>{try{return localStorage.getItem('pgt_cur')||''}catch(e){return''}})();
 const nsk=k=>CUR&&PER.test(k)?k+'@'+CUR:k;
 const store={get(k){try{return localStorage.getItem(nsk(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(nsk(k),v)}catch(e){}},

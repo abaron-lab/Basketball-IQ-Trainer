@@ -114,7 +114,11 @@
         <button class="rbtn lbl prof" id="profBtn" title="Profil: Spieler und Konto" aria-label="Profil: Spieler und Konto"><span class="pav"><svg class="i"><use href="#i-user"/></svg><i class="pdot"><svg class="i"><use href="#i-check"/></svg></i></span><small>Profil</small></button>
         </nav>
       </div>
-      <button class="taskbar hidden" id="taskBar"><svg class="i"><use href="#i-coach"/></svg><span><small>Aufgabe<i class="vt"> vom Trainer</i></small><b id="taskTxt"></b></span><em>Los</em></button>
+      <section id="homework" class="hidden" aria-label="Hausaufgaben">
+        <div class="sec-t">Hausaufgaben</div>
+        <div id="taskList"></div>
+        <div id="taskNotice" class="cnote" role="status"></div>
+      </section>
       <div class="mcols"><div class="mcol">
       <button class="pstrip bronze" id="cardBtn" aria-label="Deine Spielerkarte öffnen">
         <span class="ps-num"><svg viewBox="0 0 24 24"><path d="M8.5 3c.4 1.9 1.7 3 3.5 3s3.1-1.1 3.5-3H18c0 3 .8 5 2 6v12H4V9c1.2-1 2-3 2-6z"/></svg><b id="cardNum">7</b></span>
@@ -309,6 +313,7 @@
     <div class="body">
       <div class="stars" id="sStars"></div>
       <h2 id="sumTitle">Ergebnis</h2>
+      <div id="taskResult" role="status" class="hidden"></div>
       <p id="sumTxt" class="sub"></p>
       <div class="stats">
         <div class="stat"><b id="sCorrect">0/10</b><span>richtig</span></div>
@@ -516,11 +521,18 @@
   <div class="card">
     <div class="body">
       <div class="bhead"><svg class="i" style="width:28px;height:28px;color:#7ff0ad"><use href="#i-coach"/></svg><h2>Für Trainer</h2><button class="rbtn" id="coachX" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="seg" id="coachTabs"><button class="lvb sel" data-t="th"><b>Themen</b></button><button class="lvb" data-t="hw"><b>Aufgabe</b></button><button class="lvb" data-t="tm"><b>Team</b></button><button class="lvb" data-t="in"><b>Info</b></button></div>
+      <div class="seg" id="coachTabs"><button class="lvb sel" data-t="th"><b>Themen</b></button><button class="lvb" data-t="hw"><b>Homework</b></button><button class="lvb" data-t="tm"><b>Team</b></button><button class="lvb" data-t="in"><b>Info</b></button></div>
       <div class="cpane on" data-t="th"><div class="cnote">Ein Trainingsthema mischt passende Spielzüge aus allen Positionen. Tippe auf ein Thema, um es zu spielen.</div><div id="thList" style="display:flex;flex-direction:column;gap:8px"></div></div>
       <div class="cpane cform" data-t="hw">
-        <div class="cnote">Erstelle einen Link für die Kinder, z. B. für die Team-Gruppe. Wer ihn öffnet, sieht die Aufgabe direkt im Menü.</div>
+        <div class="cnote">Kinder können den Link ohne Konto öffnen und spielen. Bitte keine Namen in den Aufgabentext schreiben.</div>
         <label for="hwTheme">Thema</label><select id="hwTheme"></select>
+        <section id="hwCustom" aria-label="Spielsituationen">
+          <div id="hwGoal"></div>
+          <div id="hwPlays"></div>
+          <button type="button" id="hwMore" aria-controls="hwPlays" aria-expanded="false"></button>
+          <div id="hwCount" class="cnote" aria-live="polite"></div>
+        </section>
+        <label for="hwDue">Bis einschließlich (freiwillig)</label><input id="hwDue" type="date">
         <label for="hwTxt">Text für die Kinder</label><input id="hwTxt" maxlength="60" placeholder="z. B. Diese Woche: Backdoor" autocomplete="off">
         <label>Schwierigkeit und Runden</label>
         <div class="seg" id="hwLvl"><button class="lvb sel" data-l="1"><b>Anfänger</b></button><button class="lvb" data-l="2"><b>Mittel</b></button><button class="lvb" data-l="3"><b>Profi</b></button></div>
@@ -529,9 +541,14 @@
         <div class="seg" id="hwG"><button class="lvb sel" data-g=""><b>Offen</b></button><button class="lvb" data-g="w"><b>Mädchen</b></button><button class="lvb" data-g="m"><b>Jungen</b></button></div>
         <label for="hwLink">Link</label><input id="hwLink" readonly>
         <div class="row"><button class="btn sec" id="hwCopy"><svg class="i"><use href="#i-link"/></svg>Kopieren</button><button class="btn" id="hwShare">Teilen</button></div>
-        <div class="cnote" id="hwNote"></div>
+        <button class="btn sec" id="hwQR">QR-Code zeigen</button>
+        <canvas id="hwCanvas" class="hidden" width="640" height="640" aria-label="QR-Code zum Aufgaben-Link"></canvas>
+        <div class="cnote" id="hwNote" role="status"></div>
+        <button class="btn sec" id="hwNew">Neue Aufgabe mit diesen Einstellungen</button>
       </div>
-      <div class="cpane" data-t="tm">
+      <div class="cpane cform" data-t="tm">
+        <label for="tmTask">Auswertung</label>
+        <select id="tmTask"><option value="">Alle Lernziele</option></select>
         <div class="cnote" id="tmHead"></div>
         <div class="chips" id="tmLz"></div>
         <div id="tmList"></div>
@@ -572,6 +589,7 @@
 <script src="js/follow.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/homework.js"></script>
 <script src="js/account.js"></script>
 <script src="js/main.js"></script>
 <!-- three.js-Erweiterungen als ES-Module (gleiche Version 0.149.0); "three" zeigt per Importmap auf die globale THREE-Variable.

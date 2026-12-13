@@ -1,4 +1,4 @@
-// Rangliste, Trainer (Themen, Aufgabe, Team), Spielerkarte, Menü und Bedienung, Willkommen, mehrere Spieler, Demo im Menü.
+// Rangliste, Trainer (Themen, Homework, Team), Spielerkarte, Menü und Bedienung, Willkommen, mehrere Spieler, Demo im Menü.
 // Teil des Spiels: Alle Dateien in js/ sind normale Skripte (kein Build), Reihenfolge wie in index.html.
 
 // ================= Rangliste =================
@@ -7,7 +7,7 @@
 const ONLINE=(()=>{const c=window.ONLINE_CONFIG||{};return{projectId:String(c.projectId||'').trim(),apiKey:String(c.apiKey||'').trim()};})();
 const TEAMID=(()=>{const m=/[?&]team=([^&#]+)/.exec(location.search);let t='';try{t=m?decodeURIComponent(m[1]):'';}catch(e){}t=t.toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24);return t||'team';})();
 const onlineOn=()=>!!(ONLINE.projectId&&ONLINE.apiKey);
-const FS=()=>`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(ONLINE.projectId)}/databases/(default)/documents/teams/${TEAMID}`;
+const FS=(team)=>`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(ONLINE.projectId)}/databases/(default)/documents/teams/${team}`;
 const LVN=['Anfänger','Mittel','Profi'];
 const INFO_HTML=`<h3>Was ist das?</h3>
 <p>Der Basketball IQ Trainer ist ein Entscheidungstrainer für Kinder im Minibasketball und darüber (etwa 8 bis 14 Jahre). Geübt wird keine Technik, sondern das <b>Lesen der Verteidigung</b>: Zum Korb, passen, werfen, ohne Ball laufen oder richtig verteidigen.</p>
@@ -26,8 +26,8 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <li><b>Mann-Mann-Kriterien</b> (DBB, U14/U16): am Ball höchstens 1,5 m Abstand zwischen Gegenspieler und Korb, einen Passweg weg höchstens 1,5 m absinken, Helfen nach einem Durchbruch und sofort zurück zum eigenen Gegenspieler. Für Minis gelten die Miniregeln, die Kriterien dienen hier als Orientierung. Aushelfen ist erlaubt, Doppeln nicht.</li></ul>
 <h3>So nutzt ihr es im Verein</h3>
 <ul><li><b>Themen</b>: passende Spielzüge zu einem Trainingsthema, gemischt über alle Positionen.</li>
-<li><b>Aufgabe</b>: ein Link mit Thema und Text, z. B. als Hausaufgabe zwischen zwei Trainings.</li>
-<li><b>Team</b>: Mit einem eigenen Team-Link (<code>?team=name</code>) seht ihr, welche Kinder welche Lernziele schon gut lesen. Gezählt werden Spiele, die mit Namen in die Rangliste eingetragen wurden.</li></ul>
+<li>Unter <b>Homework</b> wählt ihr Thema, Spielzüge und Frist und teilt die Aufgabe als Link oder QR-Code. Für das Häkchen braucht ihr 4 von 5 oder 7 von 10 richtigen Entscheidungen.</li>
+<li><b>Team</b>: Mit einem eigenen Team-Link (<code>?team=name</code>) seht ihr die Lernziele und den besten Versuch pro Hausaufgabe. Gezählt werden Spiele, die mit Namen in die Rangliste eingetragen wurden.</li></ul>
 <h3>Quellen</h3>
 <ul><li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2024/07/DBB_Jugend_Miniregeln_2024.pdf" target="_blank" rel="noopener">DBB: Spielregeln Minibasketball (2024)</a></li>
 <li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2022/07/DBB_Jugend_Minileitfaden.pdf" target="_blank" rel="noopener">DBB: Leitfaden Minibasketball, Maaßmann &amp; Mayer (4. Auflage 2022)</a></li>
@@ -38,34 +38,74 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <p><small>Geräusche (Ball, Schuhe, Korb, Publikum und Tape-Stop) und gesprochene Ansagen erstellt mit <a href="https://elevenlabs.io/" target="_blank" rel="noopener">ElevenLabs</a>.</small></p>
 <p class="legal"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="lizenzen.html" target="_blank" rel="noopener">Lizenzen</a></p>`;
 function cleanName(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,14);}
-function jget(k){try{return JSON.parse(store.get(k)||'[]')||[]}catch(e){return[]}}
-function localBoard(){return jget('pgt_board_'+TEAMID);}
-function saveLocal(e){const b=localBoard();b.push(e);b.sort((a,c)=>c.score-a.score);store.set('pgt_board_'+TEAMID,JSON.stringify(b.slice(0,400)));}
-async function postOnline(e){
+function jget(k){
+  try{const rows=JSON.parse(store.get(k)||'[]');return Array.isArray(rows)?rows:[];}
+  catch(e){return [];}
+}
+function localBoard(team=TEAMID){return jget('pgt_board_'+team);}
+function saveLocal(e,team){
+  const b=localBoard(team);
+  b.push(e);b.sort((a,c)=>c.score-a.score);
+  store.set('pgt_board_'+team,JSON.stringify(b.slice(0,400)));
+  // Pro Aufgabe bleibt der beste Versuch je Name unabhängig von den Ranglistenpunkten erhalten.
+  if(e.task){
+    const key='pgt_results_'+team+':'+e.task,rows=jget(key);
+    const i=rows.findIndex(x=>x.name.toLowerCase()===e.name.toLowerCase());
+    if(i<0)rows.push(e);
+    else if(e.correct/e.rounds>rows[i].correct/rows[i].rounds)rows[i]=e;
+    store.set(key,JSON.stringify(rows));
+  }
+}
+async function postOnline(e,team){
   const I=v=>({integerValue:String(v|0)}),S=v=>({stringValue:String(v)});
   const fields={name:S(e.name),score:I(e.score),correct:I(e.correct),rounds:I(e.rounds),pos:S(e.pos),mode:I(e.mode),level:I(e.level),learn:{booleanValue:!!e.learn},ts:I(Math.floor(e.ts/1000))};
+  if(e.task)fields.task=S(e.task);
   if(e.lz)fields.lz=S(String(e.lz).slice(0,160));
   // Mit Konto (js/account.js): Eintrag gehört dem Konto (uid), damit er beim Löschen des Kontos mit verschwindet
   const tok=e.uid&&accOn()&&ACC.uid===e.uid?await accToken().catch(()=>null):null;if(tok)fields.uid=S(e.uid);
-  const post=f=>fetch(`${FS()}/scores?key=${encodeURIComponent(ONLINE.apiKey)}`,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},f.uid?{Authorization:'Bearer '+tok}:{}),body:JSON.stringify({fields:f})});
+  if(e.task&&e.uid&&!tok)throw new Error('Konto offline');
+  const post=f=>fetch(`${FS(team)}/scores?key=${encodeURIComponent(ONLINE.apiKey)}`,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},f.uid?{Authorization:'Bearer '+tok}:{}),body:JSON.stringify({fields:f})});
   const no=r=>r.status===400||r.status===403;
   let r=await post(fields);
-  if(no(r)&&fields.uid){delete fields.uid;r=await post(fields);} // ältere Firestore-Regeln ohne Konto
-  if(no(r)&&fields.lz){delete fields.lz;r=await post(fields);} // ältere Firestore-Regeln ohne Lernziele
+  if(no(r)&&!e.task&&fields.uid){delete fields.uid;r=await post(fields);} // ältere Firestore-Regeln ohne Konto
+  if(no(r)&&!e.task&&fields.lz){delete fields.lz;r=await post(fields);} // ältere Firestore-Regeln ohne Lernziele
   if(!r.ok){const er=new Error('HTTP '+r.status);er.rejected=no(r);throw er;}
-  if(fields.uid)accTeam(TEAMID);}
-async function flushPending(){const p=jget('pgt_pending_'+TEAMID);if(!p.length)return;const rest=[];
-  for(const e of p){try{await postOnline(e);}catch(err){if(!err.rejected)rest.push(e);}}store.set('pgt_pending_'+TEAMID,JSON.stringify(rest));if(rest.length)throw new Error('offline');}
-async function fetchOnline(){
-  const body={structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:500}};
-  const r=await fetch(`${FS()}:runQuery?key=${encodeURIComponent(ONLINE.apiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(fields.uid)accTeam(team);}
+const flushing=new Map();
+function flushPending(team=TEAMID){
+  if(flushing.has(team))return flushing.get(team);
+  const key='pgt_pending_'+team,p=jget(key);
+  if(!p.length)return Promise.resolve();
+  const run=async()=>{
+    const rest=[];
+    for(const e of p){
+      try{await postOnline(e,team);}catch(err){if(!err.rejected||e.task)rest.push(e);}
+    }
+    store.set(key,JSON.stringify(rest.concat(jget(key).slice(p.length))));
+    if(rest.length)throw new Error('offline');
+  };
+  flushing.set(team,run().finally(()=>flushing.delete(team)));
+  return flushing.get(team);
+}
+async function fetchOnline(team=TEAMID,task=null){
+  const query={from:[{collectionId:'scores'}]};
+  if(task)query.where={fieldFilter:{field:{fieldPath:'task'},op:'EQUAL',value:{stringValue:task}}};
+  else Object.assign(query,{orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:500});
+  const body={structuredQuery:query};
+  const r=await fetch(`${FS(team)}:runQuery?key=${encodeURIComponent(ONLINE.apiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json(),val=x=>!x?undefined:x.stringValue!==undefined?x.stringValue:x.integerValue!==undefined?+x.integerValue:x.booleanValue;
-  return j.filter(d=>d.document).map(d=>{const f=d.document.fields||{},o={};['name','score','correct','rounds','pos','mode','level','learn','ts','lz'].forEach(k=>o[k]=val(f[k]));o.ts*=1000;return o;});}
-async function loadBoard(){
-  if(!onlineOn())return{list:localBoard(),online:false};
-  try{await flushPending().catch(()=>{});return{list:await fetchOnline(),online:true};}catch(e){return{list:localBoard(),online:false,err:true};}}
-function topList(list,f){const best={};
+  return j.filter(d=>d.document).map(d=>{const f=d.document.fields||{},o={};['name','score','correct','rounds','pos','mode','level','learn','ts','lz','task'].forEach(k=>o[k]=val(f[k]));o.ts*=1000;return o;});}
+async function loadBoard(team=TEAMID,task=null){
+  if(onlineOn()){
+    try{
+      await flushPending(team).catch(()=>{});
+      return {list:await fetchOnline(team,task),online:true};
+    }catch(e){}
+  }
+  return {list:task?jget('pgt_results_'+team+':'+task):localBoard(team),online:false,err:onlineOn()};
+}
+function topList(list,f){const best=Object.create(null);
   list.filter(e=>e&&e.name&&e.pos===f.pos&&+e.mode===f.mode&&+e.level===f.level).forEach(e=>{const k=e.name.toLowerCase();if(!best[k]||e.score>best[k].score)best[k]=e;});
   return Object.values(best).sort((a,b)=>b.score-a.score||a.ts-b.ts).slice(0,10);}
 function renderList(el,rows,me,st){el.innerHTML='';
@@ -75,10 +115,10 @@ function renderList(el,rows,me,st){el.innerHTML='';
     const rk=document.createElement('div');rk.className='rk'+(i<3?' r'+(i+1):'');rk.textContent=String(i+1);
     const nm=document.createElement('div');nm.textContent=e.name;const sm=document.createElement('small');sm.textContent=`${e.correct}/${e.rounds} richtig`+(e.learn?' · Lernmodus':'');nm.appendChild(sm);
     const sc=document.createElement('div');sc.className='sc';sc.textContent=e.score;d.append(rk,nm,sc);el.appendChild(d);});}
-async function showBoardIn(el,f,me,data){
+async function showBoardIn(el,f,me,data,team=TEAMID){
   const head=`${POS[f.pos].short} · ${f.mode===5?'5:5':'4:4'} · ${LVN[f.level-1]}`;
-  if(!data){el.innerHTML='<div class="lb-st">Rangliste wird geladen …</div>';data=await loadBoard();}
-  const st=[data.online?'globe':'device',(data.online?`Team „${TEAMID}“`:data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
+  if(!data){el.innerHTML='<div class="lb-st">Rangliste wird geladen …</div>';data=await loadBoard(team);}
+  const st=[data.online?'globe':'device',(data.online?`Team „${team}“`:data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
   renderList(el,topList(data.list,f),me,st);return data;}
 async function saveScore(){
   if(G.saved)return;const name=cleanName($('nameIn').value);
@@ -87,16 +127,31 @@ async function saveScore(){
   const lzc={};G.results.forEach(r=>lzKeys(r).forEach(k=>{const a=lzc[k]||(lzc[k]=[0,0]);a[1]++;if(r.ok)a[0]++;}));
   const e={name,score:G.score,correct:G.results.filter(r=>r.ok).length,rounds:G.results.length,pos:G.pos,mode:G.mode,level:G.level,learn:G.noLimit,ts:Date.now(),lz:Object.entries(lzc).map(([k,a])=>`${k}:${a[0]}/${a[1]}`).join(',')};
   if(accOn())e.uid=ACC.uid;
-  saveLocal(e);
-  if(onlineOn()){try{await postOnline(e);}catch(err){if(!err.rejected){const p=jget('pgt_pending_'+TEAMID);p.push(e);store.set('pgt_pending_'+TEAMID,JSON.stringify(p));}}}
-  $('saveBtn').innerHTML=svgI('check')+(e.uid?'Eingetragen':'Gespeichert');$('nameIn').readOnly=true;
-  showBoardIn($('sBoard'),{pos:G.pos,mode:G.mode,level:G.level},name);}
+  const team=G.task?.team||TEAMID;
+  if(G.task&&G.task.r===e.rounds)e.task=G.task.id;
+  saveLocal(e,team);
+  let pending=false;
+  if(onlineOn()){
+    try{await postOnline(e,team);}
+    catch(err){
+      pending=true;
+      if(!err.rejected||e.task){
+        const key='pgt_pending_'+team,p=jget(key);p.push(e);store.set(key,JSON.stringify(p));
+      }
+    }
+  }
+  $('saveBtn').innerHTML=svgI('check')+(pending?'Nur lokal':e.uid?'Eingetragen':'Gespeichert');$('nameIn').readOnly=true;
+  if(pending&&e.task)$('nameHint').firstChild.textContent='Noch nicht im Team angekommen. Wir versuchen es später erneut. ';
+  showBoardIn($('sBoard'),e,name,null,team);}
 $('saveBtn').onclick=saveScore;
 const NHINT=$('nameHint').firstChild.textContent;
 if(!onlineOn())$('nameHint').firstChild.textContent='Dein Name wird nur auf diesem Gerät gespeichert. ';
 // Mit Konto: nach jedem Spiel automatisch unter dem Spitznamen eintragen (Einwilligung bei der Anmeldung)
 function autoScore(){if(!onlineOn())return;const on=accOn();
   $('nameHint').firstChild.textContent=on?'Mit deinem Konto wirst du automatisch mit deinem Spitznamen eingetragen. ':NHINT;
+  if(G.task)$('nameHint').firstChild.textContent=on&&store.get('pgt_name')?
+    'Dein Ergebnis wird automatisch für Team „'+G.task.team+'“ eingetragen. ':
+    'Tippe mit deinem Spitznamen auf „Eintragen“, damit Team „'+G.task.team+'“ dein Ergebnis sieht. ';
   if(on&&store.get('pgt_name')){saveScore();return true;}return false;}
 $('nameIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();saveScore();$('nameIn').blur();}});
 // Ranglisten-Fenster
@@ -108,54 +163,50 @@ function bRender(){bChips('bPos',Object.keys(POS).map(k=>[k,posBadge(k)+POS[k].s
 $('boardBtn').onclick=()=>{Object.assign(bF,{pos:G.pos,mode:G.mode,level:G.level});bData=null;$('board').classList.remove('hidden');bRender();};
 $('boardClose').onclick=$('boardX').onclick=()=>$('board').classList.add('hidden');
 
-// ================= Trainer: Themen, Aufgabe, Team =================
-const THEMES=[
- {id:'hilfe',n:'Wer hilft, lässt jemanden frei',d:'Hilfe erkennen, freien Mitspieler finden',i:'pass',plays:['top','wing','dkick','wcatch','wdrive','cpost','creb']},
- {id:'einseins',n:'Eins gegen eins',d:'Lies deinen Verteidiger: Wo ist er nicht?',i:'spin',plays:['wcatch','chigh','cturn','pback','dball','dpick']},
- {id:'ohneball',n:'Ohne Ball',d:'Backdoor, Flash-Cut, Pass und geh, Platz machen, entgegenkommen',i:'cut',plays:['backdoor','give','wcut','cdive','cflash','wspace','whelp','wrun']},
- {id:'ballbewegen',n:'Ball bewegen',d:'Den Ball dorthin spielen, wo die Abwehr nicht ist',i:'pass',plays:['swing','xpass','cflash','give','inb','wpost']},
- {id:'schnell',n:'Schnellangriff',d:'Überzahl nutzen, langer Pass, Rim Run',i:'bolt',plays:['p3on1','break','plong','wbreak','two','clong','rimrun','crun','p2on1','ptrail']},
- {id:'umschalten',n:'Umschalten',d:'Nach Ballgewinn nach vorne, nach Ballverlust zurück',i:'bolt',plays:['plong','clong','wrun','break','ptrail','rimrun','dback','dtwo']},
- {id:'wurf',n:'Guter Wurf',d:'Wann werfen, wann ziehen, wann passen?',i:'ball',plays:['top','wcatch','xpass','chigh','creb','wcorner','pback']},
- {id:'backdoor',n:'Backdoor',d:'Steht der Verteidiger im Passweg: hinten rum!',i:'cut',plays:['backdoor','wcut','chigh','dcut','dinb']},
- {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, aushelfen, Close-out, mitgehen, zurück, ausblocken, Einwurf',i:'shield',plays:['dball','dpass','dhelp','drot','dclose','djump','dflash','dback','dcut','dtwo','dbox','dpick','dinb']}];
-const TASK=(()=>{const q=new URLSearchParams(location.search),t=THEMES.find(x=>x.id===q.get('aufgabe'));if(!t)return null;
-  const r=+q.get('r'),l=+q.get('l');return{theme:t.id,txt:cleanName2(q.get('txt')||'')||t.n,r:r===5?5:10,l:[1,2,3].includes(l)?l:0};})();
-function cleanName2(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,60);}
-function startTheme(id,o){const t=THEMES.find(x=>x.id===id);if(!t)return;o=o||{};G.theme=id;G.plays=t.plays.slice();
-  const ps=new Set(t.plays.map(k=>PLAYS[k].pos));G.pos=ps.size===1?[...ps][0]:'mix';G.rounds=o.r||10;if(o.l){G.level=o.l;markSel('lvl','l',o.l);}
-  $('coach').classList.add('hidden');newGame();showBanner(t.n,'Trainingsthema');}
+// ================= Trainer: Themen, Homework, Team =================
+function startTheme(id,task=null){
+  const t=THEMES.find(x=>x.id===id);
+  if(!t||waitingForVenue)return;
+  const level=task?.l||G.level;
+  const keys=playable(task?.selection||themePlays(id),G.mode,level);
+  if(!keys.length)return;
+  G.theme=id;G.task=task;G.plays=keys;
+  const ps=new Set(keys.map(k=>PLAYS[k.split(':')[0]].pos));
+  G.pos=ps.size===1?[...ps][0]:'mix';
+  G.rounds=task?.r||10;G.level=level;markSel('lvl','l',level);
+  $('coach').classList.add('hidden');newGame();showBanner(t.n,task?'Hausaufgabe':'Trainingsthema');
+}
 function coachTab(t){document.querySelectorAll('#coachTabs .lvb').forEach(x=>x.classList.toggle('sel',x.dataset.t===t));document.querySelectorAll('.cpane').forEach(p=>p.classList.toggle('on',p.dataset.t===t));
   if(t==='tm')renderTeam();if(t==='hw')hwLink();}
 function renderThemes(){const el=$('thList');el.innerHTML='';THEMES.forEach(t=>{const b=document.createElement('button');b.className='thm';
   b.innerHTML=`<span class="ic">${svgI(t.i)}</span><div><b></b><small></small></div><span class="go">Spielen</span>`;b.querySelector('b').textContent=t.n;
-  b.querySelector('small').textContent=t.d+' · '+t.plays.map(k=>PLAYS[k].name).join(', ');b.onclick=()=>startTheme(t.id);el.appendChild(b);});
-  $('hwTheme').innerHTML=THEMES.map(t=>`<option value="${t.id}">${t.n}</option>`).join('');}
-const HWS={l:1,r:10,g:''};
-function hwLink(){const t=$('hwTheme').value,txt=cleanName2($('hwTxt').value);const q=new URLSearchParams();if(TEAMID!=='team')q.set('team',TEAMID);q.set('aufgabe',t);if(txt)q.set('txt',txt);q.set('l',HWS.l);q.set('r',HWS.r);if(HWS.g)q.set('g',HWS.g);
-  const base=/^https?:/.test(location.protocol)?location.origin+location.pathname:'index.html';$('hwLink').value=base+'?'+q.toString();
-  $('hwNote').textContent=TEAMID==='team'?'Tipp: Öffnet das Spiel vorher mit eurem Team-Link (…?team=name), dann landen die Ergebnisse in eurer Team-Rangliste.':`Ergebnisse landen in der Rangliste von Team „${TEAMID}“.`;}
-function selRow(id,attr,cb){document.querySelectorAll(`#${id} .lvb`).forEach(b=>b.onclick=()=>{document.querySelectorAll(`#${id} .lvb`).forEach(x=>x.classList.toggle('sel',x===b));cb(+b.dataset[attr]);hwLink();});}
-selRow('hwLvl','l',v=>HWS.l=v);selRow('hwRounds','r',v=>HWS.r=v);
-document.querySelectorAll('#hwG .lvb').forEach(b=>b.onclick=()=>{HWS.g=b.dataset.g;markSel('hwG','g',HWS.g);hwLink();});
-$('hwTheme').onchange=hwLink;$('hwTxt').addEventListener('input',hwLink);$('hwTxt').addEventListener('keydown',e=>e.stopPropagation());
-$('hwCopy').onclick=async()=>{const i=$('hwLink');let ok=false;try{await navigator.clipboard.writeText(i.value);ok=true;}catch(e){try{i.select();ok=document.execCommand('copy');}catch(e2){}}
-  $('hwCopy').innerHTML=svgI(ok?'check':'link')+(ok?'Kopiert':'Bitte markieren');};
-$('hwShare').onclick=async()=>{const u=$('hwLink').value;try{if(navigator.share){await navigator.share({title:'Basketball IQ Trainer',text:cleanName2($('hwTxt').value)||'Aufgabe für dich',url:u});return;}}catch(e){}$('hwCopy').click();};
-let tmData=null,tmSel='all';
-async function renderTeam(){$('tmHead').textContent='Lade Ergebnisse …';if(!tmData)tmData=await loadBoard();const d=tmData;
+  b.querySelector('small').textContent=t.d+' · '+playable(themePlays(t.id),G.mode,G.level).map(playLabel).join(', ');b.onclick=()=>startTheme(t.id);el.appendChild(b);});
+}
+let tmData=null,tmSel='all',teamRequest=0;
+async function renderTeam(){
+  const req=++teamRequest;
+  $('tmHead').textContent='Lade Ergebnisse …';
+  $('tmList').replaceChildren();$('tmLz').replaceChildren();
+  const d=tmData||await loadBoard();
+  if(req!==teamRequest)return;
+  tmData=d;
+  const task=teamOptions(d.list);
+  if(task){
+    const attempts=await loadBoard(TEAMID,task);
+    if(req===teamRequest)renderAttempts(d,attempts,task);
+    return;
+  }
   $('tmHead').textContent=(d.online?`Team „${TEAMID}“ (online)`:'Nur dieses Gerät')+' · Gezählt werden Spiele, die mit Namen eingetragen wurden.';
   const ch=$('tmLz');ch.innerHTML='';[['all','Alle'],...Object.keys(LZ).map(k=>[k,LZ[k].s])].forEach(([k,l])=>{const b=document.createElement('button');b.className='chip'+(tmSel===k?' sel':'');b.textContent=l;b.onclick=()=>{tmSel=k;renderTeam();};ch.appendChild(b);});
-  const by={};d.list.forEach(e=>{if(!e||!e.name)return;const k=e.name.toLowerCase(),o=by[k]||(by[k]={name:e.name,games:0,ok:0,n:0,lz:{}});o.games++;o.ok+=+e.correct||0;o.n+=+e.rounds||0;
+  const by=Object.create(null);d.list.forEach(e=>{if(!e||!e.name)return;const k=e.name.toLowerCase(),o=by[k]||(by[k]={name:e.name,games:0,ok:0,n:0,lz:{}});o.games++;o.ok+=+e.correct||0;o.n+=+e.rounds||0;
     String(e.lz||'').split(',').forEach(t=>{const m=/^(\w+):(\d+)\/(\d+)$/.exec(t);if(m&&LZ[m[1]]){const a=o.lz[m[1]]||(o.lz[m[1]]=[0,0]);a[0]+=+m[2];a[1]+=+m[3];}});});
   const rows=Object.values(by).map(o=>{const a=tmSel==='all'?[o.ok,o.n]:(o.lz[tmSel]||[0,0]);return{o,a,q:a[1]?a[0]/a[1]:-1};}).sort((x,y)=>y.q-x.q||y.a[1]-x.a[1]);
   const el=$('tmList');el.innerHTML='';if(!rows.length){el.innerHTML='<div class="lb-st">Noch keine Einträge.</div>';return;}
   rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#ff8a80';
     d.innerHTML=`<span></span><small>${a[1]?pc+' % · '+a[0]+'/'+a[1]:'noch nicht geübt'}</small><i><em style="width:${pc}%;background:${col}"></em></i>`;d.querySelector('span').textContent=o.name+' ('+o.games+' Spiele)';el.appendChild(d);});}
-$('coachBtn').onclick=()=>{tmData=null;renderThemes();$('infoPane').innerHTML=INFO_HTML;hwLink();$('coach').classList.remove('hidden');coachTab('th');};
+$('coachBtn').onclick=()=>{tmData=null;renderThemes();$('infoPane').innerHTML=INFO_HTML;$('coach').classList.remove('hidden');coachTab('th');};
 $('coachClose').onclick=$('coachX').onclick=()=>$('coach').classList.add('hidden');
 document.querySelectorAll('#coachTabs .lvb').forEach(b=>b.onclick=()=>coachTab(b.dataset.t));
-if(TASK){$('taskTxt').textContent=TASK.txt;$('taskBar').classList.remove('hidden');$('taskBar').onclick=()=>startTheme(TASK.theme,{r:TASK.r,l:TASK.l});}
 
 // ================= Spielerkarte =================
 const CARD={r:null,on:false};
@@ -526,7 +577,7 @@ function showAge(age){
   }
 }
 for(const id of ['age','wAge'])selGroup(id,'age',age=>{
-  PROFILE.age=age;saveProf();showAge(age);if(G.phase==='menu'){computeFit();demo();}
+  PROFILE.age=age;saveProf();showAge(age);if(G.phase==='menu'){renderHomework();computeFit();demo();}
 });
 selGroup('pos','v',v=>{G.pos=v;store.set('pgt_pos',v);renderPlayChips();demo();});
 {showAge(PROFILE.age);
@@ -620,7 +671,7 @@ function toMenu(){hush();rotHide();
     $('hud').classList.remove('comparing');$('kickCompare').showModal();
   }
   setClubHall(venue==='club');
-  if(G.theme){G.theme=null;G.rounds=10;const sp=store.get('pgt_pos');G.pos=sp&&POS[sp]&&sp!=='mix'?sp:'pg';markSel('pos','v',G.pos);renderPlayChips();}
+  if(G.theme){G.task=null;renderHomework();G.theme=null;G.rounds=10;const sp=store.get('pgt_pos');G.pos=sp&&POS[sp]&&sp!=='mix'?sp:'pg';markSel('pos','v',G.pos);renderPlayChips();}
   if(G.first){G.first=false;G.rounds=10;}
   tape(false);G.phase='menu';G.timers=[];renderStrip();endCam();G.ts=1;G.slowT=0;['summary','feedback','hud','bottom'].forEach(i=>$(i).classList.add('hidden'));$('menu').classList.remove('hidden');clearBubbles();$('vig').classList.remove('on');refreshBest();demo();drawBoard();}
 $('nextBtn').onclick=()=>{if(G.quiz)return quizNudge();$('feedback').classList.add('hidden');if(G.round<G.rounds)startRound();else if(kickComparison)toMenu();else showSummary();};
@@ -657,7 +708,11 @@ addEventListener('resize',()=>{computeFit();if(camMode)camMode.snap=true;if(CARD
 
 // ================= Willkommen (erster Start) =================
 const WEL={pos:'pg',g:'',autoHair:false};
-function maybeWelcome(){if(store.get('pgt_welcome')||PROFILE.games)return;
+function maybeWelcome(){receiveHomework();if(store.get('pgt_welcome')||PROFILE.games)return;
+  if(incomingTask){
+    $('wGo').lastChild.textContent='HAUSAUFGABE';
+    $('welcome').querySelector('.wl-form .note').textContent=taskTitle(incomingTask)+' · '+incomingTask.r+' Spielzüge · '+LVN[incomingTask.l-1];
+  }
   $('wName').value=store.get('pgt_name')||'';WEL.pos=G.pos==='mix'?'pg':G.pos;markSel('wPos','v',WEL.pos);welJersey();
   const g=PROFILE.g||GURL;markSel('wG','v',g);if(g&&g!==PROFILE.g)welG(g);$('welcome').classList.remove('hidden');}
 // Mädchen/Jungen: sofort umstellen (Texte, Figuren im Hintergrund); Mädchen bekommen als Start-Frisur einen Zopf
@@ -674,7 +729,7 @@ document.querySelectorAll('#wPos .lvb').forEach(b=>b.onclick=()=>{WEL.pos=b.data
 function welDone(){const n=cleanName($('wName').value);if(n)store.set('pgt_name',n);saveProf();store.set('pgt_welcome','1');$('welcome').classList.add('hidden');
   G.pos=WEL.pos;store.set('pgt_pos',G.pos);markSel('pos','v',G.pos);renderPlayChips();renderStrip();refreshBest();}
 $('wSkip').onclick=()=>{welDone();demo();};
-$('wGo').onclick=()=>{welDone();if(TASK){$('taskBar').click();return;}
+$('wGo').onclick=()=>{welDone();if(incomingTask){startHomework(incomingTask);return;}
   G.level=1;markSel('lvl','l',1);G.noLimit=true;$('noLimit').checked=true;G.rounds=5;G.first=true;newGame();};
 
 
