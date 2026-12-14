@@ -1,4 +1,4 @@
-// Hausaufgaben werden über den Link verteilt. Nur die Kennung kommt in die Rangliste.
+// Hausaufgaben per Link oder Team-Code. Nur die Kennung kommt in die Rangliste.
 const taskIdPattern=/^[a-zA-Z0-9_-]{8,24}$/;
 const taskGoal=rounds=>rounds===5?4:7;
 const taskDone=t=>t.best>=taskGoal(t.r);
@@ -16,7 +16,7 @@ function validDay(day){
 function taskText(txt){
   return String(txt||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
 }
-function parseTask(q){
+function parseTask(q,team=TEAMID){
   const theme=q.get('aufgabe');
   if(!THEMES.some(t=>t.id===theme))return null;
   const due=q.get('bis')||'',txt=taskText(q.get('txt'));
@@ -39,7 +39,7 @@ function parseTask(q){
     id='alt_'+hash.toString(16).padStart(8,'0');
   }
   if(!taskIdPattern.test(id))return null;
-  return {id,team:TEAMID,theme,txt,due,r,l,selection};
+  return {id,team,theme,txt,due,r,l,selection};
 }
 
 // Trainerformular. Eine unveränderte Aufgabe behält beim Kopieren, Teilen und Zeigen dieselbe ID.
@@ -86,9 +86,12 @@ function hwLink(){
   for(const id of ['hwShare','hwQR','hwCopy','hwNew'])$(id).disabled=!!error;
   $('hwCanvas').classList.add('hidden');
   $('hwCopy').innerHTML=svgI('link')+'Kopieren';
-  if(error){$('hwLink').value='';$('hwNote').textContent=error;return;}
+  $('hwPublished').textContent='';
+  $('hwPublish').disabled=!!error;
+  if(error){$('hwPublished').textContent=error;$('hwLink').value='';$('hwNote').textContent=error;return;}
   const q=new URLSearchParams();
-  if(TEAMID!=='team')q.set('team',TEAMID);
+  const team=TEAMID;
+  if(team!=='team')q.set('team',team);
   q.set('aufgabe',theme);
   if(txt)q.set('txt',txt);
   q.set('l',HWS.l);q.set('r',HWS.r);
@@ -100,18 +103,19 @@ function hwLink(){
     HWS.id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('');
   }
   q.set('a',HWS.id);
+  updatePublishButton();
   const base=/^https?:/.test(location.protocol)?location.origin+location.pathname:'index.html';
   $('hwLink').value=base+'?'+q;
   $('hwNote').textContent=!playable(keys,4,HWS.l).length?'Nur im 5 gegen 5 spielbar.':
-    !onlineOn()?'Ergebnisse bleiben auf diesem Gerät.':TEAMID==='team'?
+    !onlineOn()?'Ergebnisse bleiben auf diesem Gerät.':team==='team'?
     'Für eine eigene Rangliste öffne das Spiel zuerst mit eurem Team-Link (…?team=name).':
-    'Eingetragene Ergebnisse siehst du unter Team „'+TEAMID+'“.';
+    'Eingetragene Ergebnisse siehst du unter Team „'+boardName(team)+'“.';
 }
 function rememberAssignment(){
   const url=$('hwLink').value;
   if(!url)return;
-  const t=parseTask(new URLSearchParams(url.split('?')[1]));
-  const key='pgt_assignments_'+TEAMID;
+  const t=parseTask(new URLSearchParams(url.split('?')[1]),TEAMID);
+  const key='pgt_assignments_'+t.team;
   const list=jget(key).filter(x=>x.id!==t.id);
   store.set(key,JSON.stringify([t,...list].slice(0,100)));
 }
@@ -149,7 +153,7 @@ $('hwQR').onclick=async()=>{
     cv.classList.remove('hidden');cv.scrollIntoView({block:'nearest'});
   }catch(e){$('hwNote').textContent='QR-Code nicht verfügbar. Kopiere den Link oder teile ihn direkt.';}
 };
-hwChoices();
+// Initialisierung in coaching.js nach der Konto- und Teamverwaltung.
 
 // Erst nach der Spielerwahl übernehmen. Beim Profilwechsel darf der Link nicht erneut importiert werden.
 let incomingTask=null,taskNotice='';
@@ -169,8 +173,10 @@ function receiveHomework(){
     if(!t)taskNotice='Der Aufgaben-Link ist ungültig. Bitte frag deinen Trainer.';
     else if(t.due&&t.due<taskToday())taskNotice='Diese Hausaufgabe ist schon abgelaufen.';
     else{
-      const i=homework.findIndex(x=>x.team===t.team&&x.id===t.id);
+      const i=homework.findIndex(x=>!x.feed&&x.team===t.team&&x.id===t.id);
       incomingTask=i<0?t:homework.splice(i,1)[0];
+      incomingTask.link=true;
+      incomingTask.hidden=false;
       homework.unshift(incomingTask);
       saveHomework();
     }
@@ -190,22 +196,22 @@ function renderHomework(){
   const list=$('taskList');list.replaceChildren();
   const today=taskToday();
   for(const t of homework){
-    if(t.due&&t.due<today)continue;
+    if(t.hidden||t.due&&t.due<today)continue;
     const done=taskDone(t),b=document.createElement('button');
     b.className='taskbar'+(done?' done':'');
     b.innerHTML=svgI(done?'check':'coach')+'<span><small></small><b></b><small></small></span><em></em>';
     b.querySelector('small').textContent=taskTitle(t)+(t.due?' · bis '+taskDate(t.due):'');
     b.querySelector('b').textContent=t.txt||THEMES.find(x=>x.id===t.theme).d;
     b.querySelector('small:last-child').textContent=LVN[t.l-1]+' · Ziel '+taskGoal(t.r)+' von '+t.r+
-      (t.best!=null?' · Bestwert '+t.best+'/'+t.r:'')+(t.team!=='team'?' · '+t.team:'');
+      (t.best!=null?' · Bestwert '+t.best+'/'+t.r:'')+(t.team!=='team'?' · '+boardName(t.team):'');
     b.querySelector('em').textContent=done?'Erledigt':t.best!=null?'Nochmal':'Los';
     if(!playable(t.selection||themePlays(t.theme),G.mode,t.l).length){
       b.disabled=true;b.querySelector('em').textContent='Nur 5 gegen 5';
     }
     b.onclick=()=>startHomework(t);list.append(b);
   }
-  $('taskNotice').textContent=taskNotice;
-  $('homework').classList.toggle('hidden',!list.childElementCount&&!taskNotice);
+  $('taskNotice').textContent=[taskNotice,membershipNotice].filter(Boolean).join(' ');
+  $('homework').classList.toggle('hidden',!list.childElementCount&&!$('taskNotice').textContent);
 }
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&G.phase==='menu')renderHomework();
@@ -222,13 +228,13 @@ function finishHomework(ok,n){
   if(done&&!before)setTimeout(()=>{if(G.phase==='summary')confetti(50);},200);
 }
 
-// Trainer → Team. Ohne Mitgliederliste sind nur bereits eingetragene Namen bekannt.
+// Öffentliche Einzel-Links werden nach eingetragenen Spitznamen ausgewertet.
 $('tmTask').onchange=renderTeam;
-function teamOptions(scores){
+function teamOptions(scores,team){
   const select=$('tmTask'),current=select.value;
   select.replaceChildren(new Option('Lernziele',''));
   const seen=new Set();
-  for(const t of [...jget('pgt_assignments_'+TEAMID),...homework.filter(t=>t.team===TEAMID)]){
+  for(const t of [...jget('pgt_assignments_'+team),...homework.filter(t=>t.team===team&&!t.hidden&&!t.feed)]){
     if(seen.has(t.id)||!THEMES.some(x=>x.id===t.theme))continue;
     const label=[taskTitle(t),t.due?'bis '+taskDate(t.due):'',t.txt,t.id.slice(-6)].filter(Boolean).join(' · ');
     select.add(new Option('Aufgabe · '+label,t.id));seen.add(t.id);
@@ -240,7 +246,7 @@ function teamOptions(scores){
   if(seen.has(current))select.value=current;
   return select.value;
 }
-function renderAttempts(board,attempts,task){
+function renderAttempts(board,attempts,task,team){
   const names=new Map(),best=new Map();
   if(board.online===attempts.online){
     for(const e of board.list)if(e.name)names.set(e.name.toLowerCase(),e.name);
@@ -251,7 +257,7 @@ function renderAttempts(board,attempts,task){
     names.set(key,e.name);
     if(!prev||e.correct/e.rounds>prev.correct/prev.rounds)best.set(key,e);
   }
-  const head=attempts.online?'Team „'+TEAMID+'“':attempts.err?'Offline · Nur dieses Gerät':'Nur dieses Gerät';
+  const head=attempts.online?'Team „'+boardName(team)+'“':attempts.err?'Offline · Nur dieses Gerät':'Nur dieses Gerät';
   const title=$('tmTask').selectedOptions[0].textContent;
   $('tmHead').textContent=title+' · '+head+' · Bester eingetragener Versuch je Spitzname. Ohne Eintrag ist der Stand unbekannt.';
   const el=$('tmList');

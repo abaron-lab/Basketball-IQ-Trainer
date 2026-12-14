@@ -324,7 +324,7 @@
       <div class="xprow" id="sXp"><span class="lvn" id="sXpLv">Rookie</span><i><em id="sXpBar"></em></i><b id="sXpN">+0 XP</b></div>
       <div class="goal hidden" id="sGoal"></div>
       <button class="taskbar blue hidden" id="sSave"><svg class="i"><use href="#i-lock"/></svg><span><small>Spieler sichern</small><b>Mit der E-Mail deiner Eltern auf jedes Gerät</b></span><em>Profil</em></button>
-      <div class="sec-t">Rangliste</div>
+      <div id="scoreTitle" class="sec-t">Rangliste</div>
       <div id="nameRow" class="namerow"><input id="nameIn" maxlength="14" placeholder="Vorname oder Spitzname" autocomplete="off" enterkeyhint="done"><button class="btn" id="saveBtn">Eintragen</button></div>
       <p class="nhint" id="nameHint">Dein Name ist danach für dein Team sichtbar. Nimm deinen Vornamen oder einen Spitznamen. <a href="datenschutz.html#rangliste" target="_blank" rel="noopener">Datenschutz</a></p>
       <div id="sBoard" class="lbwrap"></div>
@@ -425,7 +425,7 @@
     </div>
     <div class="foot mfoot">
       <button class="btn big" id="wGo"><svg class="i fill"><use href="#i-play"/></svg>ERSTES TRAINING</button>
-      <div class="wlinks"><button class="lnk" id="wSkip">Erst umschauen</button><button class="lnk" id="wHave">Ich habe schon einen Spieler</button></div>
+      <div class="wlinks"><button class="lnk" id="wCoach">Für Trainer</button><button class="lnk" id="wSkip">Erst umschauen</button><button class="lnk" id="wHave">Ich habe schon einen Spieler</button></div>
     </div>
   </div>
 </div>
@@ -440,7 +440,7 @@
   </div>
 </div>
 
-<div id="acct" class="overlay hidden">
+<div id="acct" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="acT">
   <div class="card ac">
     <div class="body">
       <div class="bhead"><svg class="i" style="width:28px;height:28px;color:#6fa5ff" id="acIco"><use href="#i-user"/></svg><h2 id="acT">Profil</h2><button class="rbtn" id="acX" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
@@ -450,13 +450,25 @@
         <div class="wlist" id="acList"></div>
         <div class="wphint hidden" id="acSwipe">Zum Entfernen nach links wischen</div>
         <button class="wp new" id="acNew"><span class="ps-num plus"><svg class="i"><use href="#i-plus"/></svg></span><span><b class="nm">Neuer Spieler</b><small>Für Geschwister, Freunde oder das Team-Tablet</small></span></button>
+        <section id="joinBox" class="cform teamBox hidden">
+          <div id="joinTitle">Team-Code für Hausaufgaben</div>
+          <label for="joinName" id="joinNameLabel">Dein Spitzname</label>
+          <input id="joinName" placeholder="Dein Spitzname" aria-label="Dein Spitzname im Team" maxlength="14" autocomplete="off">
+          <div class="cnote" id="joinNote" role="status"></div>
+          <div class="namerow" id="joinForm">
+            <input id="joinCode" aria-label="Team-Code" placeholder="ABCD-EFGH-JKMN" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" enterkeyhint="go">
+            <button class="btn" id="joinBtn">Beitreten</button>
+          </div>
+          <button class="lnk hidden" id="joinRefresh">Aufgaben laden</button>
+          <button class="lnk del hidden" id="joinLeave">Team verlassen</button>
+        </section>
         <div id="acKonto">
           <div class="sec-t">Konto</div>
           <div class="acst" id="acSt"><span class="acok"><svg class="i"><use href="#i-check"/></svg></span><div><b id="acStT"></b><small id="acStS"></small></div></div>
           <div class="acdo" data-s="out">
-            <button class="btn wide" id="acMailBtn"><svg class="i"><use href="#i-lock"/></svg>Eltern: mit E-Mail anmelden</button>
+            <button class="btn wide" id="acMailBtn"><svg class="i"><use href="#i-lock"/></svg>Eltern &amp; Trainer: anmelden</button>
             <button class="btn sec wide" id="acScanBtn"><svg class="i"><use href="#i-qr"/></svg>QR-Code scannen</button>
-            <button class="lnk" id="acCodeBtn">Oder den Code eintippen</button>
+            <button class="lnk" id="acCodeBtn">Oder den Geräte-Code eintippen</button>
             <p class="note" id="acPendN"></p>
             <p class="note">Eltern melden sich auf ihrem Gerät mit der E-Mail-Adresse an. Danach zeigt ihr Gerät einen QR-Code, den du hier scannst. So kommen alle Spieler auf jedes Gerät.</p>
           </div>
@@ -475,10 +487,10 @@
         <p class="note" id="acLocal">Die Spieler werden nur auf diesem Gerät gespeichert.</p>
       </div>
       <div class="apane cform" data-p="mail">
-        <p>Mit der E-Mail-Adresse der Eltern bleiben alle Spieler auf jedem Gerät erhalten. Ganz ohne Passwort: Ihr bekommt einen Link per E-Mail.</p>
-        <label for="acMail">E-Mail-Adresse der Eltern</label>
+        <p id="mailIntro">Mit der E-Mail-Adresse der Eltern oder Trainer bleiben alle Spieler auf jedem Gerät erhalten. Ganz ohne Passwort: Ihr bekommt einen Link per E-Mail.</p>
+        <label for="acMail">E-Mail-Adresse</label>
         <input id="acMail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de" enterkeyhint="send">
-        <label class="chk" id="acOkRow"><input type="checkbox" id="acOk"><span>Ich bin Elternteil (oder mindestens 16) und einverstanden, dass Spielstand und Spitzname gespeichert werden. Der Spitzname steht in der Rangliste, die E-Mail-Adresse nie. <a href="datenschutz.html#konto" target="_blank" rel="noopener">Datenschutz</a></span></label>
+        <label class="chk" id="acOkRow"><input type="checkbox" id="acOk"><span>Ich bin Elternteil oder mindestens 16 Jahre alt und einverstanden, dass Spielstand und Spitzname gespeichert werden. Der Spitzname steht in der Rangliste, die E-Mail-Adresse nie. <a href="datenschutz.html#konto" target="_blank" rel="noopener">Datenschutz</a></span></label>
         <button class="btn wide" id="acSend"><svg class="i"><use href="#i-share"/></svg>Link schicken</button>
       </div>
       <div class="apane cform" data-p="sent">
@@ -491,7 +503,7 @@
         <p id="acCfT"></p>
         <label for="acMail2">E-Mail-Adresse</label>
         <input id="acMail2" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de" enterkeyhint="go">
-        <label class="chk" id="acOk2Row"><input type="checkbox" id="acOk2"><span>Ich bin Elternteil (oder mindestens 16) und einverstanden, dass Spielstand und Spitzname gespeichert werden. <a href="datenschutz.html#konto" target="_blank" rel="noopener">Datenschutz</a></span></label>
+        <label class="chk" id="acOk2Row"><input type="checkbox" id="acOk2"><span>Ich bin Elternteil oder mindestens 16 Jahre alt und einverstanden, dass Spielstand und Spitzname gespeichert werden. <a href="datenschutz.html#konto" target="_blank" rel="noopener">Datenschutz</a></span></label>
         <button class="btn wide" id="acFin">Weiter</button>
         <p class="note" id="acCopyN">Spielt ihr in der installierten App? Dann <button class="lnk" id="acCopy">kopiert diesen Link</button> und fügt ihn in der App unter Profil → Anmeldung fortsetzen ein.</p>
       </div>
@@ -503,7 +515,7 @@
       </div>
       <div class="apane" data-p="scan">
         <div class="scanbox"><video id="acVid" playsinline muted autoplay></video><i class="scanf"></i></div>
-        <p class="cnote" id="acScanMsg">Halte die Kamera auf den QR-Code auf dem Gerät deiner Eltern.</p>
+        <p class="cnote" id="acScanMsg">Halte die Kamera auf den QR-Code deiner Eltern oder deines Teams.</p>
         <button class="lnk" id="acScanCode">Lieber den Code eintippen</button>
       </div>
       <div class="apane cform" data-p="code">
@@ -517,14 +529,61 @@
   </div>
 </div>
 
-<div id="coach" class="overlay hidden">
+<div id="coach" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coachTitle">
   <div class="card">
     <div class="body">
-      <div class="bhead"><svg class="i" style="width:28px;height:28px;color:#7ff0ad"><use href="#i-coach"/></svg><h2>Für Trainer</h2><button class="rbtn" id="coachX" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <div class="seg" id="coachTabs"><button class="lvb sel" data-t="th"><b>Themen</b></button><button class="lvb" data-t="hw"><b>Homework</b></button><button class="lvb" data-t="tm"><b>Team</b></button><button class="lvb" data-t="in"><b>Info</b></button></div>
-      <div class="cpane on" data-t="th"><div class="cnote">Ein Trainingsthema mischt passende Spielzüge aus allen Positionen. Tippe auf ein Thema, um es zu spielen.</div><div id="thList" style="display:flex;flex-direction:column;gap:8px"></div></div>
+      <div class="bhead"><svg class="i" style="width:28px;height:28px;color:#7ff0ad"><use href="#i-coach"/></svg><h2 id="coachTitle">Für Trainer</h2><button class="rbtn" id="coachX" aria-label="Schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="cform hidden" id="coachSwitch">
+        <select id="coachTeams" aria-label="Aktives Team"></select>
+        <button id="coachNew" class="rbtn" aria-label="Neues Team erstellen" title="Neues Team"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="seg" id="coachTabs">
+        <button class="lvb sel" data-t="home"><b>Übersicht</b></button>
+        <button class="lvb" data-t="hw"><b>Homework</b></button>
+        <button class="lvb" data-t="tm"><b>Team</b></button>
+        <button class="lvb" data-t="in"><b>Info</b></button>
+      </div>
+      <div class="cnote" id="coachNote" role="status"></div>
+      <div class="cpane cform on" data-t="home">
+        <section id="assistAccept" class="coachBlock teamBox hidden">
+          <strong>Einladung als Assistant Coach</strong>
+          <p id="assistIntro" class="cnote"></p>
+          <button id="assistJoin" class="btn">Einladung annehmen</button>
+          <button id="assistDismiss" class="lnk">Schließen</button>
+        </section>
+        <section id="coachStart" class="coachBlock teamBox">
+          <strong>Dein erstes Team</strong>
+          <p class="cnote">Lade deine Spieler einmal ein. Danach sehen sie neue Aufgaben direkt im Spiel. Du siehst, wer schon fertig ist.</p>
+          <button class="btn" id="coachLogin">Trainerkonto erstellen</button>
+          <button class="lnk" id="coachSignIn">Schon ein Konto? Anmelden</button>
+        </section>
+        <section id="coachCreate" class="teamBox coachBlock hidden">
+          <small>1 von 3 · Team benennen</small>
+          <strong>Wie heißt dein Team?</strong>
+          <label for="coachName">Teamname ohne persönliche Angaben</label>
+          <input id="coachName" placeholder="z. B. U12 Tigers" maxlength="24" autocomplete="off">
+          <button id="coachAdd" class="btn">Team erstellen</button>
+          <button id="coachCancel" class="lnk">Abbrechen</button>
+        </section>
+        <section id="coachDash" class="coachBlock hidden">
+          <div class="coachBlock teamBox">
+            <div class="coachLine"><small id="coachRole"></small><button class="lnk" id="coachRefresh">Aktualisieren</button></div>
+            <strong id="dashTitle"></strong>
+            <div class="cnote" id="dashText"></div>
+            <progress id="dashBar" class="hidden" aria-label="Anteil erledigt"></progress>
+            <button id="dashReport" class="btn sec">Auswertung ansehen</button>
+          </div>
+          <button id="dashHw" class="btn">Neue Homework erstellen</button>
+          <button id="dashInvite" class="btn sec">Spieler einladen</button>
+          <button id="dashAssistant" class="btn sec">Assistant Coach einladen</button>
+          <button id="dashTeam" class="lnk">Team verwalten</button>
+        </section>
+        <button id="coachTry" class="btn sec">Homework ohne Konto erstellen</button>
+        <button id="coachThemes" class="btn sec">Trainingsthemen spielen</button>
+      </div>
+      <div class="cpane" data-t="th"><div class="cnote">Tippe auf ein Thema, um passende Spielzüge aus allen Positionen zu üben.</div><div id="thList" style="display:flex;flex-direction:column;gap:8px"></div></div>
       <div class="cpane cform" data-t="hw">
-        <div class="cnote">Kinder können den Link ohne Konto öffnen und spielen. Bitte keine Namen in den Aufgabentext schreiben.</div>
+        <div class="cnote" id="hwIntro"></div>
         <label for="hwTheme">Thema</label><select id="hwTheme"></select>
         <section id="hwCustom" aria-label="Spielsituationen">
           <div id="hwGoal"></div>
@@ -537,25 +596,70 @@
         <label>Schwierigkeit und Runden</label>
         <div class="seg" id="hwLvl"><button class="lvb sel" data-l="1"><b>Anfänger</b></button><button class="lvb" data-l="2"><b>Mittel</b></button><button class="lvb" data-l="3"><b>Profi</b></button></div>
         <div class="seg" id="hwRounds" style="margin-top:6px"><button class="lvb" data-r="5"><b>5 Runden</b></button><button class="lvb sel" data-r="10"><b>10 Runden</b></button></div>
-        <label>Team (Voreinstellung für neue Kinder)</label>
+        <button class="btn sec" id="hwNew">Neue Aufgabe mit diesen Einstellungen</button>
+        <details id="singleBox" class="teamBox" open>
+          <summary>Einzel-Link teilen</summary>
+          <div class="coachBlock">
+            <div class="cnote">Ohne Teambeitritt spielbar. Einträge in der Rangliste sind öffentlich und zählen nicht zur privaten Teamauswertung.</div>
+        <label>Voreinstellung für neue Kinder mit Einzel-Link</label>
         <div class="seg" id="hwG"><button class="lvb sel" data-g=""><b>Offen</b></button><button class="lvb" data-g="w"><b>Mädchen</b></button><button class="lvb" data-g="m"><b>Jungen</b></button></div>
-        <label for="hwLink">Link</label><input id="hwLink" readonly>
+        <label for="hwLink">Einzel-Link</label><input id="hwLink" readonly>
         <div class="row"><button class="btn sec" id="hwCopy"><svg class="i"><use href="#i-link"/></svg>Kopieren</button><button class="btn" id="hwShare">Teilen</button></div>
         <button class="btn sec" id="hwQR">QR-Code zeigen</button>
         <canvas id="hwCanvas" class="hidden" width="640" height="640" aria-label="QR-Code zum Aufgaben-Link"></canvas>
         <div class="cnote" id="hwNote" role="status"></div>
-        <button class="btn sec" id="hwNew">Neue Aufgabe mit diesen Einstellungen</button>
+          </div>
+        </details>
+      </div>
+      <div class="hwAction">
+        <button id="hwPublish" class="btn hidden">Im Team veröffentlichen</button>
+        <div class="cnote" role="status" id="hwPublished"></div>
       </div>
       <div class="cpane cform" data-t="tm">
+        <div id="coachManage" class="coachBlock hidden">
+          <details id="coachTeam" class="teamBox">
+            <summary id="coachTeamTitle">Spieler einladen</summary>
+            <div id="coachInvite" class="coachBlock">
+              <p class="cnote">Schicke den Link einmal an die Eltern. Kinder wählen einen Spitznamen und treten ohne eigenes Konto bei. Nur im Team teilen. Alle mit Code können die Aufgaben lesen.</p>
+              <div class="pcode"><b id="coachCode"></b></div>
+              <input id="coachUrl" aria-label="Einladungslink für Spieler" readonly>
+              <div class="row"><button id="coachCopy" class="btn sec">Link kopieren</button><button id="coachQR" class="btn sec">QR-Code</button></div>
+              <canvas id="coachCanvas" class="hidden" width="640" height="640" aria-label="QR-Code zum Teambeitritt"></canvas>
+              <button id="coachFirst" class="btn">Weiter zur ersten Homework</button>
+            </div>
+          </details>
+          <details id="assistBox" class="teamBox">
+            <summary>Assistant Coaches</summary>
+            <div class="coachBlock">
+              <p class="cnote">Assistant Coaches dürfen Aufgaben verwalten, Spieler einladen und die private Auswertung sehen. Nur der Head Coach kann Trainer hinzufügen oder das Team löschen.</p>
+              <label for="assistEmail">E-Mail des Assistant Coaches</label>
+              <input id="assistEmail" type="email" placeholder="coach@beispiel.de" maxlength="254" autocomplete="off">
+              <button class="btn sec" id="assistAdd">Einladungslink erstellen</button>
+              <div class="coachBlock hidden" id="assistShare">
+                <p class="cnote">Schicke diesen Link persönlich weiter. Er gilt 48 Stunden und nur für die angegebene E-Mail-Adresse.</p>
+                <input id="assistUrl" readonly aria-label="Einladungslink für Assistant Coach">
+                <button id="assistCopy" class="btn sec">Link kopieren</button>
+              </div>
+              <div id="assistList"></div>
+            </div>
+          </details>
+          <details id="coachPublished" class="teamBox">
+            <summary id="coachTaskCount">Aufgaben verwalten</summary>
+            <div id="coachTasks"></div>
+          </details>
+        </div>
+        <select id="tmBoard" class="hidden" aria-label="Team wählen"></select>
         <label for="tmTask">Auswertung</label>
         <select id="tmTask"><option value="">Alle Lernziele</option></select>
         <div class="cnote" id="tmHead"></div>
         <div class="chips" id="tmLz"></div>
         <div id="tmList"></div>
+        <button class="lnk del hidden" id="coachDelete">Team löschen</button>
+        <button class="lnk del hidden" id="assistLeave">Trainerteam verlassen</button>
       </div>
       <div class="cpane info" data-t="in" id="infoPane"></div>
     </div>
-    <div class="foot"><button class="btn" id="coachClose">Zurück</button></div>
+    <div class="foot"><button class="btn sec" id="coachClose">Trainerbereich schließen</button></div>
   </div>
 </div>
 
@@ -591,6 +695,8 @@
 <script src="js/ui.js"></script>
 <script src="js/homework.js"></script>
 <script src="js/account.js"></script>
+<script src="js/teams.js"></script>
+<script src="js/coaching.js"></script>
 <script src="js/main.js"></script>
 <!-- three.js-Erweiterungen als ES-Module (gleiche Version 0.149.0); "three" zeigt per Importmap auf die globale THREE-Variable.
      Schlägt das Laden fehl (offline, file://), bleiben die alten Figuren. -->

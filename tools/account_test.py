@@ -139,6 +139,10 @@ async def main():
         errs=[]
         async def page(ctx):
             pg=await ctx.new_page(); pg.set_default_timeout(120000); pg.set_default_navigation_timeout(180000); pg.on('pageerror',lambda e:errs.append(str(e)+' '+str(e.stack)[:400]))
+            if os.environ.get('QA_QR'):
+                await pg.route('https://**', lambda r:r.abort())
+                await pg.route('**/qrcode.js',lambda r:r.fulfill(path=os.environ['QA_QR'],content_type='application/javascript'))
+                await pg.add_init_script("const raf=window.requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);")
             await pg.route('**/three.min.js',lambda r:r.fulfill(body=three,content_type='application/javascript'))
             await pg.route('**/config.js',lambda r:r.fulfill(body="window.ONLINE_CONFIG={projectId:'test',apiKey:'k'};",content_type='application/javascript'))
             for host in ('identitytoolkit','securetoken','firestore'): await pg.route(f'https://{host}.googleapis.com/**',fb.handle)

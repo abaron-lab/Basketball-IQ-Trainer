@@ -18,6 +18,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def copyfile(self, source, outputfile):
+        # Bei einem Seitenwechsel bricht Chromium laufende Medienabrufe ab.
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
 
 def test(browser, base):
     errors, posts, queries = [], [], []
@@ -124,12 +131,16 @@ def test(browser, base):
     assert "limit" not in queries[-1] and queries[-1]["where"]["fieldFilter"]["field"]["fieldPath"] == "task"
     assert ev("""()=>{
       if(parseTask(new URLSearchParams('aufgabe=ecke&s=wspace:gap')))return false;
-      for(const mode of [4,5])for(const level of [1,2,3])for(const t of THEMES){
+      for(const rounds of [5,10])for(const mode of [4,5])for(const level of [1,2,3])for(const t of THEMES){
+        G.rounds=rounds;
         G.mode=mode;G.level=level;G.plays=playable(themePlays(t.id),mode,level);
-        if(!G.plays.length||makeBag().some(([p,v])=>!PLAYS[p].vars(mode,level).includes(v)))return false;
+        if(!G.plays.length)return false;
+        const bag=makeBag();
+        if(bag.length!==rounds||bag.some(([p,v])=>!PLAYS[p].vars(mode,level).includes(v)))return false;
       }
       return true;
     }""")
+    print(ev("THEMES.length*12"),"Themen- und Rundeneinstellungen OK")
     ev("""$('coachClose').click();$('taskList').firstChild.click();finishHomework(2,5);toMenu()""")
     assert ev("!G.task&&completedTasks()===1&&homework[0].best===4")
     visit(base + "?aufgabe=hilfe&bis=2000-01-01")

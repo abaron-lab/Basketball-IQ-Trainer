@@ -38,7 +38,7 @@ Alles bewusst **ohne Blöcke/Screens** und ohne Doppeln (DBB-Miniregeln). Jeder 
 
 **Erst fragen, dann erklären:** Nach einer falschen Entscheidung stellt das Spiel eine Frage („Wer hat ausgeholfen?“, „Wo stand dein Verteidiger?“). Das Kind tippt auf der Skizze auf den Spieler, danach kommt die Erklärung.
 
-**Für Trainer** (Klemmbrett-Symbol im Menü): Trainingsthemen über alle Positionen, [Hausaufgaben](docs/TRAINER.md) per Link oder QR-Code, eine Team-Ansicht je Lernziel und Aufgabe und eine Info-Seite mit Quellen.
+**Für Trainer** (Klemmbrett-Symbol im Menü): Trainingsthemen über alle Positionen, [Hausaufgaben](docs/TRAINER.md) per Einzel-Link oder dauerhaftem Team-Code mit QR-Code, eine Team-Ansicht je Lernziel und Aufgabe und eine Info-Seite mit Quellen.
 
 **Schwierigkeit:** Anfänger (4 s), Mittel (2,5 s, angetäuschte Hilfe), Profi (1,8 s, viele Täuschungen). Dazu gibt es einen Lernmodus ohne Zeitlimit.
 
@@ -99,7 +99,11 @@ Nach jedem Spiel kann man seinen Namen eintragen. Es gibt eine Liste pro Positio
 
 Der Firebase-`apiKey` ist kein Geheimnis, er darf im Code stehen. Wer möchte, kann ihn in der Google Cloud Console auf die eigene GitHub-Pages-Adresse beschränken.
 
-**Mehrere Teams:** Hängt man `?team=name` an den Link (z. B. `…/Basketball-Decision-Trainer/?team=u12-tigers`), bekommt dieses Team eine eigene Rangliste. Ohne Angabe heißt das Team `team`. Diesen Link einfach in die Team-Gruppe schicken.
+**Öffentliche Ranglisten für Einzel-Links** Hängt man `?team=name` an den Link (z. B. `…/Basketball-Decision-Trainer/?team=u12-tigers`), bekommt dieses Team eine eigene Rangliste. Ohne Angabe heißt das Team `team`. Diesen Link einfach in die Team-Gruppe schicken.
+
+**Private Teamaufgaben** · Vor der Veröffentlichung die aktuellen [Firestore-Regeln](firestore.rules) einspielen und in Firebase Authentication die Anmeldung per E-Mail-Link sowie **Anonym** aktivieren. Der [Trainerbereich](docs/TRAINER.md#ein-team-für-wiederkehrende-homework) liest nur die eigenen Zuordnungen unter `accounts/<uid>/coaching/<CODE>`. Ein Head Coach kann mehrere Teams erstellen. Assistant Coaches erhalten persönlich weitergegebene, an die bestätigte E-Mail gebundene Einladungen unter `teams/<CODE>/invites/<token>`. Die Annahme erfolgt gemeinsam mit der Rollenzuordnung. Nur der Head Coach kann weitere Trainer hinzufügen oder das Team auflösen.
+
+Der Team-Code erlaubt den Abruf von Name und Aufgaben. Ein anonym angemeldetes Spielerprofil verwaltet seinen eigenen Eintrag in `teams/<CODE>/roster/<uid>`. Nur Head Coach und Assistant Coaches können die Liste lesen. Einträge enthalten Spitzname und Bestwerte pro Aufgabe. Teamaufgaben schreiben nie in `scores`. Bestehende Einzel-Links behalten die öffentliche Rangliste.
 
 **Einträge löschen** (z. B. Quatsch-Namen): in der Firebase-Konsole unter Firestore → `teams` → Teamname → `scores`.
 
@@ -108,10 +112,10 @@ Der Firebase-`apiKey` ist kein Geheimnis, er darf im Code stehen. Wer möchte, k
 Das Konto (Anmeldung per E-Mail-Link, ohne Passwort) nutzt dasselbe Firebase-Projekt wie die Rangliste, ohne zusätzliche Bibliothek (Firebase Authentication per REST, `js/account.js`). Einmalig in der Firebase-Konsole:
 
 1. **Build → Authentication → Jetzt starten**. Unter **Sign-in method** den Anbieter **E-Mail-Adresse/Passwort** aktivieren und darin den Schalter **E-Mail-Link (Anmeldung ohne Passwort)** einschalten. Speichern.
-   Außerdem den Anbieter **Anonym** aktivieren. Den brauchen die Kindergeräte, die per QR-Code verbunden werden (eine zufällige Geräte-Kennung ohne persönliche Daten). Ohne ihn meldet das Spiel beim Verbinden „noch nicht eingerichtet“.
+   Außerdem den Anbieter **Anonym** aktivieren. Den brauchen Spieler beim Teambeitritt und Kindergeräte, die per QR-Code verbunden werden (eine zufällige Geräte-Kennung ohne persönliche Daten). Ohne ihn meldet das Spiel beim Verbinden „noch nicht eingerichtet“.
 2. **Authentication → Einstellungen → Autorisierte Domains**: die GitHub-Pages-Adresse hinzufügen (z. B. `abaron-lab.github.io`). `localhost` steht schon drin.
 3. **Authentication → Einstellungen → Nutzeraktionen** (falls angeboten): „E-Mail-Aufzählungsschutz“ eingeschaltet lassen.
-4. **Firestore → Regeln**: den aktuellen Inhalt von [`firestore.rules`](firestore.rules) einfügen und veröffentlichen (zuletzt neu: `pairs/…` für die Kopplungscodes und `accounts/<uid>/devices/…` für verbundene Geräte).
+4. **Firestore → Regeln**: den aktuellen Inhalt von [`firestore.rules`](firestore.rules) einfügen und veröffentlichen.
 5. Falls der `apiKey` in der Google Cloud Console eingeschränkt ist: dort zusätzlich **Identity Toolkit API** und **Token Service API** erlauben.
 6. **Tarif:** Im kostenlosen Spark-Tarif verschickt Firebase nur **5 Anmelde-E-Mails pro Tag** (Stand Ende 2026, siehe [Firebase: Authentication-Limits](https://firebase.google.com/docs/auth/limits)). Für ein Team auf **Blaze** (nutzungsabhängig) umstellen, dann sind es bis zu 25.000 pro Tag. Bei der Menge eines Vereins bleibt das im kostenlosen Kontingent; zur Sicherheit in der Google Cloud Console ein **Budget mit Warnung** (z. B. 1 €) anlegen.
 7. Optional unter **Authentication → Templates** die Sprache auf Deutsch stellen. Das Spiel fordert die E-Mail ohnehin auf Deutsch an.
@@ -129,6 +133,9 @@ Hinweis: Die Punkte werden im Browser berechnet. Wer sich mit Programmieren ausk
 - `legacy/2d-version.html`: frühere 2D-Version (Canvas), nur Aufbau über die Mitte
 - `sfx/`: Geräusche (Dribbeln, Abwurf, Fangen, Schuhquietschen, Schritte, Netz, Ring, Jubel, Überraschung und Tape-Stop), erstellt mit der Sound-Effects-KI von [ElevenLabs](https://elevenlabs.io/) und gekürzt. Im Free Plan von ElevenLabs ist die Namensnennung Pflicht (steht in `lizenzen.html` und auf der Info-Seite im Spiel) und die kommerzielle Nutzung eingeschränkt; vor einer kommerziellen Nutzung die Sounds mit einem bezahlten Plan neu erzeugen oder ersetzen. Die Hallenkulisse während des Spielzugs besteht aus synthetischem Publikumsgemurmel. Fehlen die Dateien, spielt das Spiel eigene synthetische Töne.
 - `tools/make_sfx.mjs`, `tools/trim_sfx.sh`: Geräusche neu erzeugen (ElevenLabs-API-Key nötig, nicht ins Repository) und mit ffmpeg kürzen
+- [QA-Bericht zu Issue 110](docs/QA-110.md) mit Screenshots, Prüfumfang und Anleitung für `tools/qa_coach.sh`
+- `tools/team_test.py` prüft die Einrichtung, Teamwechsel, Assistant Coaches, den Beitritt, private Bestwerte, das Nachsenden nach einer Netzunterbrechung und Löschung mit simuliertem Firebase. Spielerbeitritt und Trainerbereich liegen in `js/teams.js` und `js/coaching.js`.
+- `tools/team_rules_test.py` prüft erlaubte und verbotene Zugriffe per REST. Dazu einen lokalen Firestore-Emulator für das Projekt `demo-coaching` mit der aktuellen `firestore.rules` starten. Bei Port 8904 lautet der Aufruf `FIRESTORE_EMULATOR_HOST=127.0.0.1:8904 python3 tools/team_rules_test.py`. Der Test verwendet zufällige Testdaten und akzeptiert ausschließlich lokale Emulatoradressen.
 - `tools/homework_test.py` prüft Hausaufgaben mit Playwright und simuliertem Firestore. Spielzüge in `js/playlist.js` tragen Themen in `th`, einzelne Varianten unter `variants` (z. B. `variants:{corner:['ecke']}`).
 - `tools/smoke_test.py`: automatischer Test mit Playwright, der Spielzüge durchspielt, Screenshots macht und sich in die Rangliste einträgt
 

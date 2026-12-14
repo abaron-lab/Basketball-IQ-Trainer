@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const grid = JSON.parse(fs.readFileSync('net_nodes.json'));
 const context = vm.createContext({grid, assert, performance, console});
 const read = file => fs.readFileSync(file, 'utf8');
-vm.runInContext(read('package/build/three.min.js'),context);
+vm.runInContext(read(process.env.THREE || 'package/build/three.min.js'),context);
 const state=read('js/state.js');
 vm.runInContext(read('js/rig.js').match(/const BALL_RADIUS=[^;]+;/)[0],context);
 vm.runInContext(state.match(/const BALLF=[^;]+;/)[0],context);

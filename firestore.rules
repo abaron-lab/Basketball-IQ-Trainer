@@ -16,6 +16,125 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/pairs/$(code)).data;
     }
 
+    // Nur per E-Mail bestätigte Konten dürfen Teams verwalten. Die private
+    // Zuordnung wird zusammen mit dem Team bzw. der Einladung geschrieben.
+    function verified() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true;
+    }
+    function activeTeam(code) {
+      return 'board' in get(/databases/$(database)/documents/teams/$(code)).data;
+    }
+    function rolePath(uid, code) {
+      return /databases/$(database)/documents/accounts/$(uid)/coaching/$(code);
+    }
+    function invitePath(code, token) {
+      return /databases/$(database)/documents/teams/$(code)/invites/$(token);
+    }
+    function head(code) {
+      return verified() && get(rolePath(request.auth.uid, code)).data.role == 'head';
+    }
+    function coach(code) {
+      return verified() && authorized(code, get(rolePath(request.auth.uid, code)).data);
+    }
+    function authorized(code, role) {
+      return role.role == 'head' || (role.role == 'assistant'
+        && get(invitePath(code, role.token)).data.uid == request.auth.uid);
+    }
+    function pending(inv) {
+      return inv.uid == '' && inv.exp > request.time.toMillis()
+        && request.auth.token.email.lower() == inv.email;
+    }
+    match /accounts/{uid}/coaching/{code} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && code.matches('[A-HJKMNP-Z2-9]{12}')
+        && exists(/databases/$(database)/documents/accounts/$(uid))
+        && (newHead(request.resource.data) || newAssistant(request.resource.data));
+      function newHead(r) {
+        return r.role == 'head' && r.keys().hasOnly(['role'])
+          && !exists(/databases/$(database)/documents/teams/$(code))
+          && 'board' in getAfter(/databases/$(database)/documents/teams/$(code)).data;
+      }
+      function newAssistant(r) {
+        return r.role == 'assistant' && r.keys().hasOnly(['role','token'])
+          && r.token.matches('[a-f0-9]{32}') && activeTeam(code)
+          && pending(get(invitePath(code,r.token)).data)
+          && getAfter(invitePath(code,r.token)).data.uid == uid;
+      }
+      allow delete: if (resource.data.role == 'head' && owner(uid)
+          && getAfter(/databases/$(database)/documents/teams/$(code)).data.closed == true)
+        || (resource.data.role == 'assistant' && (owner(uid) || head(code))
+          && !existsAfter(invitePath(code,resource.data.token)));
+    }
+    match /teams/{code} {
+      allow get: if code.matches('[A-HJKMNP-Z2-9]{12}');
+      allow create: if verified() && code.matches('[A-HJKMNP-Z2-9]{12}')
+        && getAfter(rolePath(request.auth.uid,code)).data.role == 'head'
+        && request.resource.data.keys().hasOnly(['name','board'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 24
+        && request.resource.data.board is string && request.resource.data.board.matches('hw_[a-f0-9]{16}');
+      // Ein entfernter Code bleibt gesperrt.
+      allow update: if head(code) && request.resource.data.keys().hasOnly(['closed'])
+        && request.resource.data.closed == true && !existsAfter(rolePath(request.auth.uid,code));
+
+      match /invites/{token} {
+        allow list: if head(code);
+        allow get: if verified() && (pending(resource.data) || head(code));
+        allow create: if head(code) && activeTeam(code) && token.matches('[a-f0-9]{32}')
+          && validInvitation(request.resource.data);
+        function validInvitation(i) {
+          return i.keys().hasOnly(['email','exp','uid']) && i.uid == ''
+            && i.email is string && i.email.size() <= 254 && i.email != request.auth.token.email.lower()
+            && i.exp is int && i.exp > request.time.toMillis()
+            && i.exp <= request.time.toMillis() + 172800000;
+        }
+        allow update: if verified() && pending(resource.data) && activeTeam(code)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && getAfter(rolePath(request.auth.uid,code)).data.token == token;
+        allow delete: if (head(code) || owner(resource.data.uid))
+          && (resource.data.uid == '' || !existsAfter(rolePath(resource.data.uid,code)));
+      }
+
+      // Ein anonymes Firebase-Login je Beitritt. Nur der eigene Datensatz ist
+      // abrufbar. Ein Bestwert lässt sich nur für eine veröffentlichte Aufgabe setzen.
+      match /roster/{pid} {
+        function player() {
+          return request.auth != null && request.auth.uid == pid
+            && request.auth.token.firebase.sign_in_provider == 'anonymous';
+        }
+        allow list: if coach(code);
+        allow get: if player() || coach(code);
+        allow create: if player() && activeTeam(code) && validPlayer(request.resource.data);
+        function validPlayer(p) {
+          return p.keys().hasOnly(['name','best']) && p.name is string
+            && p.name.size() > 0 && p.name.size() <= 14 && p.best == {};
+        }
+        allow update: if player() && activeTeam(code) && validScore(request.resource.data);
+        function validScore(p) {
+          return p.keys().hasOnly(['name','best','task']) && p.name == resource.data.name
+            && p.task.matches('[a-f0-9]{16}') && p.best is map
+            && p.best.diff(resource.data.best).affectedKeys().hasOnly([p.task])
+            && p.best[p.task] is int && p.best[p.task] >= resource.data.best.get(p.task,0)
+            && p.best[p.task] <= get(/databases/$(database)/documents/teams/$(code)/tasks/$(p.task)).data.rounds;
+        }
+        allow delete: if player() || head(code);
+      }
+      match /tasks/{id} {
+        allow read: if activeTeam(code);
+        allow create: if coach(code) && activeTeam(code) && id.matches('[a-f0-9]{16}')
+          && validTask(request.resource.data);
+        allow delete: if coach(code);
+        function validTask(t) {
+          return t.keys().hasOnly(['theme','txt','due','selection','level','rounds','ts'])
+            && t.theme is string && t.theme.matches('[a-z0-9_-]{1,32}')
+            && t.txt is string && t.txt.size() <= 60
+            && t.due is string && (t.due == '' || t.due.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+            && t.selection is string && t.selection.size() <= 512
+            && t.level in [1,2,3] && t.rounds in [5,10] && t.ts is int;
+        }
+      }
+    }
+
     // Rangliste: Jeder darf lesen und neue Einträge anlegen. Einträge mit Konto tragen dessen uid,
     // nur dieses Konto darf sie löschen (beim Löschen des Kontos). Ändern geht nur in der Firebase-Konsole.
     match /teams/{team}/scores/{id} {
