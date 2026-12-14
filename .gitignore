@@ -3,3 +3,4 @@ node_modules/
 package/
 *.tgz
 __pycache__/
+*-debug.log
