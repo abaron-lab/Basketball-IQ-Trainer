@@ -25,16 +25,16 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <li><b>FIBA Coaching Manual Mini-Basketball</b>: spielnah lernen und Fragen stellen statt vorsagen („game-based teaching“). Aus dem 3 gegen 3 und 4 gegen 4: Backdoor-Cut, Pass und geh, Flash-Cut, Ball umkehren, Platz lassen statt zum Ball laufen, Schnellangriff mit Pass nach vorne. In der Verteidigung: ein Pass weg, zwei Pässe weg, bei jedem Pass mitgehen („jump to the ball“), im Umschalten erst Korb, dann Ball.</li>
 <li><b>Mann-Mann-Kriterien</b> (DBB, U14/U16): am Ball höchstens 1,5 m Abstand zwischen Gegenspieler und Korb, einen Passweg weg höchstens 1,5 m absinken, Helfen nach einem Durchbruch und sofort zurück zum eigenen Gegenspieler. Für Minis gelten die Miniregeln, die Kriterien dienen hier als Orientierung. Aushelfen ist erlaubt, Doppeln nicht.</li></ul>
 <h3>So nutzt ihr es im Verein</h3>
-<ul><li><b>Themen</b>: passende Spielzüge zu einem Trainingsthema, gemischt über alle Positionen.</li>
-<li>Unter <b>Homework</b> wählt ihr Thema, Spielzüge und Frist und teilt die Aufgabe als Link oder QR-Code. Für das Häkchen braucht ihr 4 von 5 oder 7 von 10 richtigen Entscheidungen.</li>
-<li><b>Team</b>: Mit einem eigenen Team-Link (<code>?team=name</code>) seht ihr die Lernziele und den besten Versuch pro Hausaufgabe. Gezählt werden Spiele, die mit Namen in die Rangliste eingetragen wurden.</li></ul>
+<ul><li>In der <b>Übersicht</b> könnt ihr ein Team anlegen, Spieler einladen oder ein Trainingsthema direkt spielen.</li>
+<li>Unter <b>Homework</b> wählt ihr Thema, Spielzüge und Frist. Veröffentlicht die Aufgabe im Team oder teilt einen Einzel-Link. Für das Häkchen braucht ihr 4 von 5 oder 7 von 10 richtigen Entscheidungen.</li>
+<li>Im Tab <b>Team</b> sieht das Trainerteam die Spielerliste und die Bestwerte der Teamaufgaben. Die separate Rangliste für Einzel-Links ist öffentlich.</li></ul>
 <h3>Quellen</h3>
 <ul><li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2024/07/DBB_Jugend_Miniregeln_2024.pdf" target="_blank" rel="noopener">DBB: Spielregeln Minibasketball (2024)</a></li>
 <li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2022/07/DBB_Jugend_Minileitfaden.pdf" target="_blank" rel="noopener">DBB: Leitfaden Minibasketball, Maaßmann &amp; Mayer (4. Auflage 2022)</a></li>
 <li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2022/12/SPIELKONZEPTION-ZUR-ENTWICKLUNG-VON-NATIONALSPIELERN-NATIONALSPIELERIN....pdf" target="_blank" rel="noopener">DBB: Spielkonzeption zur Entwicklung von Nationalspieler:innen (2022)</a></li>
 <li><a href="https://www.basketball-bund.de/wp-content/uploads/sites/2/2021/08/MMV-Kriterien.pdf" target="_blank" rel="noopener">DBB: Kriterien Mann-Mann-Verteidigung U14/U16</a></li>
 <li><a href="https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaching-manual-mini-basketball-eng.pdf" target="_blank" rel="noopener">FIBA/WABC: Coaching Manual Mini-Basketball</a></li></ul>
-<p><small>Inoffizielles Lernspiel, nicht vom DBB oder der FIBA herausgegeben. Inhalte sind an die genannten Unterlagen angelehnt und stark vereinfacht. Regeln können je Landesverband und Wettbewerb abweichen. Das Profil wird auf dem Gerät gespeichert. Wer es geräteübergreifend sichern möchte, kann freiwillig ein Konto mit der E-Mail-Adresse der Eltern anlegen (oben rechts unter Profil, ohne Passwort). Weitere Geräte, z. B. das Tablet der Kinder, werden danach per QR-Code verbunden. In die Rangliste kommt nur, wer einen Vornamen oder Spitznamen einträgt; mit Konto geschieht das automatisch unter dem Spitznamen, die E-Mail-Adresse erscheint nie.</small></p>
+<p><small>Inoffizielles Lernspiel, nicht vom DBB oder der FIBA herausgegeben. Inhalte sind an die genannten Unterlagen angelehnt und stark vereinfacht. Regeln können je Landesverband und Wettbewerb abweichen. Das Profil wird auf dem Gerät gespeichert. Wer es geräteübergreifend sichern möchte, kann freiwillig ein Konto mit der E-Mail-Adresse der Eltern anlegen (oben rechts unter Profil, ohne Passwort). Weitere Geräte, z. B. das Tablet der Kinder, werden danach per QR-Code verbunden. Teamaufgaben erscheinen nie in der öffentlichen Rangliste. Bei anderen Spielen erscheint dort, wer einen Vornamen oder Spitznamen einträgt; mit Konto geschieht das automatisch unter dem Spitznamen, die E-Mail-Adresse erscheint nie.</small></p>
 <p><small>Geräusche (Ball, Schuhe, Korb, Publikum und Tape-Stop) und gesprochene Ansagen erstellt mit <a href="https://elevenlabs.io/" target="_blank" rel="noopener">ElevenLabs</a>.</small></p>
 <p class="legal"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="lizenzen.html" target="_blank" rel="noopener">Lizenzen</a></p>`;
 function cleanName(n){return String(n||'').replace(/[<>"'`\\{}]/g,'').replace(/\s+/g,' ').trim().slice(0,14);}
@@ -118,10 +118,10 @@ function renderList(el,rows,me,st){el.innerHTML='';
 async function showBoardIn(el,f,me,data,team=TEAMID){
   const head=`${POS[f.pos].short} · ${f.mode===5?'5:5':'4:4'} · ${LVN[f.level-1]}`;
   if(!data){el.innerHTML='<div class="lb-st">Rangliste wird geladen …</div>';data=await loadBoard(team);}
-  const st=[data.online?'globe':'device',(data.online?`Team „${team}“`:data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
+  const st=[data.online?'globe':'device',(data.online?`Team „${boardName(team)}“`:data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
   renderList(el,topList(data.list,f),me,st);return data;}
 async function saveScore(){
-  if(G.saved)return;const name=cleanName($('nameIn').value);
+  if(G.saved||G.task?.feed)return;const name=cleanName($('nameIn').value);
   if(!name){$('nameIn').focus();$('nameIn').placeholder='Bitte Namen eingeben';return;}
   G.saved=true;store.set('pgt_name',name);$('saveBtn').disabled=true;$('saveBtn').textContent='…';
   const lzc={};G.results.forEach(r=>lzKeys(r).forEach(k=>{const a=lzc[k]||(lzc[k]=[0,0]);a[1]++;if(r.ok)a[0]++;}));
@@ -147,11 +147,15 @@ $('saveBtn').onclick=saveScore;
 const NHINT=$('nameHint').firstChild.textContent;
 if(!onlineOn())$('nameHint').firstChild.textContent='Dein Name wird nur auf diesem Gerät gespeichert. ';
 // Mit Konto: nach jedem Spiel automatisch unter dem Spitznamen eintragen (Einwilligung bei der Anmeldung)
-function autoScore(){if(!onlineOn())return;const on=accOn();
+function autoScore(){
+  if(G.task?.feed){privateScore(G.task);return true;}
+  $('scoreTitle').textContent='Rangliste';
+  if(!onlineOn())return;
+  const on=accOn();
   $('nameHint').firstChild.textContent=on?'Mit deinem Konto wirst du automatisch mit deinem Spitznamen eingetragen. ':NHINT;
   if(G.task)$('nameHint').firstChild.textContent=on&&store.get('pgt_name')?
-    'Dein Ergebnis wird automatisch für Team „'+G.task.team+'“ eingetragen. ':
-    'Tippe mit deinem Spitznamen auf „Eintragen“, damit Team „'+G.task.team+'“ dein Ergebnis sieht. ';
+    'Dein Ergebnis wird automatisch für Team „'+boardName(G.task.team)+'“ eingetragen. ':
+    'Tippe mit deinem Spitznamen auf „Eintragen“, damit Team „'+boardName(G.task.team)+'“ dein Ergebnis sieht. ';
   if(on&&store.get('pgt_name')){saveScore();return true;}return false;}
 $('nameIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();saveScore();$('nameIn').blur();}});
 // Ranglisten-Fenster
@@ -177,6 +181,8 @@ function startTheme(id,task=null){
   $('coach').classList.add('hidden');newGame();showBanner(t.n,task?'Hausaufgabe':'Trainingsthema');
 }
 function coachTab(t){document.querySelectorAll('#coachTabs .lvb').forEach(x=>x.classList.toggle('sel',x.dataset.t===t));document.querySelectorAll('.cpane').forEach(p=>p.classList.toggle('on',p.dataset.t===t));
+  const pane=document.querySelector('#coach .cpane.on');
+  if(pane)pane.scrollTop=0;
   if(t==='tm')renderTeam();if(t==='hw')hwLink();}
 function renderThemes(){const el=$('thList');el.innerHTML='';THEMES.forEach(t=>{const b=document.createElement('button');b.className='thm';
   b.innerHTML=`<span class="ic">${svgI(t.i)}</span><div><b></b><small></small></div><span class="go">Spielen</span>`;b.querySelector('b').textContent=t.n;
@@ -187,16 +193,18 @@ async function renderTeam(){
   const req=++teamRequest;
   $('tmHead').textContent='Lade Ergebnisse …';
   $('tmList').replaceChildren();$('tmLz').replaceChildren();
-  const d=tmData||await loadBoard();
+  const team=TEAMID;
+  if(coaching&&$('tmBoard').value===coaching.board){renderRoster(coaching);return;}
+  const d=tmData||await loadBoard(team);
   if(req!==teamRequest)return;
   tmData=d;
-  const task=teamOptions(d.list);
+  const task=teamOptions(d.list,team);
   if(task){
-    const attempts=await loadBoard(TEAMID,task);
-    if(req===teamRequest)renderAttempts(d,attempts,task);
+    const attempts=await loadBoard(team,task);
+    if(req===teamRequest)renderAttempts(d,attempts,task,team);
     return;
   }
-  $('tmHead').textContent=(d.online?`Team „${TEAMID}“ (online)`:'Nur dieses Gerät')+' · Gezählt werden Spiele, die mit Namen eingetragen wurden.';
+  $('tmHead').textContent=(d.online?`Öffentliche Rangliste „${boardName(team)}“`:'Nur dieses Gerät')+' · Gezählt werden Spiele, die mit Namen eingetragen wurden.';
   const ch=$('tmLz');ch.innerHTML='';[['all','Alle'],...Object.keys(LZ).map(k=>[k,LZ[k].s])].forEach(([k,l])=>{const b=document.createElement('button');b.className='chip'+(tmSel===k?' sel':'');b.textContent=l;b.onclick=()=>{tmSel=k;renderTeam();};ch.appendChild(b);});
   const by=Object.create(null);d.list.forEach(e=>{if(!e||!e.name)return;const k=e.name.toLowerCase(),o=by[k]||(by[k]={name:e.name,games:0,ok:0,n:0,lz:{}});o.games++;o.ok+=+e.correct||0;o.n+=+e.rounds||0;
     String(e.lz||'').split(',').forEach(t=>{const m=/^(\w+):(\d+)\/(\d+)$/.exec(t);if(m&&LZ[m[1]]){const a=o.lz[m[1]]||(o.lz[m[1]]=[0,0]);a[0]+=+m[2];a[1]+=+m[3];}});});
@@ -204,7 +212,7 @@ async function renderTeam(){
   const el=$('tmList');el.innerHTML='';if(!rows.length){el.innerHTML='<div class="lb-st">Noch keine Einträge.</div>';return;}
   rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#ff8a80';
     d.innerHTML=`<span></span><small>${a[1]?pc+' % · '+a[0]+'/'+a[1]:'noch nicht geübt'}</small><i><em style="width:${pc}%;background:${col}"></em></i>`;d.querySelector('span').textContent=o.name+' ('+o.games+' Spiele)';el.appendChild(d);});}
-$('coachBtn').onclick=()=>{tmData=null;renderThemes();$('infoPane').innerHTML=INFO_HTML;$('coach').classList.remove('hidden');coachTab('th');};
+$('coachBtn').onclick=()=>{tmData=null;loadCoachTeam();renderThemes();$('infoPane').innerHTML=INFO_HTML;$('coach').classList.remove('hidden');coachTab('home');};
 $('coachClose').onclick=$('coachX').onclick=()=>$('coach').classList.add('hidden');
 document.querySelectorAll('#coachTabs .lvb').forEach(b=>b.onclick=()=>coachTab(b.dataset.t));
 
@@ -680,7 +688,7 @@ const mb=$('muteBtn'),mbI=()=>mb.innerHTML=svgI(muted?'mute':'sound');mbI();mb.o
 // Sprache an/aus: in der Kopfzeile und im Fragekasten der Auswertung (auf dem Handy verdeckt die Auswertung die Kopfzeile)
 const vbs=[$('voiceBtn'),$('fbVoice')],vbI=()=>vbs.forEach(b=>{b.innerHTML=svgI(voiceOn?'voice':'voiceoff');b.classList.toggle('off',!voiceOn);});vbI();
 vbs.forEach(b=>b.onclick=()=>{voiceOn=!voiceOn;store.set('pgt_voice',voiceOn?'1':'0');vbI();hush();ac();
-  if(voiceOn&&G.phase==='feedback'&&G.quiz)say([G.quiz.t,'Tippe auf der Karte auf den richtigen Punkt.'],.1);});
+  if(voiceOn&&G.phase==='feedback'&&G.quiz)say([G.quiz.v||G.quiz.t,'Tippe auf der Karte auf den richtigen Punkt.'],.1);});
 document.querySelectorAll('#actRow .cb').forEach(b=>b.addEventListener('pointerdown',pressBtn));
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
@@ -708,7 +716,13 @@ addEventListener('resize',()=>{computeFit();if(camMode)camMode.snap=true;if(CARD
 
 // ================= Willkommen (erster Start) =================
 const WEL={pos:'pg',g:'',autoHair:false};
-function maybeWelcome(){receiveHomework();if(store.get('pgt_welcome')||PROFILE.games)return;
+function maybeWelcome(){receiveHomework();startMembership();
+  if(store.get('pgt_welcome')||PROFILE.games){showInvitation();return;}
+  $('wCoach').classList.toggle('hidden',!!incomingTask||hasInvitation());
+  if(hasInvitation()){
+    $('wGo').lastChild.textContent='ZUM TEAM';
+    $('welcome').querySelector('.wl-form .note').textContent='Wähle deinen Spitznamen. Danach kannst du dem Team ohne Konto beitreten.';
+  }
   if(incomingTask){
     $('wGo').lastChild.textContent='HAUSAUFGABE';
     $('welcome').querySelector('.wl-form .note').textContent=taskTitle(incomingTask)+' · '+incomingTask.r+' Spielzüge · '+LVN[incomingTask.l-1];
@@ -728,8 +742,8 @@ $('wNumP').onclick=()=>{PROFILE.num=(PROFILE.num+1)%100;welJersey();};
 document.querySelectorAll('#wPos .lvb').forEach(b=>b.onclick=()=>{WEL.pos=b.dataset.v;markSel('wPos','v',WEL.pos);});
 function welDone(){const n=cleanName($('wName').value);if(n)store.set('pgt_name',n);saveProf();store.set('pgt_welcome','1');$('welcome').classList.add('hidden');
   G.pos=WEL.pos;store.set('pgt_pos',G.pos);markSel('pos','v',G.pos);renderPlayChips();renderStrip();refreshBest();}
-$('wSkip').onclick=()=>{welDone();demo();};
-$('wGo').onclick=()=>{welDone();if(incomingTask){startHomework(incomingTask);return;}
+$('wSkip').onclick=()=>{welDone();showInvitation();demo();};
+$('wGo').onclick=()=>{welDone();if(showInvitation())return;if(incomingTask){startHomework(incomingTask);return;}
   G.level=1;markSel('lvl','l',1);G.noLimit=true;$('noLimit').checked=true;G.rounds=5;G.first=true;newGame();};
 
 
@@ -739,9 +753,9 @@ function regList(){let l=[];try{l=JSON.parse(store.get('pgt_players')||'[]')||[]
 function regSave(l){store.set('pgt_players',JSON.stringify(l));}
 function regSync(){const l=regList(),P=PROFILE,e={id:CUR,uid:P.uid,name:store.get('pgt_name')||'',num:P.num,xp:P.xp,g:P.games};
   const i=l.findIndex(x=>x.id===CUR);if(i<0){if(!e.name&&!e.g&&l.length)return;l.push(e);}else l[i]=e;regSave(l);}
-const isEmptyMe=()=>!PROFILE.games&&!store.get('pgt_name');
+const isEmptyMe=()=>!PROFILE.games&&!store.get('pgt_name')&&!store.get('pgt_membership')&&!homework.length;
 function useSlot(id){CUR=id;try{localStorage.setItem('pgt_cur',id)}catch(e){}}
-function reloadAs(id){useSlot(id);sess.set('pgt_picked','1');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.reload();}
+function reloadAs(id){useSlot(id);sess.set('pgt_picked','1');try{history.replaceState(null,'',location.pathname+location.search+(hasInvitation()?location.hash:''))}catch(e){}location.reload();}
 function newSlotId(){const used=new Set(regList().map(x=>x.id));let id;do{id=Math.random().toString(36).slice(2,8)}while(used.has(id));return id;}
 function slotKeys(id){const suf=id?'@'+id:'';return store.keys().filter(k=>{const m=/^(.*?)(@[a-z0-9]+)?$/.exec(k);return PER.test(m[1])&&(m[2]||'')===suf;});}
 function newPlayer(){if(isEmptyMe()){store.del('pgt_welcome');reloadAs(CUR);return;}reloadAs(newSlotId());}
@@ -811,6 +825,8 @@ $('wHave').onclick=()=>{$('welcome').classList.add('hidden');if(onlineOn())openA
 // Spieler entfernen: aus dem Konto (dann auch auf allen anderen Geräten) und von diesem Gerät.
 // true = erledigt, sonst Text für die Meldung. Beim aktuellen Spieler wird neu geladen.
 async function delPlayer(id){
+  try{await forgetPlayer(JSON.parse(lsGet('pgt_membership',id)||'null'));}
+  catch(e){return 'Bitte mit Internet erneut versuchen.';}
   if(accOn()){if(id===CUR){clearTimeout(ACC_T);ACC_T=0;ACC_BUSY=true;} // kein verspätetes Hochladen mehr
     const uid=slotProf(id).uid;
     try{await fsReq('DELETE',`accounts/${ACC.uid}/players/${uid}`);const k=accKnown();delete k[uid];accKnownSet(k);}
@@ -826,7 +842,7 @@ function askPersist(){try{if(navigator.storage&&navigator.storage.persist&&!stor
 // Erinnerung in der Auswertung: Spieler sichern
 function needSave(){const P=PROFILE;if(!onlineOn()||accOn())return false;return P.saved?P.games-P.saved>=5:P.games>=2;}
 function startFlow(){if(accLanding()){accLabel();return;}accStart();
-  if(pairLanding())return;
+  if(assistantLanding()||pairLanding())return;
   // alte Spieler-Links (#s=…) gibt es nicht mehr
   if(location.hash.includes('s='))try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(regList().length>1&&!sess.get('pgt_picked')){openWho(true);return;}
@@ -836,3 +852,16 @@ function startFlow(){if(accLanding()){accLabel();return;}accStart();
 function demo(){let ps=playsOf(G.pos);if(!ps.length)ps=playsOf('pg');const p=pick(ps);const v=pick(PLAYS[p].vars(G.mode,1));G.sc=buildScenario((Math.random()*1e9)|0,p,v);G.t=0;computeFit();camDir=startDir();updCam(0,true);}
 function startDir(){const sc=G.sc;if(sc.camFix)return{x:sc.camFix.dx,z:sc.camFix.dz};const d0=Math.hypot(Hd.x,Hd.z);return d0<3.5?{x:sc.dir.x,z:sc.dir.z}:{x:-Hd.x/d0,z:-Hd.z/d0};}
 
+
+// Verdeckte Menüs dürfen beim Tabben und im Screenreader nicht erreichbar sein.
+{
+  const layers=[...document.querySelectorAll('.overlay')];
+  const syncDialogs=()=>{
+    const active=layers.filter(el=>!el.classList.contains('hidden'));
+    const top=active.includes($('unlock'))?$('unlock'):active.at(-1);
+    for(const el of layers)el.inert=el!==top&&active.includes(el);
+  };
+  const observer=new MutationObserver(syncDialogs);
+  for(const el of layers)observer.observe(el,{attributes:true,attributeFilter:['class']});
+  syncDialogs();
+}

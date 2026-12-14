@@ -23,15 +23,21 @@ async function idt(op,body){
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error((j.error&&j.error.message)||('HTTP '+r.status));e.code=e.message;throw e;}return j;}
 // Gültiges ID-Token (1 Stunde), sonst mit dem Refresh-Token erneuern
-async function accToken(){if(!ACC)throw new Error('NO_ACCOUNT');
-  if(ACC.it&&ACC.exp>Date.now()+60e3)return ACC.it;
-  const r=await fetch(`https://securetoken.googleapis.com/v1/token?${KEYQ()}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(ACC.rt)});
+async function accToken(account=ACC){if(!account)throw new Error('NO_ACCOUNT');
+  if(account.it&&account.exp>Date.now()+60e3)return account.it;
+  const r=await fetch(`https://securetoken.googleapis.com/v1/token?${KEYQ()}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(account.rt)});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const m=(j.error&&j.error.message)||('HTTP '+r.status);if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|PROJECT_NUMBER_MISMATCH/.test(m))accDrop();const e=new Error(m);e.code=m;throw e;}
-  ACC.it=j.id_token;ACC.rt=j.refresh_token||ACC.rt;ACC.exp=Date.now()+(+j.expires_in||3600)*1000;accSave();return ACC.it;}
+  if(!r.ok){const m=(j.error&&j.error.message)||('HTTP '+r.status);if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|PROJECT_NUMBER_MISMATCH/.test(m)){
+    if(account===ACC){
+      accDrop();
+      if(!$('coach').classList.contains('hidden'))coachNote('Deine Anmeldung ist abgelaufen. Melde dich erneut an.');
+    }
+    else if(account===membership)clearMembership('Die Verbindung ist abgelaufen. Bitte tritt dem Team erneut bei.');
+  }const e=new Error(m);e.code=m;throw e;}
+  account.it=j.id_token;account.rt=j.refresh_token||account.rt;account.exp=Date.now()+(+j.expires_in||3600)*1000;if(account===ACC)accSave();else saveMembership(account);return account.it;}
 // Firestore mit Anmeldung; path relativ zu …/documents
-async function fsReq(method,path,body,keep){const t=await accToken();
-  const r=await fetch(`${FSB()}/${path}${path.includes('?')?'&':'?'}${KEYQ()}`,{method,keepalive:!!keep,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined});
+async function fsReq(method,path,body,keep,account=ACC){const t=await accToken(account);
+  const r=await fetch(`${FSB()}${path.startsWith(':')?'':'/'}${path}${path.includes('?')?'&':'?'}${KEYQ()}`,{method,keepalive:!!keep,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined});
   if(r.status===404&&method==='GET')return null;
   if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e;}
   return r.json().catch(()=>null);}
@@ -75,7 +81,7 @@ function accSync(){if(!accOn())return Promise.resolve(null);if(ACC_SYNC)return A
       if(r){delete rem[P.uid];now[P.uid]=1;
         if(accNewer(r.u.P,P)){writeSlot(e.id,r.u);if(e.id===CUR)res.cur=true;}
         else if(accNewer(P,r.u.P))await pushSlot(e.id);}
-      else if(known[P.uid]){removeSlot(e.id);if(e.id===CUR)res.gone=true;}
+      else if(known[P.uid]){await forgetPlayer(JSON.parse(lsGet('pgt_membership',e.id)||'null'));removeSlot(e.id);if(e.id===CUR)res.gone=true;}
       else if(slotHas(e.id)){await pushSlot(e.id);now[P.uid]=1;}}
     if(!regList().length&&!res.gone)regSync();
     for(const pid of Object.keys(rem)){const r=rem[pid];
@@ -109,11 +115,23 @@ async function accFinish(code,email,consent){
   const doc=await fsReq('GET',`accounts/${ACC.uid}`);
   if(doc){const f=doc.fields||{};ACC.teams=String(f.teams&&f.teams.stringValue||'').split(',').filter(Boolean);accSave();}
   else await fsReq('PATCH',`accounts/${ACC.uid}`,{fields:{consent:fsI(consent||Date.now()),teams:fsS('')}});}
-function accDrop(){clearTimeout(ACC_T);ACC_T=0;ACC=null;accSave();store.del(ACC_SK);accLabel();}
+function clearLocalAccount(){
+  clearTimeout(ACC_T);ACC_T=0;ACC=null;accLabel();resetCoachTeam();
+  if(!$('coach').classList.contains('hidden')){coachTab('home');loadCoachTeam();}
+}
+function accDrop(){clearLocalAccount();accSave();store.del(ACC_SK);}
+// Bei einer Abmeldung in einem anderen Tab auch die lokale Auswertung schließen.
+addEventListener('storage',e=>{
+  if(!ACC||e.key!==ACC_K)return;
+  try{if(JSON.parse(e.newValue)?.uid===ACC.uid)return;}catch{}
+  clearLocalAccount();
+  if(!$('acct').classList.contains('hidden'))closeAcct();
+});
 // Konto löschen: Ranglisten-Einträge des Kontos, alle Spieler, verbundene Geräte, Konto-Dokument, zuletzt die Anmeldung selbst.
 // Die Spieler auf diesem Gerät bleiben. Ist die letzte Anmeldung zu lange her, verlangt Firebase eine neue: dann kommt ein Link.
 async function accDelete(){ACC_BUSY=true;clearTimeout(ACC_T);ACC_T=0;pairEnd();
   try{const uid=ACC.uid,teams=[...new Set([...(ACC.teams||[]),TEAMID])];
+    await deleteCoachRoles(uid);
     for(const t of teams){
       const r=await fsReq('POST',`teams/${encodeURIComponent(t)}:runQuery`,{structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'uid'},op:'EQUAL',value:{stringValue:uid}}}}});
       for(const d of(r||[]).filter(x=>x.document))await fsReq('DELETE',d.document.name.split('/documents/')[1]);}
@@ -214,24 +232,39 @@ async function scanStart(){scanStop();const v=$('acVid'),say=t=>$('acScanMsg').t
   catch(e){if(SCAN===me)say(e&&e.name==='NotAllowedError'?'Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder tippe den Code ein.':'Die Kamera geht gerade nicht. Tippe den Code ein.');return;}
   if(SCAN!==me){st.getTracks().forEach(t=>t.stop());return;}
   me.st=st;v.srcObject=st;try{await v.play();}catch(e){}
-  $('acct').classList.add('scanning');say('Halte die Kamera auf den QR-Code auf dem Gerät deiner Eltern.');
+  $('acct').classList.add('scanning');say('Halte die Kamera auf den QR-Code deiner Eltern oder deines Teams.');
   const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});let busy=false,bad=0;
   me.t=setInterval(async()=>{if(busy||SCAN!==me||!v.videoWidth)return;busy=true;
     try{let txt=null;
       if(det){const r=await det.detect(v);txt=r&&r[0]&&r[0].rawValue;}
       else{const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);
         g.drawImage(v,0,0,cv.width,cv.height);const r=window.jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});txt=r&&r.data;}
-      if(txt&&SCAN===me){const c=pairCode(txt);if(c){pairJoin(c);return;}if(++bad===1)say('Das ist nicht der Code aus dem Spiel. Zeig auf den QR-Code im Profil deiner Eltern.');}}
+      if(txt&&SCAN===me){
+        const invite=/#beitritt=([A-HJKMNP-Z2-9]{12})$/.exec(txt);
+        if(invite){accPane('home');fillTeamCode(invite[1]);return;}
+        const c=pairCode(txt);if(c){pairJoin(c);return;}if(++bad===1)say('Das ist nicht der Code aus dem Spiel. Zeig auf den QR-Code deiner Eltern oder deines Teams.');}}
     catch(e){}finally{busy=false;}},180);}
 function scanStop(){const s=SCAN;SCAN=null;$('acct').classList.remove('scanning');if(!s)return;clearInterval(s.t);if(s.st)s.st.getTracks().forEach(t=>t.stop());const v=$('acVid');try{v.pause();}catch(e){}v.srcObject=null;}
 
 // ---------- Oberfläche: Profil (#acct) ----------
 // Startseite „home“: Wer spielt? und Konto (nicht angemeldet / Elterngerät / verbundenes Gerät); Unterseiten mit „Zurück“
-let ACC_LINK=null,ACC_P='';
+let ACC_LINK=null,ACC_P='',coachLogin=false;
+const familyIntro=$('mailIntro').textContent;
 const ACC_TITLE={home:'Profil',mail:'Mit E-Mail anmelden',sent:'Schau ins Postfach',confirm:'Fast geschafft',qr:'Gerät hinzufügen',scan:'QR-Code scannen',code:'Code eintippen',busy:'Einen Moment …'};
-function accPane(p,msg){if(ACC_P==='scan'&&p!=='scan')scanStop();if(ACC_P==='qr'&&p!=='qr')pairEnd();ACC_P=p;
+function accPane(p,msg){
+  if(ACC_P==='home'&&p!=='home'&&!membership&&$('joinBtn').disabled){
+    ++joinRequest;
+    $('joinBtn').disabled=$('joinRefresh').disabled=false;
+  }
+  $('acct').classList.remove('invited');
+  $('acClose').textContent='Fertig';
+  if(ACC_P==='scan'&&p!=='scan')scanStop();if(ACC_P==='qr'&&p!=='qr')pairEnd();ACC_P=p;
   document.querySelectorAll('#acct .apane').forEach(x=>x.classList.toggle('on',x.dataset.p===p));accSay(msg||'');
   $('acT').textContent=ACC_TITLE[p]||'Profil';$('acBack').classList.toggle('hidden',p==='home'||p==='busy');
+  if(p==='mail'){
+    $('mailIntro').textContent=coachLogin?'Erstelle dein Trainerkonto oder melde dich mit deiner E-Mail an. Der Link führt direkt zum Trainerbereich. Auch Spieler auf diesem Gerät werden im Konto gesichert.':familyIntro;
+    if(coachLogin)$('acT').textContent='Trainerkonto';
+  }
   if(p==='home')accHome();
   if(p==='sent'){const pd=accPend();$('acTo').textContent=pd?pd.email:'';$('acPaste').value='';}
   if(p==='confirm'){const del=ACC_LINK&&ACC_LINK.intent==='loeschen';$('acCfT').textContent=del?'Gib die E-Mail-Adresse ein, dann wird das Konto gelöscht.':'Gib zur Sicherheit die E-Mail-Adresse noch einmal ein.';
@@ -241,6 +274,7 @@ function accPane(p,msg){if(ACC_P==='scan'&&p!=='scan')scanStop();if(ACC_P==='qr'
   $('acSend').disabled=$('acFin').disabled=$('acGo').disabled=$('acJoin').disabled=false;
   $('acct').querySelector('.body').scrollTop=0;}
 function accHome(){whoRows($('acList'),closeAcct,true);$('acSwipe').classList.toggle('hidden',regList().length<2);$('acSwipe').textContent=accOn()?'Zum Entfernen nach links wischen (auch aus dem Konto)':'Zum Entfernen nach links wischen';const on=onlineOn();
+  showMembership();
   $('acKonto').classList.toggle('hidden',!on);$('acLocal').classList.toggle('hidden',on);if(!on)return;
   const st=!ACC?'out':ACC.dev?'dev':'owner',n=regList().filter(x=>x.name||x.g).length,ns=n===1?'1 Spieler':n+' Spieler';
   document.querySelectorAll('#acct .acdo').forEach(x=>x.classList.toggle('on',x.dataset.s===st));
@@ -267,7 +301,7 @@ function accSay(m,ok){$('acMsg').textContent=m;$('acMsg').classList.toggle('ok',
 function openAcct(p){$('acct').classList.remove('hidden');accPane(p||'home');
   if(!p&&accOn())accSync().then(r=>{if(r&&r.gone){reloadAs(regList().length?regList()[0].id:newSlotId());return;}if(!$('acct').classList.contains('hidden')&&ACC_P==='home')accHome();})
     .catch(e=>{if(accGone(e)&&ACC_P==='home')accHome();});}
-function closeAcct(){accPane('');$('acct').classList.add('hidden');ACC_LINK=null;accLabel();if(G.phase==='menu')maybeWelcome();}
+function closeAcct(){coachLogin=false;accPane('');$('acct').classList.add('hidden');ACC_LINK=null;accLabel();if(G.phase==='menu')maybeWelcome();}
 // Profil-Taste oben rechts: Haken, wenn das Gerät mit einem Konto verbunden ist
 function accLabel(){const on=accOn();$('profBtn').classList.toggle('on',on);
   $('profBtn').setAttribute('aria-label',on?'Profil: Spieler und Konto (angemeldet)':'Profil: Spieler und Konto');}
@@ -275,6 +309,9 @@ async function accFinishUI(code,email,consent,intent){accPane('busy');
   try{await accFinish(code,email,consent);
     if(intent==='loeschen'){await accDelete();accPane('home');accSay('Das Konto ist gelöscht. Die Spieler auf diesem Gerät bleiben.',true);return;}
     const r=await accSync();if(r&&r.gone){reloadAs(regList().length?regList()[0].id:newSlotId());return;}
+    if(intent==='trainer'){
+      closeAcct();$('welcome').classList.add('hidden');$('coachBtn').click();return;
+    }
     accLabel();accPane('home');
     accSay(r&&r.added?(r.added===1?'Angemeldet! 1 Spieler aus dem Konto ist jetzt auf diesem Gerät.':`Angemeldet! ${r.added} Spieler aus dem Konto sind jetzt auf diesem Gerät.`):'Angemeldet! Jetzt kannst du weitere Geräte hinzufügen.',true);}
   catch(e){accPane(ACC?'home':accPend()?'sent':'confirm');accSay(accErr(e));}}
@@ -305,9 +342,9 @@ $('acJoin').onclick=()=>{$('acJoin').disabled=true;pairJoin($('acCode').value).f
 $('acCode').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();$('acJoin').click();}});
 $('acSend').onclick=async()=>{const em=$('acMail').value.trim();
   if(!MAILRE.test(em)){accSay('Bitte eine E-Mail-Adresse eingeben, z. B. name@beispiel.de.');$('acMail').focus();return;}
-  if(!$('acOk').checked){accSay('Bitte zuerst das Häkchen setzen (das machen deine Eltern).');$('acOkRow').classList.add('nudge');setTimeout(()=>$('acOkRow').classList.remove('nudge'),500);return;}
+  if(!$('acOk').checked){accSay('Bitte zuerst das Häkchen setzen (Eltern oder Trainer).');$('acOkRow').classList.add('nudge');setTimeout(()=>$('acOkRow').classList.remove('nudge'),500);return;}
   $('acSend').disabled=true;accSay('Link wird geschickt …');
-  try{await accSend(em,Date.now(),'');$('acMail').blur();accPane('sent');}catch(e){$('acSend').disabled=false;accSay(accErr(e));}};
+  try{await accSend(em,Date.now(),coachLogin?'trainer':'');$('acMail').blur();accPane('sent');}catch(e){$('acSend').disabled=false;accSay(accErr(e));}};
 $('acMail').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();$('acSend').click();}});
 $('acGo').onclick=()=>{const c=accCode($('acPaste').value),pd=accPend();
   if(!c){accSay('Das ist nicht der Link aus der E-Mail. Kopiere den ganzen Link.');return;}
@@ -320,7 +357,7 @@ $('acOther').onclick=()=>{const pd=accPend();store.del(ACC_PK);accPane('mail');i
 $('acFin').onclick=()=>{const em=$('acMail2').value.trim(),del=ACC_LINK&&ACC_LINK.intent==='loeschen';
   if(!ACC_LINK){accPane('home');return;}
   if(!MAILRE.test(em)){accSay('Bitte die E-Mail-Adresse eingeben, an die der Link ging.');return;}
-  if(!del&&!$('acOk2').checked){accSay('Bitte zuerst das Häkchen setzen (das machen deine Eltern).');return;}
+  if(!del&&!$('acOk2').checked){accSay('Bitte zuerst das Häkchen setzen (Eltern oder Trainer).');return;}
   $('acFin').disabled=true;accFinishUI(ACC_LINK.code,em,Date.now(),ACC_LINK.intent);};
 $('acMail2').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();$('acFin').click();}});
 // Link in der installierten App öffnen (iPhone: die App hat einen eigenen Speicher, die E-Mail öffnet aber Safari)
@@ -328,7 +365,7 @@ $('acCopy').onclick=()=>{const t=ACC_LINK?ACC_LINK.url:'';const ok=()=>accSay('K
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok).catch(()=>accSay('Kopieren ging nicht. Halte den Link in der E-Mail gedrückt und kopiere ihn dort.'));};
 $('acOut').onclick=()=>{accDrop();store.del(ACC_PK);accPane('home');accSay('Abgemeldet. Die Spieler bleiben auf diesem Gerät.',true);};
 let accDelArm=0,accLeaveArm=0;
-$('acDel').onclick=async()=>{if(Date.now()-accDelArm>4000){accDelArm=Date.now();$('acDel').textContent='Wirklich löschen? Nochmal tippen';return;}
+$('acDel').onclick=async()=>{if(Date.now()-accDelArm>4000){accDelArm=Date.now();$('acDel').textContent='Konto und alle eigenen Teams samt Ergebnissen löschen?';return;}
   accDelArm=0;accPane('busy');
   try{const r=await accDelete();accPane(r==='mail'?'sent':'home');
     accSay(r==='mail'?'Fast fertig: Tippe auf den Link in der neuen E-Mail, dann ist das Konto gelöscht.':'Das Konto ist gelöscht. Die Spieler auf diesem Gerät bleiben.',true);}

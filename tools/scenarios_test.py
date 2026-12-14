@@ -52,7 +52,7 @@ window.checkScenarios = () => {
       if (pg.targetLook !== wing || ball.pass?.receiver !== dw || !pg.act?.overhead) throw Error('Abgefangener Pass: Blick/Passart');
       ball.pass = null; ball.owner = null; }
     const clips = new Set();
-    let count = 0;
+    let count = 0, toggles = 0;
     for (const num of [0, 1, 7, 11, 99]) {
         PROFILE.num = num;
         for (const mode of [4, 5]) for (const level of [1, 2, 3]) {
@@ -72,9 +72,19 @@ window.checkScenarios = () => {
                     if (!q || !G.snap.some(p => p.role === q.r && (miniFar() || p.z >= -10.8))) {
                         fail('Quiz-Ziel fehlt auf der Karte');
                     }
+                    if (q.v && q.v!==q.t && num===1) {
+                        const speak=say;
+                        let spoken;
+                        say=lines=>{ spoken=lines[0]; };
+                        G.phase='feedback'; G.quiz=q; voiceOn=false;
+                        $('fbVoice').click();
+                        say=speak;
+                        if(spoken!==q.v)fail('Sprachtext beim Wiedereinschalten');
+                        toggles++;
+                    }
                     for (const girl of [false, true]) {
                         GIRL = girl;
-                        for (const text of [q.t, sc.rule]) {
+                        for (const text of [q.v || q.t, sc.rule]) {
                             const id = vFile(text);
                             if (!id) fail('Keine Sprachzuordnung für ' + text);
                             clips.add(id);
@@ -85,7 +95,7 @@ window.checkScenarios = () => {
             }
         }
     }
-    return {count, clips: [...clips]};
+    return {count, toggles, clips: [...clips]};
 };
 """
 
@@ -111,7 +121,8 @@ def main():
         result = page.evaluate('checkScenarios()')
         for clip in result['clips']:
             assert (ROOT / 'voice' / f'{clip}.mp3').is_file(), clip
-        print(result['count'], 'Aufstellungen geprüft')
+        assert result['toggles'] > 0
+        print(result['count'], 'Aufstellungen und',result['toggles'],'Sprachwechsel geprüft')
         browser.close()
         server.shutdown()
 

@@ -136,16 +136,37 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 #taskList .done em{background:none;color:#7ff0ad;padding:0}
 #taskResult{padding:10px;border-radius:12px;background:#1f3651;color:#ffda76;font-weight:900;text-align:center}
 #taskResult.done,.kid small.done{color:#7ff0ad}
-#coachTabs{grid-template-columns:1fr 1.3fr .8fr .7fr}
-@media(max-width:360px){#coachTabs .lvb b{font-size:13px}}
 #hwCustom{padding:12px;border-radius:14px;background:rgba(74,134,255,.09);border:1px solid var(--line)}
 #hwGoal{font-size:14px;font-weight:900;color:#ffc83d;padding-bottom:5px}
 #hwPlays.compact label:nth-child(n+3){display:none}
 #hwPlays label small{display:block;color:#b8c6e4;font-size:13px;font-weight:600;line-height:1.35;margin-top:3px}
 #hwMore{background:none;border:0;color:#9fc3ff;font:900 14px Nunito,system-ui,sans-serif;cursor:pointer;min-height:44px;padding:0;text-align:left}
 #hwPlays label{padding:9px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;margin:0;color:#dce7ff;font-size:14px;font-weight:800}
-#hwPlays input{flex:none;width:20px;height:20px;accent-color:#2ecc71}
-#hwCanvas{width:min(100%,360px);height:auto;align-self:center;border-radius:10px}
+#hwPlays input{flex:none;width:24px;height:24px;accent-color:#2ecc71}
+#hwCanvas,#coachCanvas{width:min(100%,360px);height:auto;align-self:center;border-radius:10px}
+.teamBox{padding:12px;border:1px solid rgba(46,204,113,.38);border-radius:14px;background:rgba(46,204,113,.07);overflow-wrap:anywhere}
+.teamBox summary{cursor:pointer;color:#7ff0ad;font-size:15px;font-weight:900;padding:4px 0}
+.teamBox .cnote{color:#c3d2ee;margin-top:6px}
+#coachCode{font-size:30px;letter-spacing:2px}
+#coachCanvas{display:block;margin:10px auto}
+#coachTasks>div{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;gap:8px;border-top:1px solid var(--line);padding:6px 0}
+#coachTasks .lnk{margin:0;align-self:center;min-height:40px}
+#joinBox{margin:12px 0 0}
+#joinTitle{margin-top:0;color:#7ff0ad}
+#hwPublished:empty{display:none}
+#coach .hwAction{flex:none;padding:10px 0}
+#coach .cpane:not(.on)+.hwAction{display:none}
+#coach .hwAction:has(#hwPublish.hidden),
+#coach .card:has(.cpane.on+.hwAction #hwPublish:not(.hidden))>.foot{display:none}
+#coach .cpane[data-t="hw"]{min-height:90px}
+#hwPublish{width:100%;font-size:16px;overflow-wrap:anywhere}
+#coach #hwPublished{padding-top:6px;overflow-wrap:anywhere}
+@media(max-height:500px){
+  #coach .hwAction{padding:4px 0}
+  #hwPublish{padding:10px 12px}
+}
+#joinBox+#acKonto{margin-top:14px}
+@media(max-width:365px){#joinCode{font-size:14px;padding:10px 7px}#joinBtn{padding:10px 12px}}
 #hwDue{color-scheme:dark;min-height:44px}
 #hwNote,#tmHead{overflow-wrap:anywhere}
 #hwCount{padding-top:5px}
@@ -578,6 +599,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 }
 /* Willkommen (erster Start) */
 .card.wel>.body{justify-content:safe center}
+@media (orientation:landscape) and (max-height:500px) and (max-width:760px){
+  #menu .ageseg .lvb span{display:block;white-space:normal}
+  #menu .ageseg .lvb span+span::before{content:none}
+  #welcome .wl-row{grid-template-columns:1fr}
+  #welcome .wl-top{gap:7px}
+  #welcome .jersey{flex-basis:76px;height:85px}
+  #welcome .jersey b{font-size:35px}
+  #welcome .wl-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+  #welcome #wPos .lvb{padding:7px 1px}
+  #welcome #wPos b{font-size:13px}
+  #welcome .foot .btn.big{flex:none;white-space:nowrap;font-size:23px}
+  #welcome .foot .wlinks{gap:0 12px}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:640px){
+  #menu .mcols{grid-template-columns:minmax(0,1fr)}
+}
 .wl-top{display:flex;align-items:center;gap:14px}
 .wl-top h2{font-size:34px;line-height:.95}
 .wl-top .sub{margin-top:4px}
@@ -684,3 +721,52 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 @media (max-width:420px){.mhead{gap:5px}.mhead .mnav{gap:4px}.mhead .sp{margin-left:-5px}.mhead h1{font-size:25px}.mhead .rbtn.lbl{min-width:42px;padding:5px 2px 4px}}
 @media (max-width:380px){.mhead .logo{display:none}}
 @media (max-width:420px){#tipTabs{gap:2px;padding:3px;grid-auto-columns:auto}#tipTabs .lvb{padding:8px 1px}#tipTabs .lvb b{font-size:12.5px}}
+
+/* Trainerbereich */
+#coachTabs{grid-template-columns:1.15fr 1.3fr .8fr .6fr}
+#coachTabs .lvb b{font-size:clamp(11px,3.55vw,15px)}
+#coachSwitch,.coachLine{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#coachSwitch{margin-bottom:10px}
+#coachTeams{min-width:0}
+#coachNote:not(:empty){padding:10px 0 2px;color:#ffdb78}
+.coachBlock{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.coachBlock>*{flex:none}
+.coachBlock strong{font-size:21px;line-height:1.2}
+.coachBlock small,#hwIntro{font-weight:900;color:#7ff0ad}
+#coach .cnote{font-size:14px;line-height:1.45;margin:0;color:#c3d2ee}
+#coach .lnk,#wCoach{font-size:14px;min-height:40px}
+#coach .cpane>.btn,#coach .coachBlock>.btn{flex:none;font-size:16px}
+#coach .cpane>.btn.sec,#coach .coachBlock>.btn.sec{font-size:15px}
+#coach .cpane{gap:12px}
+#coach .cpane>.teamBox,#coach .coachBlock.teamBox{padding:16px}
+#coach summary{min-height:34px}
+#coach details[open] summary{margin-bottom:6px}
+#dashBar{width:100%;height:12px;accent-color:#36d888}
+#coach .coachLine .lnk{margin:0;align-self:center}
+#coach .coachLine{font-size:14px;font-weight:800}
+#coach .coachLine span{min-width:0;overflow-wrap:anywhere}
+#joinName{margin:4px 0}
+#coach #tmList small{white-space:normal;text-align:right}
+#coach #tmList .coachLine{padding:7px 0;border-bottom:1px solid var(--line)}
+#coach #tmList .done{color:#7ff0ad}
+@media(max-height:500px){
+  #coach.overlay{padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left))}
+  #coach .card{border-radius:0}
+  #coach .card>.body{padding-top:6px}
+  #coach .cpane[data-t="hw"]{min-height:68px}
+  #coach .bhead{margin-bottom:5px}
+  #coach .bhead h2{font-size:23px}
+  #coach .foot{display:none}
+  #coachSwitch{margin:0 0 4px}
+}
+#joinTitle{font-size:16px;font-weight:900}
+#joinNote{margin:8px 0 12px;color:#c3d2ee;font-size:13px}
+#joinBox #joinNameLabel{margin:8px 0 0}
+#joinBox #joinForm{margin-top:8px}
+#acct.invited .apane[data-p="home"]>:not(#joinBox){display:none}
+#acct.invited .foot .btn{background:#263656;color:white;box-shadow:none}
+#acct.invited #joinNote{font-size:15px}
+#acct.invited #joinTitle{font-size:21px}
+#acct.invited #joinForm{flex-direction:column;align-items:stretch}
+#acct.invited #joinCode{text-align:center;letter-spacing:1px}
+#acct.invited #joinBtn{padding:14px}

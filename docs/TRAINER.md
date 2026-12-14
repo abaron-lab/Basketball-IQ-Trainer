@@ -215,22 +215,36 @@ Mädchen spielen in den gleichen Altersklassen nach den gleichen Regeln: Die DBB
 
 Im Menü über das Klemmbrett-Symbol:
 
-- **Themen** mischen passende Spielzüge aus allen Positionen. Bei „Ecke besetzen“ übt ihr zum Beispiel den Lauf in die Ecke und Entscheidungen mit Ball in der Ecke. Im 5 gegen 5 kommen Pässe in die Ecke dazu. „Platz machen“ enthält auch den Lauf in die Lücke. „Eins gegen eins“ trainiert das Lesen des direkten Gegenspielers.
+- **Übersicht → Trainingsthemen spielen** mischt passende Spielzüge aus allen Positionen. Bei „Ecke besetzen“ übt ihr zum Beispiel den Lauf in die Ecke und Entscheidungen mit Ball in der Ecke. Im 5 gegen 5 kommen Pässe in die Ecke dazu. „Platz machen“ enthält auch den Lauf in die Lücke. „Eins gegen eins“ trainiert das Lesen des direkten Gegenspielers.
 - **Homework** öffnen und das Thema wählen. Die Vorschau zeigt das Lernziel und zwei Spielsituationen. Unter „Alle … Spielzüge anzeigen und auswählen“ findet ihr die ganze Liste und könnt einzelne Spielzüge abwählen. Die App mischt die passenden Spielzüge für die gewählte Rundenzahl. Spielzüge mit dem Hinweis „5 gegen 5“ entfallen in der U10. Für die U10 mindestens einen anderen Spielzug ausgewählt lassen.
-- Schwierigkeit, 5 oder 10 Runden, einen kurzen Text und bei Bedarf ein Datum einstellen. Mädchen oder Jungen lässt sich für neue Profile vorwählen. Keine Namen in den Text schreiben. **Teilen**, **Kopieren** und **QR-Code zeigen** verwenden denselben Link. Für eine weitere Aufgabe mit gleichen Einstellungen „Neue Aufgabe mit diesen Einstellungen“ wählen.
+- Schwierigkeit, 5 oder 10 Runden, einen kurzen Text und bei Bedarf ein Datum einstellen. Mädchen oder Jungen lässt sich für neue Profile vorwählen. Keine Namen in den Text schreiben. **Teilen**, **Kopieren** und **QR-Code zeigen** verwenden denselben Link. Für eine weitere Aufgabe mit gleichen Einstellungen „Neuer Link mit diesen Einstellungen“ wählen.
 - **Hausaufgaben** erscheint nach dem Öffnen des Links im Menü des gewählten Spielers. Die Aufgabe bleibt in diesem Browser bis einschließlich des gewählten Tages sichtbar. Ohne Datum bleibt sie sichtbar. Der Link funktioniert auch ohne Konto. Der beste vollständige Versuch zählt. Für ein Häkchen braucht man 4 von 5 oder 7 von 10 richtigen Entscheidungen in einem Spiel. Fünf verschiedene erledigte Aufgaben bringen das Abzeichen „Fleißig“.
-- **Team** zeigt die Lernziele oder die gewählte Aufgabe mit dem besten gemeldeten Versuch je Spitzname. Für ein eigenes Team das Spiel vor dem Erstellen mit dem Team-Link öffnen (`?team=u12-tigers`). Die Aufgabenliste mit Titel und Text liegt beim Trainer lokal. Auf einem anderen Gerät kann man den geteilten Link öffnen, um die Aufgabe auch dort auszuwählen.
-- Ohne Konto nach dem Spiel mit einem Spitznamen **Eintragen** wählen, mit Konto und Spitznamen erfolgt das automatisch. Bei gleicher Schreibweise werden Ergebnisse zusammengefasst. „Kein Eintrag“ heißt, dass für einen aus der Rangliste bekannten Namen keine Meldung vorliegt. Ob das Kind lokal gespielt hat, lässt sich daraus nicht ablesen. Eine vollständige Mitgliederliste gibt es noch nicht.
+- **Team** zeigt die Lernziele oder die gewählte Aufgabe mit dem besten gemeldeten Versuch je Spitzname. Für Einzel-Links ohne Team-Code das Spiel vor dem Erstellen mit dem Team-Link öffnen (`?team=u12-tigers`). Die Liste der geteilten Einzel-Links mit Titel und Text liegt beim Trainer lokal. Auf einem anderen Gerät kann man den geteilten Link öffnen, um die Aufgabe auch dort auszuwählen.
+- Ohne Konto nach dem Spiel mit einem Spitznamen **Eintragen** wählen, mit Konto und Spitznamen erfolgt das automatisch. Bei gleicher Schreibweise werden Ergebnisse zusammengefasst. „Kein Eintrag“ heißt, dass für einen aus der Rangliste bekannten Namen keine Meldung vorliegt. Ob das Kind lokal gespielt hat, lässt sich daraus nicht ablesen. Einzel-Links führen keine Spielerliste.
 
 Beispiellink mit eigener Auswahl und fünf Runden
 `?team=u12-tigers&aufgabe=ecke&a=ab12cd34&l=1&r=5&s=wspace:corner,wcorner`
 
 Für die Online-Auswertung muss die aktuelle Datei `firestore.rules` mit dem Feld `task` in Firestore veröffentlicht sein. Die App fragt die Versuche einer Aufgabe separat ab. Auch Ergebnisse unterhalb der besten 500 zählen. Offline sind nur auf diesem Gerät eingetragene Ergebnisse sichtbar.
 
+### Ein Team für wiederkehrende Homework
+
+1. **Für Trainer → Trainerkonto erstellen** öffnen. Wer schon ein Konto hat, wählt **Anmelden**. Die E-Mail auf demselben Gerät öffnen und den Anmeldelink antippen. Der Link führt direkt in den Trainerbereich. Auf gemeinsam genutzten Geräten nach dem Training unter **Profil** abmelden.
+2. Einen Teamnamen ohne persönliche Angaben eingeben und **Team erstellen** wählen. Über **+** weitere Teams anlegen. Oben das aktive Team wählen.
+3. **Link kopieren** und einmal an die Eltern schicken oder den **QR-Code** mit der Handykamera öffnen. Alternativ unter **Profil** den Team-Code eingeben. Den Code zum Koppeln eines Elternkontos bitte nur in der eigenen Familie verwenden.
+4. Kinder wählen ihr Profil oder geben einen Spitznamen ein. **Zum Team → Beitreten** speichert die Verbindung für dieses Profil in diesem Browser. Jedes beigetretene Profil hat einen eigenen Eintrag in der Spielerliste. Bei gleichen Spitznamen zeigt die Liste eine kurze Kennung, die das Kind unter **Profil** wiederfindet. Beim Gerätewechsel können doppelte Einträge entstehen. Alte Einträge kann der Head Coach in der Spielerliste entfernen.
+5. In **Homework** die Spielsituationen auswählen und **Für „…“ veröffentlichen** antippen. Beim nächsten Start lädt das Spiel die Aufgaben. Unter **Profil** kann das Kind sie auch manuell laden oder das Team verlassen. Ohne Netz bleiben bereits geladene Aufgaben spielbar. Die App sendet ausstehende Bestwerte nach, wenn die Verbindung zurückkehrt.
+6. In der **Übersicht** steht der Fortschritt der neuesten aktiven Aufgabe. **Aktualisieren** lädt neue Ergebnisse. In **Team** unter **Auswertung** eine Aufgabe oder die Spielerliste wählen. „Noch kein Ergebnis“ schließt eine offline gespielte Runde nicht aus. Unter **Aufgaben verwalten** können beide Trainerrollen Aufgaben entfernen.
+7. Unter **Assistant Coach einladen** die E-Mail-Adresse eingeben und den persönlichen Link selbst an diese Person schicken. Er gilt 48 Stunden und nur für diese bestätigte Adresse. Der eingeladene Trainer meldet sich an und wählt **Einladung annehmen**. Bei Anmeldung auf einem anderen Gerät dort auch den Einladungslink erneut öffnen. Assistant Coaches dürfen Spieler einladen, Aufgaben veröffentlichen und entfernen und die private Auswertung lesen. Nur der Head Coach darf Trainer einladen oder entfernen, die Spielerliste bereinigen oder das Team löschen.
+
+Beispiel für die Elterngruppe
+
+> Öffnet den Einladungslink gemeinsam auf dem Handy, wählt einen Spitznamen und tippt auf „Zum Team“ und „Beitreten“. Ihr braucht keine E-Mail-Adresse. Euer Trainerteam sieht den Spitznamen und automatisch den besten Versuch pro Teamaufgabe. Die nächsten Aufgaben stehen beim Start unter Hausaufgaben. Bitte nutzt dafür immer denselben Browser.
+
 ## Datenschutz
 
-- Die Aufgaben und ihr Fortschritt bleiben im jeweiligen Browser. Die Spielerkarte kann über das freiwillige Elternkonto gesichert werden. Die QR-Codes entstehen im Browser.
-- Die Team-Rangliste ist öffentlich. Neben Spitzname, Punkten, richtigen Antworten, Position, Spielform, Schwierigkeit, Lernzielen und Zeitpunkt enthält der Eintrag bei Hausaufgaben die Aufgaben-ID. Text und Datum stehen nur im Link und im lokalen Speicher. Siehe [Datenschutz](../datenschutz.html).
+- Wer den Team-Code hat, kann die Aufgaben lesen. Bitte den Code nur im Team teilen. Die Spielerliste und die Teamauswertung sehen nur die Trainer dieses Teams. Kinder haben Zugriff auf ihren eigenen Eintrag.
+- Einzel-Links und freies Training verwenden eine öffentliche Rangliste. Bitte nur Spitznamen verwenden. Die getrennten Einzel-Links zählen nicht zur privaten Teamauswertung. Mehr dazu im [Datenschutz](../datenschutz.html).
 
 ## Quellen
 
