@@ -179,7 +179,26 @@ function frameScenario(info,T,seed,play,variant,owner){
   const rel=new Set([Hd,role('dH'),info.helper&&role(info.helper),owner,info.give&&role(info.give.to)]);(info.rel||[]).forEach(r=>rel.add(role(r)));
   players.forEach(p=>{if(p.sel){rel.add(p);rel.add(GUARD[p.role]);}});
   if(owner!==Hd)players.forEach(p=>{if(p.team==='def'&&Math.hypot(p.path[p.path.length-1][1]-owner.path[owner.path.length-1][1],p.path[p.path.length-1][2]-owner.path[owner.path.length-1][2])<2)rel.add(p);});
-  players.forEach(p=>{const e=end(p);if(!rel.has(p)||p.trail||((e.x-ref.x)*dir.x+(e.z-ref.z)*dir.z<-1.2&&p!==Hd))return;fitPts.push([e.x,0,e.z],[e.x,2.1,e.z]);});
+  // Auch hinter DU müssen Ball, Anspielstationen und explizite Lesepunkte sichtbar sein.
+  let rear=0;
+  players.forEach(p=>{
+    const e=end(p),behind=(ref.x-e.x)*dir.x+(ref.z-e.z)*dir.z;
+    const required=p===Hd||p===owner||p.sel||info.rel?.includes(p.role)||p.role===info.helper;
+    p.frameRequired=required;
+    if(!rel.has(p)||(!required&&(p.trail||behind>1.2)))return;
+    if(stillCam){
+      // Bei unbewegter Kamera auch den Start des Schnellangriffs einrahmen.
+      for(const [,x,z] of p.path){
+        rear=Math.max(rear,(ref.x-x)*dir.x+(ref.z-z)*dir.z);
+        fitPts.push([x,0,z],[x,2.1,z]);
+      }
+    }
+    rear=Math.max(rear,behind);
+    fitPts.push([e.x,0,e.z],[e.x,2.1,e.z]);
+    if(p===owner&&behind>1.2){
+      for(const side of [-.65,.65])fitPts.push([e.x+side*dir.z,1,e.z-side*dir.x]);
+    }
+  });
   {const e=end(Hd);fitPts.push([e.x-dir.x*.5,0,e.z-dir.z*.5]);}
   if(info.spots){
     info.spots.forEach(p=>fitPts.push([p.x,0,p.z],[p.x,1.2,p.z]));
@@ -198,6 +217,6 @@ function frameScenario(info,T,seed,play,variant,owner){
    // Schild und Taste zeigen die Positionsnummer (1 Aufbau … 5 Center), sonst die Reihenfolge im Bild
    if(sel.every(p=>p.pos)&&new Set(sel.map(p=>p.pos)).size===sel.length)sel.forEach(p=>p.key=p.pos);else{let k=1;sel.forEach(p=>p.key=k++);}}
   R=Math.random;
-  return Object.assign({seed,play,variant,T,he,dir,fitPts,camSide:1,labels:LBL_DEF,notes:{}},info);
+  return Object.assign({seed,play,variant,T,he,dir,fitPts,rear,camSide:1,labels:LBL_DEF,notes:{}},info);
 }
 

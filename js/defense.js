@@ -400,7 +400,19 @@ function buildDInb(v,T,L,M5){
       :'Dein Gegenspieler kommt zum Ball, um den Einwurf zu fangen. Stell dich zwischen ihn und den Ball, mit einer Hand im Passweg. Den Einwerfer deckt schon dein Mitspieler.',
     rule:cut?'Bei jedem Schnitt mitgehen und den Ball sehen. Hand in den Passweg!':'Ein Pass weg: Ball, du, Gegenspieler. Eine Hand im Passweg, höchstens zwei Schritte weg.'});
 }
-function defCheer(){sfx.crowd();players.forEach(p=>{if(p.team==='def')act(p,'cheer',2.2,{dl:Math.random()*.3});else if(Math.random()<.6)act(p,'sad',2.2);});}
+function defCheer(){
+  sfx.crowd();
+  players.forEach(p=>{
+    const roll=Math.random();
+    // Fangclip und Dribbling behalten. Laufende Helfer erst am Ziel jubeln lassen.
+    if(p===ball.owner)return;
+    if(p.team==='def'){
+      const remaining=p.path?p.path[p.path.length-1][0]-p.pt:0;
+      const cheer=()=>{if(p!==ball.owner&&G.phase==='outcome')act(p,'cheer',2.2,{dl:roll*.3});};
+      if(remaining>0)later(remaining,cheer);else cheer();
+    }else if(roll<.6)act(p,'sad',2.2);
+  });
+}
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
   const du=goTo(Hd,[[.45,sp.x,sp.z]]);later(du,()=>defRun(sp.res,finish));}
 function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;

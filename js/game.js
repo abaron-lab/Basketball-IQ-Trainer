@@ -2,11 +2,47 @@
 // Teil des Spiels: Alle Dateien in js/ sind normale Skripte (kein Build), Reihenfolge wie in index.html.
 
 // ================= Kamera =================
+const cameraChoice=new URLSearchParams(location.search).get('cam');
+const stillCam=matchMedia('(prefers-reduced-motion: reduce)').matches||cameraChoice==='still';
+let replayAngle=0;
+const orbitTest=new URLSearchParams(location.search).has('orbit');
+// Optionaler Replay-Versuch am eingefrorenen Entscheidungsbild.
+function inspectReplay(){
+  const controls=document.createElement('div');
+  controls.id='orbitControls';
+  controls.innerHTML='<input aria-label="Ansicht drehen" type="range" min="-180" max="180" value="0"><button>Zurück</button><button>Weiter</button>';
+  $('bottom').append(controls);
+  const [slider,reset,next]=controls.children;
+  const start=camPos;
+  function rotate(){
+    replayAngle=Number(slider.value)*Math.PI/180;
+    computeFit();
+    if(replayAngle)updCam(0,true);
+    else{
+      camPos=start;
+      cam.position.copy(V(...start.p));cam.lookAt(V(...start.l));
+      camDir={...G.sc.dir};
+    }
+    cam.updateMatrixWorld();posMe();posBubbles(true);
+  }
+  slider.oninput=rotate;
+  reset.onclick=()=>{slider.value=0;rotate();};
+  next.onclick=()=>{reset.onclick();resolve(G.sc.ans);};
+}
+function endInspection(){
+  replayAngle=0;
+  $('orbitControls')?.remove();
+}
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
 // Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
 const CAM_HI={h:4.2,back:7};
 let camDir={x:0,z:1},camPos=null,fit={f:600,px:0,py:0};
 function camPose(hx,hz,dx,dz){
+  const angle=replayAngle+(cameraChoice==='broadcast'?1.05:0);
+  if(angle){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    [dx,dz]=[dx*c+dz*s,dz*c-dx*s];
+  }
   const cs=G.sc?.camSide||1,rx=dz*cs,rz=-dx*cs;
   hz=Math.min(hz,-5.2);
   const featured=G.sc?.featured;
@@ -45,7 +81,14 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
-  const v=new T3.Vector3(),zw=lerp(1,1/.93,t);
+  if(cameraChoice==='player')Object.assign(CP,{h:2.22,back:3.3,side:.72});
+  if(cameraChoice==='broadcast'||replayAngle)Object.assign(CP,{h:5.2,back:9});
+  // Genug Tiefe für Nachläufer lassen, auch auf schmalen Bildschirmen.
+  if(sc.rear>1.2){
+    CP.back=Math.max(CP.back,sc.rear+4.8);
+    CP.h=Math.max(CP.h,Math.min(5.6,3+sc.rear*.4));
+  }
+  const v=new T3.Vector3(),zw=sc.rear>1.2?1:lerp(1,1/.93,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
@@ -55,7 +98,7 @@ function computeFit(){
     // (zw bis 1/0,93): Die äußeren Spieler stehen knapp am Bildrand, ihre Körpermitte bleibt im Bild.
     const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
-  let m=measure();
+  const m=measure();
   // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
   // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
@@ -88,8 +131,11 @@ function updCam(dt,snap){
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
+  // Bei langen Läufen die Blickachse stabil halten, während die Kamera mitfährt.
+  if(stillCam){hx=sc.he.x;hz=sc.he.z;}
+  if(stillCam||sc.rear>1.2||cameraChoice==='broadcast'||replayAngle){dx=sc.dir.x;dz=sc.dir.z;}
   const k=snap?1:1-Math.exp(-dt*4);camDir.x=lerp(camDir.x,dx,k);camDir.z=lerp(camDir.z,dz,k);const n=Math.hypot(camDir.x,camDir.z);camDir.x/=n;camDir.z/=n;
-  const ref=G.phase==='outcome'&&!cf?pt(lerp(hx,ball.x,.25),lerp(hz,ball.z,.25)):pt(hx,hz);
+  const ref=G.phase==='outcome'&&!cf&&!stillCam?pt(lerp(hx,ball.x,.25),lerp(hz,ball.z,.25)):pt(hx,hz);
   const pose=camPose(ref.x,ref.z,camDir.x,camDir.z);
   if(!camPos||snap)camPos={p:pose.pos.slice(),l:pose.look.slice()};
   const kp=snap?1:1-Math.exp(-dt*5);for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pose.pos[i],kp);camPos.l[i]=lerp(camPos.l[i],pose.look[i],kp);}
@@ -118,6 +164,7 @@ function startRound(){hush();
   beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
 }
 function beginApproach(){
+  endInspection();
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
   G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;players.forEach(p=>p.act=null);
@@ -138,7 +185,7 @@ function startDecide(){markFollow=null;
   $('timer').classList.toggle('on',!G.noLimit&&!G.replay);$('timerFill').style.transform='scaleX(1)';
   showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
-  if(G.replay){const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
+  if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
     if(a.startsWith('pass:')){const t=document.querySelector(`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
   }
 }
@@ -148,6 +195,7 @@ document.addEventListener('visibilitychange',()=>{const now=performance.now();
   if(G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
 function resolve(choice){
   if(G.phase!=='decide')return;
+  endInspection();
   const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -224,7 +272,7 @@ function pauseHallShot(){
   showKickSwitch();
   $('hallContinue').classList.remove('hidden');
 }
-function rimCam(S){if(G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
+function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
   let px=uz,pz=-ux;if(pz>0||(Math.abs(pz)<.05&&px*(S.x||1)>0)){px=-px;pz=-pz;}
   if(W>H*1.1){const qx=px-ux,qz=pz-uz,qn=Math.hypot(qx,qz)||1,Rw=6.3; // Querformat: seitlich an der Grundlinie, Werfer und Korb im Bild
     camMode={pos:[qx/qn*Rw,2.9,Math.min(-.6,qz/qn*Rw)],look:[S.x*.38,rimHeight()-1.05,S.z*.38],t:0,snap:true};}

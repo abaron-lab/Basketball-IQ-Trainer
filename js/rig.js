@@ -340,7 +340,8 @@ function footIK(p,r,c,dt,s,busy){
     const flat=!swing&&_fA.y<FOOT.flat*GLB.s&&_fT.y<FOOT.toe*GLB.s,toe=!swing&&!flat&&_fT.y<FOOT.toe*GLB.s*.8,m=flat?'f':toe?'t':'';
     const P=flat?_fA:_fT;
     if(f.st>=0){ // kleiner Schritt: Abstand weich auf null, Fuß im Bogen
-      f.st+=dt/FOOT.stepT;const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
+      // Beim Sprint muss das Bein vor dem nächsten Bodenkontakt wieder frei sein.
+      f.st+=dt/lerp(FOOT.stepT,.105,smooth(clamp((s-1.4)/4,0,1)));const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
       if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;}}
     else if(m){
       if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?FOOT.groundF:FOOT.groundT)*GLB.s*r.root.scale.y);f.m=m;}
@@ -440,7 +441,7 @@ function poseGLB(p,dt){
   // Ballführer: Dribbel-Clip (Hand passend zur Ballseite), Takt an den Ball gekoppelt
   const sb=p.dside>0?1:-1;
   const drib=(!driving||p.travel===0)&&ball.owner===p&&!ball.hold&&has('dribble')&&!(A&&/shoot|layup|pass/.test(A.k))?1-clamp((s-.6)/1.6,0,1):0;
-  let cr=(def&&s<3.5&&!(p.armsUp>0)?.42:(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
+  let cr=(def&&!(p.armsUp>0)?.5*(1-smooth(clamp((s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
   // im Stand der ganze Dribbel-Clip, in Bewegung nur sein Oberkörper (dribbleU)
   const dmv=has('dribbleU')?clamp((s-.25)/.5,0,1):0,dF=drib*(1-dmv),dU=drib*dmv;if(A&&/shoot|layup|block|cheer/.test(A.k))cr=0;
   const air=clamp(jy/.12,0,1),cheer=A&&A.k==='cheer'&&A.t>=(A.dl||0)?1:0;
@@ -499,10 +500,12 @@ function poseGLB(p,dt){
   // Beim Antritt nach vorne lehnen, beim Abbremsen und Schneiden gegenstemmen.
   const forward=(p.ax||0)*fx+(p.az||0)*fz,lateral=(p.ax||0)*lx+(p.az||0)*lz;
   const lean=busy?0:1;
+  // Lastwechsel rasch aufnehmen, beim Auslaufen ruhiger aufrichten.
+  const shift=1-Math.exp(-dt*(Math.hypot(forward,lateral)>4?18:9));
   // weich begrenzt (tanh): normaler Antritt ca. 4–6°, nur sehr harte Antritte nähern sich der Grenze (vorn 7,5°, hinten/seitlich 5,5°)
   const soft=(a,cap)=>cap*Math.tanh(a/cap);
-  c.pitch=lerp(c.pitch||0,lean*soft(forward*.006,forward>0?.13:.095),k);
-  c.roll=lerp(c.roll||0,lean*soft(-lateral*.006,.095),k);
+  c.pitch=lerp(c.pitch||0,lean*soft(forward*.006,forward>0?.13:.095),shift);
+  c.roll=lerp(c.roll||0,lean*soft(-lateral*.006,.095),shift);
   r.root.rotation.x=c.pitch;r.root.rotation.z=c.roll;
   r.root.updateMatrixWorld(true);
   footIK(p,r,c,dt,s,busy);
@@ -540,7 +543,10 @@ function poseGLB(p,dt){
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
   }
   else if(def&&s<3.5){T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}
-  else if(!def&&s<1.2&&p!==Hd){T[0]=loc(-.2,1.2,.36);T[1]=loc(.2,1.2,.36);}
+  else if(!def&&s<1.2&&p!==Hd){
+    const ready=p.sel?.045*Math.sin(c.it*3+c.off):0;
+    T[0]=loc(-.2,1.2+ready,.36);T[1]=loc(.2,1.2-ready,.36);
+  }
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*16);if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}

@@ -47,7 +47,7 @@ function update(rdt,raw=rdt){
   if(hallShotPaused)return;
   if(G.phase==='decide'){
     const elapsed=(performance.now()-G.dStart)/1000;
-    if(G.replay){if(elapsed>=1.8)resolve(G.sc.ans);}
+    if(G.replay){if(!orbitTest&&elapsed>=1.8)resolve(G.sc.ans);}
     else if(!G.noLimit){
       $('timerFill').style.transform=`scaleX(${clamp(1-elapsed/G.win,0,1)})`;
       if(elapsed>=G.win)resolve(null);

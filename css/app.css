@@ -770,3 +770,9 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #acct.invited #joinForm{flex-direction:column;align-items:stretch}
 #acct.invited #joinCode{text-align:center;letter-spacing:1px}
 #acct.invited #joinBtn{padding:14px}
+
+/* Replay-Prototyp (?orbit) verwendet die Fläche der Entscheidungstasten. */
+#orbitControls{position:absolute;inset:0;display:flex;align-items:center;gap:8px;
+  padding:10px;background:#101932;pointer-events:auto;z-index:5}
+#orbitControls input{min-width:0;flex:1;accent-color:#ffc434}
+#orbitControls button{padding:10px;border-radius:12px;background:white;color:#101932;font-weight:800}

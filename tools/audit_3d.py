@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 from smoke_test import ROOT, Quiet, Server
 
 
-def setup(browser, port, args):
+def setup(browser, port, args, query=""):
     p = browser.new_page(
         viewport={"width": args.width, "height": args.height}, service_workers="block"
     )
@@ -39,7 +39,7 @@ def setup(browser, port, args):
 
     p.route("**/*", route)
     p.goto(
-        f"http://127.0.0.1:{port}/index.html?lite&fx=0&halle=neu",
+        f"http://127.0.0.1:{port}/index.html?lite&fx=0&halle=neu{query}",
         wait_until="domcontentloaded",
     )
     p.wait_for_function(

@@ -672,7 +672,7 @@ function startKickComparison(version){
 $('kickBefore').onclick=()=>startKickComparison('before');
 $('kickAfter').onclick=()=>startKickComparison('after');
 $('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.nextLv){G.level=G.nextLv;G.nextLv=0;markSel('lvl','l',G.level);refreshBest();}newGame();};$('menuBtn').onclick=toMenu;$('quitBtn').onclick=toMenu;$('fbMenu').onclick=toMenu;$('lgBtn').onclick=()=>{$('lgd').classList.remove('hidden');$('lgBtn').classList.add('hidden');};
-function toMenu(){hush();rotHide();
+function toMenu(){endInspection();hush();rotHide();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
     clearHallShotPause();

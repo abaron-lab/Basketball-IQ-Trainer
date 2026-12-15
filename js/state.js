@@ -246,7 +246,7 @@ function faceP(p,dt){
   if(p.targetLook&&(p.act?.k==='pass'||recv))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
   p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
-  r.root.visible=Math.hypot(cam.position.x-p.x,cam.position.z+p.z)>2.6&&!(p.trail&&Hd&&p.z<Hd.z-2.2);
+  r.root.visible=Math.hypot(cam.position.x-p.x,cam.position.z+p.z)>2.6&&!(p.trail&&!p.frameRequired&&Hd&&p.z<Hd.z-2.2);
 }
 function poseP(p,dt){
   if(p.rig.glb){poseGLB(p,dt);swayHair(p,dt);updBlobs(p);return;}
