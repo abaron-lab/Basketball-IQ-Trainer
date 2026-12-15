@@ -169,6 +169,11 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
+  // Die drei Spieler auf der Korbachse beim zweiten Durchbruch trennen.
+  if(sc.driveRead&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
+    CP.side=3.6;
+    CP.h=Math.max(CP.h,5.1);
+  }
   if(cameraChoice==='player')Object.assign(CP,{h:2.22,back:3.3,side:.72});
   if(cameraChoice==='broadcast'||replayAngle)Object.assign(CP,{h:5.2,back:9});
   // Genug Tiefe für Nachläufer lassen, auch auf schmalen Bildschirmen.
@@ -190,7 +195,7 @@ function computeFit(){
   // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
   // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
-  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
+  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*((sc.featured||sc.driveRead)?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
   fit={f,px,py};if(!camMode)applyFit();
@@ -268,6 +273,7 @@ let markFollow=null;
 function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='approach'&&G.t<G.sc.T*.5;opponentMark.visible=on;
   if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
 function startDecide(){markFollow=null;
+  if(G.sc.driveRead)readDrive(G.sc);
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
   if(guide&&!guide.practice){
@@ -294,7 +300,14 @@ function resolve(choice){
     guidePlayback();
   }
   endInspection();
-  const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
+  const sc=G.sc;
+  // Eine gleichwertige Wahl auch auf dem Taktikbrett als Lösung zeigen.
+  if(sc.driveRead?.choices.includes(choice)){
+    sc.ans=choice;
+    sc.lz=lzOf('dkick',choice==='drive'?'lay':'kickL',choice,false);
+    sc.helper=choice==='drive'?null:GUARD[choice.slice(5)].role;
+  }
+  const ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
@@ -393,7 +406,14 @@ function passOk(Wp,finish){
       later(gather?.46:.18,()=>shootFrom(Wp,true,()=>{flash('Treffer!','#7ff0ad');sfx.good();finish(.7);}));
     },undefined,true,gather?.46:.25);
   }
-  const D=GUARD[Wp.role];if(D)goTo(D,[[1.3,lerp(D.x,Wp.x,.75),lerp(D.z,Wp.z,.75)]]);}
+  const D=GUARD[Wp.role];
+  if(!D)return;
+  if(Wp.finish!=='layup')closeOut(D,Wp,PASS_SET+.08);
+  else{
+    const end=pathEnd(Wp);
+    goTo(D,[[.12,D.x,D.z],[.95,end.x+Math.sign(D.x-end.x)*.65,end.z-.6]],true);
+  }
+}
 function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);

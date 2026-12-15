@@ -447,3 +447,88 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   else layup(Hb,bad);}
 
 const POS={pg:{name:'Aufbau (Point Guard)',short:'Aufbau',num:1,at:[30,37]},wing:{name:'Flügel',short:'Flügel',num:3,at:[11,27]},center:{name:'Center',short:'Center',num:5,at:[14.5,12.5]},def:{name:'Verteidigung',short:'Abwehr',num:'V',at:[30,26],red:true},mix:{name:'Trainingsthema',short:'Thema',num:'T',at:[30,26]}};
+
+// Hilfe beim zweiten Durchbruch. Der Startwert bestimmt, wie früh die
+// Verteidiger den Ball sehen. Ob sie helfen können, entscheidet der Laufweg.
+function reactToDrive(sc){
+  const read=sc.driveRead;
+  if(!read||read.done||ball.owner!==Hd||G.t<sc.T*.22)return;
+  const [ux,uz]=unitV(-Hd.x,-Hd.z);
+  if(Hd.vx*ux+Hd.vz*uz<.6)return;
+  read.done=true;
+  const end=pathEnd(Hd),spot=pt(end.x+ux*1.05,end.z+uz*1.05);
+  const time=sc.T-Hd.pt;
+  let best=null;
+  for(const p of players){
+    const D=GUARD[p.role];
+    if(!p.sel||!D||D===role('dH'))continue;
+    const dist=Math.hypot(D.x-spot.x,D.z-spot.z);
+    const turn=Math.max(0,(D.vx*(D.x-spot.x)+D.vz*(D.z-spot.z))/(dist||1));
+    const wait=Math.max(.01,read.look[D.role]-Hd.pt);
+    const need=wait+.15+dist/4.5+turn*.06;
+    if(!best||need<best.need)best={D,need,wait};
+  }
+  if(!best)return;
+  const {D,need,wait}=best;
+  const path=[[0,D.x,D.z],[wait,D.x,D.z]];
+  // Eine knappe Verspätung bleibt im Standbild sichtbar. Bei großem
+  // Rückstand lohnt sich der volle Lauf nicht mehr.
+  if(need<=time+.06){
+    // Wer erst spät ankommt, stoppt seitlich statt in den Ballführer zu laufen.
+    const side=Math.sign((D.x-spot.x)*uz-(D.z-spot.z)*ux);
+    const gap=side*clamp((need-time+.18)*5,0,1.15);
+    path.push([need,spot.x+uz*gap,spot.z-ux*gap]);
+    sc.helper=D.role;
+  }else{
+    // Bei zu wenig Zeit kurz Hilfe antäuschen und die Zuordnung halten.
+    const left=time-wait;
+    if(left<.45)return;
+    const u=Math.min(.35,.38*left/(need-wait));
+    path.push([wait+left*.42,lerp(D.x,spot.x,u),lerp(D.z,spot.z,u)],[time,D.x,D.z]);
+    sc.fake=true;
+  }
+  setPath(D,path,true);
+}
+
+// Im Standbild zählt der tatsächlich geschlossene Weg, auch nach Ausweichen.
+// Breite in Metern quer zur Verbindung vom Ballführer zum Korb.
+function readDrive(sc){
+  const [ux,uz]=unitV(-Hd.x,-Hd.z);
+  const defenders=players.filter(p=>p.team==='def');
+  const lane=D=>{
+    const x=D.x-Hd.x,z=D.z-Hd.z,along=x*ux+z*uz;
+    return along>.12&&along<Math.hypot(Hd.x,Hd.z)?Math.abs(x*uz-z*ux):Infinity;
+  };
+  const width=Math.min(...defenders.map(lane));
+  const open=players.filter(p=>p.sel&&GUARD[p.role]&&lane(GUARD[p.role])<1.35&&
+    defenders.every(D=>Math.hypot(p.x-D.x,p.z-D.z)>1.65));
+  open.sort((a,b)=>lane(GUARD[a.role])-lane(GUARD[b.role]));
+  const pass=open.length>0&&width<=1.05;
+  const choices=open.map(p=>'pass:'+p.role);
+  if(width>=.9||!choices.length)choices.push('drive');
+  const primary=pass?choices[0]:'drive';
+  sc.driveRead.choices=choices;
+  sc.ans=primary;
+  sc.helper=pass?GUARD[open[0].role].role:null;
+  sc.rule=pass?RULE_KICK:RULE_LAY;
+  sc.why=pass?'Die Hilfe schließt den Weg zum Korb. Frei bleibt '+open[0].name+'.':
+    'Die Hilfe ist nicht rechtzeitig im Weg. Du kannst direkt zum Korb ziehen.';
+  if(choices.length>1){
+    sc.rule='Schau auf die Lücke und auf deine freien Mitspieler.';
+    sc.why='Hier gibt es mehrere gute Lösungen. '+choices.map(choiceName).join(' oder ')+'.';
+  }
+  sc.lz=lzOf('dkick',pass?'kickL':'lay',primary,false);
+}
+
+// Erst Strecke gutmachen, dann vor dem Werfer mit kurzen Schritten abbremsen.
+function closeOut(D,X,delay){
+  const [ux,uz]=unitV(-X.x,-X.z);
+  const end=pt(X.x+ux*1.1,X.z+uz*1.1);
+  const d=Math.hypot(end.x-D.x,end.z-D.z);
+  if(d<.15)return;
+  const steps=[[delay,D.x,D.z]];
+  const run=Math.max(0,d-.95);
+  if(run>.1)steps.push([delay+run/5.2,lerp(D.x,end.x,run/d),lerp(D.z,end.z,run/d)]);
+  steps.push([delay+run/5.2+Math.min(.42,d/2.3),end.x,end.z]);
+  goTo(D,steps,true);
+}

@@ -89,6 +89,7 @@ function advanceSimulation(rdt,raw){
     if(G.phase==='menu'&&G.t>sc.T+1.4)demo();}
   else if(G.phase==='feedback'||G.phase==='summary')pdt=0;
   if(G.phase==='outcome'){G.t+=dt;const due=G.timers.filter(t=>t.t<=G.t);G.timers=G.timers.filter(t=>t.t>G.t);due.forEach(t=>t.fn());}
+  if(G.phase==='approach'&&sc.driveRead)reactToDrive(sc);
   movePlayers(pdt);
   updMarkFollow();
   players.forEach(p=>faceP(p,dt));
