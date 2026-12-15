@@ -527,12 +527,12 @@ function readDrive(sc){
   for(const t of targets)if(t.gap<=.42)sc.notes[t.choice]='Der Passweg war zugestellt. Schau auch zwischen dich und deinen Mitspieler.';
   const primary=width>1.05?'drive':choices[0];
   setFollowAnswer(sc,primary);
-  sc.rule=reset?'Weg zum Korb zu? Sichere den Ball mit einem Pass.':sc.ans==='drive'?RULE_LAY:RULE_KICK;
+  sc.rule=reset?VOICE.r_ptrail_hold:sc.ans==='drive'?RULE_LAY:RULE_KICK;
   sc.why=reset?'Die Abwehr ist zurück. Über '+choiceName(sc.ans)+' kannst du neu aufbauen.':
     sc.ans==='drive'?'Die Hilfe ist nicht rechtzeitig im Weg. Du kannst direkt zum Korb ziehen.':
     'Die Hilfe schließt den Weg zum Korb. Frei bleibt '+role(sc.ans.slice(5)).name+'.';
   if(choices.length>1){
-    if(!reset)sc.rule='Schau auf die Lücke und auf deine freien Mitspieler.';
+    if(!reset)sc.rule=VOICE.r_backdoor_gap;
     sc.why='Hier gibt es mehrere gute Lösungen. '+choices.map(choiceName).join(' oder ')+'.';
   }
 }
@@ -547,10 +547,8 @@ function readCut(sc){
   const cut=sc.ans==='drive';
   sc.why=cut?'Dein Verteidiger lässt dir den Weg zum Korb. Schneide hinter ihm zum Korb und biete dich an.':
     'Dein Verteidiger bleibt zwischen dir und dem Korb. Zieh ihn nach außen und mach Platz für deinen Mitspieler.';
-  sc.rule=cut?'Ist der Weg frei, schneide nach deinem Pass zum Korb!':'Bleibt dein Verteidiger vor dir, mach Platz!';
   if(sc.cutRead.choices.length>1){
     sc.why='Dein Verteidiger steht seitlich versetzt. Du kannst an ihm vorbeischneiden oder ihn nach außen ziehen.';
-    sc.rule='Schau nach dem Pass, wo dein Verteidiger steht.';
   }
 }
 
@@ -558,8 +556,10 @@ function setFollowAnswer(sc,choice){
   const options=sc.driveRead||sc.cutRead;
   if(!options?.choices.includes(choice))return;
   sc.ans=choice;
-  if(sc.cutRead)sc.lz=lzOf('give',choice==='drive'?'cut':'stay',choice,true);
-  else{
+  if(sc.cutRead){
+    sc.lz=lzOf('give',choice==='drive'?'cut':'stay',choice,true);
+    sc.rule=choice==='drive'?VOICE.r_give_cut:VOICE.r_give_stay;
+  }else{
     sc.lz=lzOf('dkick',choice==='drive'?'lay':'kickL',choice,false);
     sc.helper=choice==='drive'||options.reset?null:GUARD[choice.slice(5)].role;
   }

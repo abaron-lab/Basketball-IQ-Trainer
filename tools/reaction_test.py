@@ -22,6 +22,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         stop();resolve('drive');stop();
         const sc=G.sc;
         if(!sc.driveRead?.done)throw Error('Keine Reaktion');
+        if(!window.__snd.voice.file(sc.rule))throw Error('Merksatz '+sc.rule);
         cam.updateMatrixWorld();
         for(const p of players.filter(p=>p===Hd||p.sel||p.role===sc.helper)){
           const v=V(p.x,1.1,p.z).project(cam);
@@ -67,6 +68,21 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           $('guideSkip').click();
         }
       }
+      for(const [seed,answer] of [[55,'drive'],[97,'pass:RW']]){
+        auditStart({mode:5,level:2,seed:12,play:'top',variant:'drive'});
+        __ffUntil(()=>G.phase==='decide',10,1/60);
+        G.sc=makeFollow(G.sc,'kick',seed);continueApproach();
+        __ffUntil(()=>G.phase==='decide',10,1/60);
+        check(G.sc.ans===answer,'Hilfe.mp4 '+seed+' '+G.sc.ans);
+      }
+      driveCase(1,5,2);
+      const c=role('C'),cover=role('dK');
+      cover.x=lerp(Hd.x,c.x,.6);cover.z=lerp(Hd.z,c.z,.6);
+      readDrive(G.sc);
+      check(G.sc.driveRead.reset&&!G.sc.driveRead.choices.includes('pass:C'),'Sicherungspass');
+      resolve(G.sc.ans);
+      __ffUntil(()=>G.phase==='feedback',15);
+      check(G.phase==='feedback'&&G.results[0].ok&&!G.sc.finishPlan,'Neu aufbauen');
       driveCase(4,5,3);
       check(!G.sc.driveRead.choices.includes('pass:C')&&G.sc.notes['pass:C'],'Passweg durch dC');
       for(const choice of ['drive','pass:RW','pass:C']){
@@ -91,6 +107,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         __ffUntil(()=>G.phase==='decide');
         const sc=G.sc;
         check(sc.cutRead.choices.includes(sc.ans),'Pass und geh');
+        check(window.__snd.voice.file(sc.rule),'Merksatz '+sc.rule);
         actions.add(sc.ans);
         const D=role('dH'),[ux,uz]=unitV(-Hd.x,-Hd.z);
         D.x=Hd.x+ux;D.z=Hd.z+uz;readCut(sc);
