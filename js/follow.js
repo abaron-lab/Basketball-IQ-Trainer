@@ -77,7 +77,10 @@ const FOLLOW_BUILD={
     // Sein Verteidiger läuft zu ihm zurück (Close-out): Der Fänger kann nicht sofort werfen und hält den Ball.
     closeOut(DX,X,PASS_SET+tf*.25);
     const[u0,u1]=unitV(-H.x,-H.z),[b0,b1]=unitV(X.x-H.x,X.z-H.z);
-    const stay=pt(H.x+u0*1.15,H.z+u1*1.15),jump=pt(H.x+b0*1.5+u0*.35,H.z+b1*1.5+u1*.35),cut=R()<.5;
+    // Je weiter der Helfer vom Fänger weg ist, desto eher sichert dH den Passweg.
+    const closeTime=Math.hypot(DX.x-X.x,DX.z-X.z)/5.2;
+    const reach=clamp(.15+clamp(closeTime-tf,-.35,.35)+R()*1.45,.25,1.8);
+    const stay=pt(H.x+u0*1.15,H.z+u1*1.15),jump=pt(H.x+b0*reach+u0*.35,H.z+b1*reach+u1*.35),cut=reach>1;
     const fin=cut?jump:stay,oth=cut?stay:jump;let fake=false;
     if(G.level===3&&R()<.5){fake=true;setPath(dH,[[0,dH.x,dH.z],[T*.45,oth.x,oth.z],[T*.95,fin.x,fin.z]],true);}
     else setPath(dH,[[0,dH.x,dH.z],[T*(G.level===3?.55:.4),dH.x,dH.z],[T*.95,fin.x,fin.z]],true);
@@ -91,13 +94,9 @@ const FOLLOW_BUILD={
       else{goTo(H,[[1.0,away.x,away.z]]);goTo(dH,[[1.0,lerp(dH.x,away.x,.8),lerp(dH.z,away.z,.8)+.6]]);
         if(ok)later(.35,()=>{goTo(DX,[[.9,lerp(DX.x,0,.5),lerp(DX.z,0,.5)-1.2]]);layup(X,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);});});
         else later(.7,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.8);});}};
-    return{ans:cut?'drive':'shot',helper:null,fake,outcome,give:{to:X.role,t0:0,t1:Math.max(.35,tf+PASS_SET+.05)},shotDir:'away',
+    return{ans:cut?'drive':'shot',cutRead:{},helper:null,fake,outcome,give:{to:X.role,t0:0,t1:Math.max(.35,tf+PASS_SET+.05)},shotDir:'away',
       labels:{drive:['↩','Zum Korb schneiden'],shot:['→','Platz machen']},prompt:'Du hast gepasst. Wohin läufst du jetzt?',rel:[X.role,DX.role],
       camFix:{x:H.x+c0*.6,z:H.z+c1*.6,dx:c0,dz:c1},
-      lz:lzOf('give',cut?'cut':'stay',cut?'drive':'shot',true),
-      why:cut?'Nach deinem Pass hat dein Verteidiger zum Ball geschaut und ist zur Seite gesprungen. Der Weg zum Korb war frei: Schneide, und du bekommst den Ball zurück!'
-        :'Dein Verteidiger ist zwischen dir und dem Korb geblieben. Also raus und Platz machen: Dein Verteidiger geht mit, und dein Mitspieler hat Platz zum Korb.',
-      rule:cut?'Pass und geh: Schaut dein Verteidiger zum Ball, schneide zum Korb!':'Pass und raus: Bleibt dein Verteidiger zwischen dir und dem Korb, mach Platz für deinen Mitspieler!',
       notes:{drive:'Dein Verteidiger stand zwischen dir und dem Korb. Der Pass zu dir wäre abgefangen worden.',shot:'Dein Verteidiger hat zum Ball geschaut. Hinter seinem Rücken war der Weg frei, und du hättest den Ball zurückbekommen.'}};
   },
   // ---- Abwehr: Der Ball wandert weiter ----

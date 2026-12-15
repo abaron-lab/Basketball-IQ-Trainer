@@ -274,6 +274,8 @@ function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='app
   if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
 function startDecide(){markFollow=null;
   if(G.sc.driveRead)readDrive(G.sc);
+  if(G.sc.cutRead)readCut(G.sc);
+  if(guide&&!guide.practice)setFollowAnswer(G.sc,guide.original.choice);
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
   if(guide&&!guide.practice){
@@ -302,11 +304,7 @@ function resolve(choice){
   endInspection();
   const sc=G.sc;
   // Eine gleichwertige Wahl auch auf dem Taktikbrett als Lösung zeigen.
-  if(sc.driveRead?.choices.includes(choice)){
-    sc.ans=choice;
-    sc.lz=lzOf('dkick',choice==='drive'?'lay':'kickL',choice,false);
-    sc.helper=choice==='drive'?null:GUARD[choice.slice(5)].role;
-  }
+  setFollowAnswer(sc,choice);
   const ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -425,6 +423,11 @@ function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.
   else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
 function passOk(Wp,finish){
+  if(G.sc.driveRead?.reset){
+    passTo(Wp,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();finish(.8);});
+    closeOut(GUARD[Wp.role],Wp,PASS_SET+.08);
+    return;
+  }
   if(Wp.finish==='layup'){
     const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
     const t=goTo(Wp,[[du,tx,tz]],true);

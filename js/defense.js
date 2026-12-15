@@ -500,24 +500,69 @@ function readDrive(sc){
     return along>.12&&along<Math.hypot(Hd.x,Hd.z)?Math.abs(x*uz-z*ux):Infinity;
   };
   const width=Math.min(...defenders.map(lane));
-  const open=players.filter(p=>p.sel&&GUARD[p.role]&&lane(GUARD[p.role])<1.35&&
-    defenders.every(D=>Math.hypot(p.x-D.x,p.z-D.z)>1.65));
-  open.sort((a,b)=>lane(GUARD[a.role])-lane(GUARD[b.role]));
-  const pass=open.length>0&&width<=1.05;
-  const choices=open.map(p=>'pass:'+p.role);
-  if(width>=.9||!choices.length)choices.push('drive');
-  const primary=pass?choices[0]:'drive';
+  const targets=players.filter(p=>p.sel&&GUARD[p.role]).map(p=>{
+    const [dx,dz]=unitV(p.x-Hd.x,p.z-Hd.z),length=Math.hypot(p.x-Hd.x,p.z-Hd.z);
+    let room=Infinity,gap=Infinity;
+    for(const D of defenders){
+      room=Math.min(room,Math.hypot(p.x-D.x,p.z-D.z));
+      const x=D.x-Hd.x,z=D.z-Hd.z,t=x*dx+z*dz;
+      if(t>.4&&t<length-.25)gap=Math.min(gap,Math.abs(x*dz-z*dx));
+    }
+    return {p,room,gap,help:lane(GUARD[p.role]),choice:'pass:'+p.role};
+  });
+  const open=targets.filter(t=>t.room>1.65&&t.gap>.42&&t.help<1.35);
+  open.sort((a,b)=>a.help-b.help);
+  const choices=open.map(t=>t.choice);
+  if(width>=.9)choices.push('drive');
+  // Ist der direkte Weg zu und die Hilfe abgesichert, den Angriff außen neu aufbauen.
+  const reset=!choices.length;
+  if(reset){
+    const safety=t=>Math.min(t.gap/.42,t.room/1.65);
+    const best=Math.max(...targets.map(safety));
+    for(const t of targets)if(safety(t)>=best-.05)choices.push(t.choice);
+  }
   sc.driveRead.choices=choices;
-  sc.ans=primary;
-  sc.helper=pass?GUARD[open[0].role].role:null;
-  sc.rule=pass?RULE_KICK:RULE_LAY;
-  sc.why=pass?'Die Hilfe schließt den Weg zum Korb. Frei bleibt '+open[0].name+'.':
-    'Die Hilfe ist nicht rechtzeitig im Weg. Du kannst direkt zum Korb ziehen.';
+  sc.driveRead.reset=reset;
+  sc.notes={};
+  for(const t of targets)if(t.gap<=.42)sc.notes[t.choice]='Der Passweg war zugestellt. Schau auch zwischen dich und deinen Mitspieler.';
+  const primary=width>1.05?'drive':choices[0];
+  setFollowAnswer(sc,primary);
+  sc.rule=reset?'Weg zum Korb zu? Sichere den Ball mit einem Pass.':sc.ans==='drive'?RULE_LAY:RULE_KICK;
+  sc.why=reset?'Die Abwehr ist zurück. Über '+choiceName(sc.ans)+' kannst du neu aufbauen.':
+    sc.ans==='drive'?'Die Hilfe ist nicht rechtzeitig im Weg. Du kannst direkt zum Korb ziehen.':
+    'Die Hilfe schließt den Weg zum Korb. Frei bleibt '+role(sc.ans.slice(5)).name+'.';
   if(choices.length>1){
-    sc.rule='Schau auf die Lücke und auf deine freien Mitspieler.';
+    if(!reset)sc.rule='Schau auf die Lücke und auf deine freien Mitspieler.';
     sc.why='Hier gibt es mehrere gute Lösungen. '+choices.map(choiceName).join(' oder ')+'.';
   }
-  sc.lz=lzOf('dkick',pass?'kickL':'lay',primary,false);
+}
+
+// Nach dem Abspiel zählt, ob dein Verteidiger die ersten Schritte zum Korb versperrt.
+function readCut(sc){
+  const D=role('dH'),[ux,uz]=unitV(-Hd.x,-Hd.z);
+  const x=D.x-Hd.x,z=D.z-Hd.z,along=x*ux+z*uz;
+  const gap=along>0&&along<2.8?Math.abs(x*uz-z*ux):Infinity;
+  sc.cutRead.choices=gap<.8?['shot']:gap>1.05?['drive']:['drive','shot'];
+  setFollowAnswer(sc,gap<.95?'shot':'drive');
+  const cut=sc.ans==='drive';
+  sc.why=cut?'Dein Verteidiger lässt dir den Weg zum Korb. Schneide hinter ihm zum Korb und biete dich an.':
+    'Dein Verteidiger bleibt zwischen dir und dem Korb. Zieh ihn nach außen und mach Platz für deinen Mitspieler.';
+  sc.rule=cut?'Ist der Weg frei, schneide nach deinem Pass zum Korb!':'Bleibt dein Verteidiger vor dir, mach Platz!';
+  if(sc.cutRead.choices.length>1){
+    sc.why='Dein Verteidiger steht seitlich versetzt. Du kannst an ihm vorbeischneiden oder ihn nach außen ziehen.';
+    sc.rule='Schau nach dem Pass, wo dein Verteidiger steht.';
+  }
+}
+
+function setFollowAnswer(sc,choice){
+  const options=sc.driveRead||sc.cutRead;
+  if(!options?.choices.includes(choice))return;
+  sc.ans=choice;
+  if(sc.cutRead)sc.lz=lzOf('give',choice==='drive'?'cut':'stay',choice,true);
+  else{
+    sc.lz=lzOf('dkick',choice==='drive'?'lay':'kickL',choice,false);
+    sc.helper=choice==='drive'||options.reset?null:GUARD[choice.slice(5)].role;
+  }
 }
 
 // Erst Strecke gutmachen, dann vor dem Werfer mit kurzen Schritten abbremsen.

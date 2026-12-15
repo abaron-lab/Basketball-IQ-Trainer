@@ -8,4 +8,6 @@ Die Reaktionszeit ist für jeden zugeordneten Verteidiger reproduzierbar. Ballbe
 
 `python3 tools/reaction_test.py --gpu` prüft 48 Varianten mit je zwölf Startwerten pro Teamgröße und Stufe. Weitere Fälle prüfen unter anderem Ball und Spieler im Querformat, die Gleichwertung beider Lösungen, einen gedeckten Pass, den Rückweg zum Flügel, Backdoor und die Wiedergabe mit unterschiedlichen Bildraten.
 
-Die dynamische Auswahl der Hilfe gilt für die zweite Entscheidung nach dem Durchbruch. Vorgegebene Einzelübungen behalten ihre Szenarien und Lernziele.
+Die zweite Entscheidung prüft auch den Passweg. Steht ein Verteidiger näher als 42 cm an der direkten Verbindung, ist der Pass für den schnellen Abschluss zu riskant. Bei dichter Deckung und geschlossenem Weg zum Korb zählt ein Sicherungspass zur am besten erreichbaren Station. Diese Variante endet ohne automatischen Wurf. Bei zwei guten Lösungen zeigt die geführte Wiederholung die gewählte Variante.
+
+Auch bei „Pass und geh“ zählt die Position am Stopp. Die Dauer des Passes und der Rückweg des Helfers beeinflussen den Schritt zum Ball. Die freie Breite neben dem eigenen Verteidiger bestimmt, ob Schneiden oder Platzmachen passt. Der Test prüft beide Reaktionen an zwölf weiteren Startwerten sowie gezielt versetzte Verteidiger. Vorgegebene Einzelübungen behalten ihre Szenarien und Lernziele.

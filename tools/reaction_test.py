@@ -67,16 +67,38 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           $('guideSkip').click();
         }
       }
-      for(const choice of ['drive','pass:C','pass:RW']){
-        const [a,fake,options]=driveCase(4,5,3);
-        check(options.includes('drive')&&options.includes('pass:C'),'Grenzfall');
-        const ok=choice!=='pass:RW';
+      driveCase(4,5,3);
+      check(!G.sc.driveRead.choices.includes('pass:C')&&G.sc.notes['pass:C'],'Passweg durch dC');
+      for(const choice of ['drive','pass:RW','pass:C']){
+        const [a,fake,options]=driveCase(12,5,3);
+        check(options.includes('drive')&&options.includes('pass:RW'),'Grenzfall');
+        const ok=choice!=='pass:C';
         resolve(choice);resolve(choice);
         check(G.results.length===1&&G.results[0].ok===ok&&(G.score>0)===ok,'Wertung '+choice);
         __ffUntil(()=>G.phase==='feedback',20,1/30);
         check(G.phase==='feedback'&&!!G.quiz!==ok,'Feedback '+choice);
-        if(ok)check(G.sc.ans===choice,'Taktikbrett');
+        if(ok){
+          check(G.sc.ans===choice,'Taktikbrett');
+          $('replayBtn').click();__ffUntil(()=>G.phase==='decide',10,1/30);
+          check(G.sc.ans===choice,'Alternative vormachen');
+          $('guideSkip').click();
+        }
       }
+      const actions=new Set();
+      for(let seed=1;seed<=12;seed++){
+        auditStart({mode:5,level:3,seed,play:'top',variant:'helpL'});
+        G.sc.chainWanted=true;__ffUntil(()=>G.phase==='decide');resolve(G.sc.ans);
+        __ffUntil(()=>G.phase==='decide');
+        const sc=G.sc;
+        check(sc.cutRead.choices.includes(sc.ans),'Pass und geh');
+        actions.add(sc.ans);
+        const D=role('dH'),[ux,uz]=unitV(-Hd.x,-Hd.z);
+        D.x=Hd.x+ux;D.z=Hd.z+uz;readCut(sc);
+        check(sc.ans==='shot','Verteidiger vor dir');
+        D.x+=uz*1.3;D.z-=ux*1.3;readCut(sc);
+        check(sc.ans==='drive','Verteidiger seitlich');
+      }
+      check(actions.size===2,'Beide Reaktionen auf den Pass erwartet');
       auditStart({mode:5,level:2,seed:12,play:'backdoor',variant:'cut'});
       __ffUntil(()=>G.phase==='decide');
       resolve('pass:W');
