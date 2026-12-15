@@ -205,6 +205,22 @@ function applyFit(){const{f,px,py}=fit;const Fw=2*Math.max(px,W-px),Fh=2*Math.ma
 function updCam(dt,snap){
   if(!Hd||!G.sc)return;const sc=G.sc,cf=sc.camFix;
   if(camMode&&(G.phase==='outcome'||G.phase==='feedback')){const m=camMode;m.t+=dt;
+    // Erst nach dem Treffer und der Landung vom Korb zum Werfer schneiden.
+    // Ein Schwenk quer über das Halbfeld wäre im kurzen Jubel zu schnell.
+    if(m.celebration&&!m.snap)return;
+    if(m.celebration||(shooter?.act?.gesture&&shooter.act.t>=shooter.act.dl&&
+        shooter.rig.A?.[shooter.act.gesture]&&!replayAngle&&!guide)){
+      const S=shooter,range=3.15;
+      // Leicht seitlich, damit Korbstütze und fallender Ball die Hände freilassen.
+      const a=S.ang+(S.x>0?-.44:.44);
+      const pos=[S.x+range*Math.sin(a),1.53,S.z-range*Math.cos(a)];
+      camPos={p:pos,l:[S.x,1.39,S.z]};
+      m.celebration=true;m.snap=false;S.rig.root.visible=true;
+      cam.clearViewOffset();cam.aspect=W/H;
+      cam.fov=2*Math.atan(Math.max(.99,.88/cam.aspect)/range)*180/Math.PI;
+      cam.updateProjectionMatrix();cam.position.copy(V(...pos));cam.lookAt(V(...camPos.l));
+      return;
+    }
     // Hochformat: Blick folgt dem Ball (am Anfang ganz, zum Korb hin weniger), damit er schon beim Abwurf im Bild ist
     const fl=ball.fl,u=fl&&fl.shot?clamp(fl.t/fl.d,0,1):1,w=m.track?(fl&&fl.shot?.85-.5*u:.35):.15;
     const L=m.look,push=Math.min(.12,m.t*.05);
@@ -350,13 +366,22 @@ function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.he
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
 function act(p,k,d,o){if(p)p.act=Object.assign({k,t:0,d},o||{});if(p&&k==='catch')sfx.catch(p);if(p&&k==='pass'&&!o?.soundAtRelease)sfx.pass(p);}
 let shooter=null;
+function madeThree(){
+  return shooter&&(Math.abs(shooter.x)>TC||Math.hypot(shooter.x,shooter.z)>R3);
+}
 function score(after,legacy=!cordNet){
   if(G.match&&!guide)matchBasket();
   hallReaction('off');sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
   if(G.phase==='outcome'&&!G.replay&&G.streak>=3)G.wave=gclock;
+  // Den Abschluss auch nach Ende des Wurfclips kennen. Nur score() löst den Jubel aus.
+  const gesture=shooter?.layupAttempt?'flex':madeThree()?
+    ((G.match?.count??G.round??0)%2?'threeUp':'threeWide'):null;
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t):0;
-      if(rest>0)later(rest,()=>{if(p.act===A||!p.act)act(p,'cheer',2.2,{dl:.05});});else act(p,'cheer',2.2,{dl:p===shooter?.15:.25+Math.random()*.4});}
+      const special=p===shooter?gesture:null;
+      const celebrate=dl=>act(p,'cheer',2.2,{dl,gesture:special});
+      if(rest>0)later(rest,()=>{if(p.act===A||!p.act)celebrate(.05);});
+      else celebrate(p===shooter?.15:.25+Math.random()*.4);}
     else if(Math.random()<.7)act(p,'sad',2.4);});
   if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
@@ -400,7 +425,7 @@ function jumpShot(ok,finish){
   },plan.bank,plan);
 }
 function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
-  S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
+  S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;S.layupAttempt=false;
   later(.24,()=>{
     // Bei anderer Bildrate fällt die Freigabe auf eine andere Handpose.
     if(plan){
@@ -419,7 +444,7 @@ function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
 function layShot(S,after,plan=null){
-  S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
+  S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;S.layupAttempt=true;rimCam(S);
   const make=plan?.make??true;
   const release=()=>{
     if(plan){

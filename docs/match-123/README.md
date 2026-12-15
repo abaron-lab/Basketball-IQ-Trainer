@@ -13,7 +13,7 @@ Im Hauptmenü öffnet **Ballbesitz & Match** die neuen Spielarten. **Spielen** s
 
 ## Was passiert auf dem Feld?
 
-- Im Aufbau ist einer der Flügel frei. Nach dem Pass entscheidet die Stellung des eigenen Verteidigers, ob ein Schnitt zum Korb oder Platzmachen sinnvoll ist. Der Rückpass kommt in den Lauf. Die Hilfe bestimmt die Wahl zwischen Korbleger, Abspiel und Ballsicherung.
+- Der Angriff beginnt über die Mitte, über den Flügel mit Pass zurück zum Aufbau oder mit einem Seitenwechsel über den Aufbau. In Clutch Time bleibt der Start über die Mitte fest. Nach dem Pass entscheidet die Stellung des eigenen Verteidigers, ob ein Schnitt zum Korb oder Platzmachen sinnvoll ist. Der Rückpass kommt in den Lauf. Die Hilfe bestimmt die Wahl zwischen Korbleger, Abspiel und Ballsicherung.
 - In der Abwehr beginnt die Sequenz einen Pass vom Ball entfernt. Nach jeder richtigen Position läuft die eigene Figur dorthin, während der Gegner weiterspielt. Zwei weitere Pässe können die Aufgabe zwischen Passweg und Hilfe wechseln lassen. Fehler können den Ballbesitz vorzeitig beenden.
 - Treffer zählen nach der eingezeichneten Zweier- und Dreierlinie. Die taktische Wahl wird getrennt gewertet. Ballverlust, erfolgreicher Stopp und Treffer wechseln den Angriff. Bei Fehlwürfen wird der Rebound anhand des nächsten Spielers zum freien Ball bei der Auswertung zugeteilt. Beim Offensivrebound oder einer Ballsicherung beginnt dieselbe Mannschaft den nächsten Aufbau. Der Rebound wird nicht separat ausgespielt.
 - Die Uhr misst Bewegungen in Spielzeit und Entscheidungen in Echtzeit. Pause, App-Wechsel, Auswertung und Replay kosten keine Zeit. Ein vor Ablauf der Uhr losgelassener Wurf darf noch zählen. Bei Gleichstand endet das Spiel unentschieden.

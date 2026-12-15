@@ -25,6 +25,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         startMatch(format);
         const m=G.match;
         m.seed=seed;m.count=0;beginPossession();
+        if(!def)check(G.sc.play===['top','wing','swing'][seed%3],'Auftakt');
         const choices=[];
         for(let i=0;i<3;i++){
           until('decide');
@@ -44,7 +45,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         for(let i=0;i<3;i++){
           reviewDecision(i);playGuide();until('decide');
           check(G.sc.ans===choices[i],'Replay '+i+' '+G.sc.ans+' '+choices[i]);
-          if(i<2&&seed===12){
+          if(i<2&&[1,2,12].includes(seed)){
             const next=$('orbitControls').lastElementChild;
             next.click();next.click();until('feedbackDemo');
             check(guide.continuation===m.steps[i+1],'Anschluss');
@@ -67,7 +68,8 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             print(mode,defense,page.evaluate('([m,d])=>[1,2,6,12].map(s=>runMatch(m,d,s))',[mode,defense]),flush=True)
     print(page.evaluate('''()=>{
       for(const level of [1,3])for(const def of [true,false]){
-        runMatch(4,def,6,'training',level);
+        for(const seed of [1,2,6])runMatch(4,def,seed,'training',level);
+        if(!def)for(const seed of [1,2])runMatch(5,def,seed,'training',level);
         runMatch(5,def,12,'training',level);
       }
       const results=[];
@@ -122,7 +124,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
       until('decide');resolve('spot:'+G.sc.spots.find(s=>'spot:'+s.id!==G.sc.ans).id);until('feedback');
       check(G.match.them>0&&!G.match.nextDef,'Gegenkorb');
       nextPossession();until('decide');
-      resolve(G.sc.ans==='pass:RW'?'pass:LW':'pass:RW');until('feedback');
+      resolve('drive');until('feedback');
       check(G.match.nextDef&&G.match.result==='Ballverlust','Ballverlust');
       toMenu();
       check(JSON.stringify(saved)===JSON.stringify([G.pos,G.noLimit,G.win])&&results===JSON.stringify(G.results),'Kurztraining verändert');

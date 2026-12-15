@@ -20,12 +20,12 @@ window.auditStart=({mode,level,play,variant,seed})=>{
   G.sc.chainWanted=false;
   beginApproach();
 };
-window.auditRun=(spec,dt=.05)=>{
+window.auditRun=(spec,dt=.05,firstFrames=null)=>{
   auditStart(spec);
   const out={...spec,hall:clubHallVisible?'club':'arena',viewport:[W,H],answer:G.sc.ans,
     closest:{m:99},slide:{m:0},catchGap:{m:0},catches:0,offscreen:[],frames:0};
   const v=new T3.Vector3(),anchors=new Map();
-  for(let n=0;n<800;n++){
+  for(let n=0;n<(firstFrames??Math.ceil(40/dt));n++){
     if(G.phase==='decide'){
       cam.updateMatrixWorld();
       out.stop=n;
@@ -68,6 +68,7 @@ window.auditRun=(spec,dt=.05)=>{
     }
     if(G.phase==='feedback'&&out.stop)return out;
   }
+  if(firstFrames!==null)return out;
   throw Error('Zeitlimit '+JSON.stringify(spec));
 };
 
