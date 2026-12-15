@@ -57,7 +57,7 @@ async def run(a):
         pg = await b.new_page(viewport={'width': w, 'height': h})
         pg.set_default_timeout(120000)  # Klicks usw.: SwiftShader rendert im Hintergrund weiter, unter Last reichen 30 s nicht
         await pg.route('**/three.min.js', lambda r: r.fulfill(body=three, content_type='application/javascript'))
-        await pg.route('**/config.js', lambda r: r.abort())  # Test schreibt nicht in die echte Online-Rangliste
+        await pg.route('**/config.js', lambda r: r.fulfill(body='window.ONLINE_CONFIG=null', content_type='application/javascript'))  # Test schreibt nicht in die echte Online-Rangliste
         # Liegt neben three.min.js auch package/examples/jsm, kommen GLTFLoader usw. von dort statt von jsDelivr (wie motion_test.py)
         jsm = pathlib.Path(a.three).resolve().parent.parent / 'examples' / 'jsm'
         if jsm.exists():

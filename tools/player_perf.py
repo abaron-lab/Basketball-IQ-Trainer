@@ -5,12 +5,14 @@ import functools
 import http.server
 import json
 import statistics
+import sys
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser import launch_kw
+from smoke_test import Server
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
@@ -18,6 +20,7 @@ parser.add_argument('--base',default='7a5e1b8d7c1e41930461b29b40baab030af5a2b0')
 parser.add_argument('--three',type=Path,required=True,help='Entpacktes Paket three@0.149.0')
 parser.add_argument('--chrome')
 parser.add_argument('--runs',type=int,default=3)
+parser.add_argument('--possession',action='store_true',help='Zusätzlich vollständige Angriffe im neuen Stand messen')
 args=parser.parse_args()
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -26,16 +29,17 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def serve(path):
-    with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(path))) as server:
+    with Server(('127.0.0.1',0),functools.partial(Quiet,directory=str(path))) as server:
         t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
         try:
             yield f'http://127.0.0.1:{server.server_port}'
         finally:
             server.shutdown();t.join()
 
-def measure(browser,url):
+def measure(browser,url,possession=False):
     with browser.new_context(viewport=dict(width=390,height=844),device_scale_factor=2,service_workers='block') as ctx:
         page=ctx.new_page()
+        page.on('pageerror',lambda e: print(e,flush=True,file=sys.stderr))
         page.route('**/config.js',lambda route:route.abort())
         def local_three(r):
             path=args.three/r.request.url.split('three@0.149.0/')[1]
@@ -55,10 +59,16 @@ def measure(browser,url):
             raise RuntimeError(f'Hardware-GPU nicht nachweisbar ({gpu})')
         if page.locator('#welcome').is_visible():page.click('#wSkip')
         page.click('#age .lvb[data-age="U12"]')
-        page.evaluate("window.__bag=[['top','sag']];G.noLimit=true;G.rounds=1")
-        page.click('#startBtn')
-        page.wait_for_function("__G.phase==='decide'")
-        page.click('#bottom [data-c="shot"]')
+        if possession:
+            page.evaluate("G.level=2;G.mode=5;startMatch('training');G.match.seed=12;G.match.count=0;beginPossession()")
+            for _ in range(3):
+                page.wait_for_function("__G.phase==='decide'")
+                page.evaluate('resolve(G.sc.ans)')
+        else:
+            page.evaluate("window.__bag=[['top','sag']];G.noLimit=true;G.rounds=1")
+            page.click('#startBtn')
+            page.wait_for_function("__G.phase==='decide'")
+            page.click('#bottom [data-c="shot"]')
         page.wait_for_function("__G.phase==='feedback'",timeout=90000)
         data=page.evaluate("""()=>({gpuRatio:renderer.getPixelRatio(),loadMs:readyMs,
           heapBytes:performance.memory?.usedJSHeapSize,webgl:{...renderer.info.memory},frames:framesByPhase})""")
@@ -83,6 +93,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 order=[('vorher',old),('nachher',new)]
                 for label,url in (order if run%2==0 else reversed(order)):
                     results[label].append(measure(browser,url))
+            if args.possession:
+                results['ballbesitz']=[measure(browser,new,True) for _ in range(args.runs)]
             print(json.dumps(results,indent=2))
             for phase in ('approach','cinema'):
                 def median(label):

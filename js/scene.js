@@ -27,8 +27,8 @@ const cam=new T3.PerspectiveCamera(50,1,.1,200);
 let W=innerWidth,H=cv.clientHeight||innerHeight,VH=Math.min(H,innerHeight||H);
 
 // Licht
-scene.add(new T3.HemisphereLight(0xbfcfe0,0x463226,.48));
-const sun=new T3.DirectionalLight(0xffebd2,1.38);
+scene.add(new T3.HemisphereLight(0xc9d8ed,0x624633,.55));
+const sun=new T3.DirectionalLight(0xffeddb,1.25);
 sun.position.copy(V(-10,16,-15));sun.target.position.copy(V(0,0,-9));scene.add(sun,sun.target);
 sun.castShadow=!LITE&&!COMIC; // Comic: keine Schattenkarte, die weichen Flecken unter den Füßen reichen
 sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
@@ -48,6 +48,15 @@ function courtTexture(featured=false){
   const x0=X(-HW),x1=X(HW),y0=Y(BASE),y1=Y(-26.425),pw=.19*PPM;
   for(let x=x0;x<x1;x+=pw){let y=y0+r()*-60;while(y<y1){const len=(1.4+r()*2.6)*PPM;const yy=Math.max(y,y0),hh=Math.min(y+len,y1)-yy;
     if(hh>0){g.fillStyle=`hsl(${28+r()*5},${52+r()*10}%,${57+r()*9}%)`;g.fillRect(x,yy,pw-1,hh-1);}y+=len;}}
+  // Feine Maserung unter dem Lack und den Linien, unabhängig vom Spielzug.
+  if(featured){
+    const grain=mulberry(122);
+    g.fillStyle='rgba(104,54,24,.065)';
+    for(let i=0;i<6200;i++){
+      const x=x0+grain()*(x1-x0),y=y0+grain()*(y1-y0);
+      g.fillRect(x,y,1,Math.min(y1-y,8+grain()*65));
+    }
+  }
   const sh=g.createLinearGradient(0,y0,0,y1);sh.addColorStop(0,'rgba(255,240,220,.10)');sh.addColorStop(.5,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(255,240,220,.08)');g.fillStyle=sh;g.fillRect(x0,y0,x1-x0,y1-y0);
   if(featured){
     // Warmes Parkett im Licht der Oberlichter, mit kühlem Rand außerhalb des Felds.
@@ -89,6 +98,22 @@ const trainingFloor=courtTexture(true);
 let comparisonFloor;
 // ?look=stil: matterer Boden, sonst spiegelt sich ein Hallenlicht als großer weißer Fleck mitten im Bild (Bloom)
 const floorMaterial=new T3.MeshStandardMaterial({map:trainingFloor,roughness:STIL?.48:.26,metalness:.05,envMapIntensity:1.1});
+// Spiegelbild zweier diffuser Deckenlichtreihen auf der Bodenebene.
+// Die weißen Markierungen und die Zone bleiben von den Glanzlichtern frei.
+const gloss={value:LITE?0:MOBILE?.045:.077};
+if(!LITE)floorMaterial.onBeforeCompile=shader=>{
+  shader.uniforms.gloss=gloss;
+  shader.vertexShader='varying vec3 floorPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nfloorPoint=(modelMatrix*vec4(position,1.)).xyz;');
+  shader.fragmentShader='varying vec3 floorPoint; uniform float gloss;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec3 ray=floorPoint-cameraPosition;
+    vec2 ceiling=floorPoint.xz+ray.xz*(7./max(.5,-ray.y));
+    vec2 delta=vec2(abs(ceiling.x)-4.,mod(ceiling.y+2.5,5.)-2.5);
+    float wood=smoothstep(.04,.25,diffuseColor.r-diffuseColor.b);
+    diffuseColor.rgb+=vec3(1.,.92,.76)*gloss*wood*exp(-dot(delta*vec2(.55,1.4),delta));
+  `);
+};
 {const m=new T3.Mesh(new T3.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN),floorMaterial);
   m.rotation.x=-Math.PI/2;m.position.copy(V((XMIN+XMAX)/2,0,(ZMIN+ZMAX)/2));m.receiveShadow=true;scene.add(m);
   const f=new T3.Mesh(new T3.PlaneGeometry(90,110),new T3.MeshStandardMaterial({color:0x10141f,roughness:.9}));f.rotation.x=-Math.PI/2;f.position.copy(V(0,-.04,-10));f.receiveShadow=true;scene.add(f);}
@@ -112,7 +137,7 @@ function setClubHall(show){
   if(clubHall)clubHall.visible=clubHallVisible;
   signs.forEach(({m,f})=>{m.visible=fanVisible(f);});
   flashes.forEach(({sp,fan})=>{if(sp.visible&&!fanVisible(fan))sp.visible=false;});
-  updFans(gclock,G.excite);
+  fanTime=-Infinity;updFans(gclock,G.excite);
 }
 
 function venueStatus(message){
@@ -218,6 +243,73 @@ function makeCrowd(people,parent,random=Math.random){
   parent.add(body,arms,head);
   return {people,body,arms,head};
 }
+// Zwei Bänke außerhalb der Seitenlinien. Eine Instanzgruppe für alle Glieder,
+// eine für die Sitzflächen. Die Darstellung kennt keine Spielerkollisionen.
+let hallDetail=LITE?0:MOBILE?1:2, hallEvent=null, fanTime=-Infinity;
+function hallReaction(winner){
+  hallEvent={winner,at:gclock};
+  if(winner==='def'&&HTEAM==='off'){
+    G.excite=Math.max(G.excite,.38);
+    sfx.ooh();
+    for(const p of players)if(p.team==='off'&&!p.act)act(p,'sad',1.1);
+  }
+  for(const p of players)p.rig.expression?.(p.team===winner?1:-1);
+}
+function makeBenches(){
+  const seats=new T3.InstancedMesh(new T3.BoxGeometry(1,1,1),fanMat,6);
+  const people=new T3.InstancedMesh(new T3.SphereGeometry(1,8,6),fanMat,150);
+  people.frustumCulled=seats.frustumCulled=false;
+  scene.add(seats,people);
+  const obj=new T3.Object3D(),color=new T3.Color();
+  let n=0,paint=true;
+  function part(x,y,z,w,h,d,c,angle=0){
+    obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.z=angle;obj.updateMatrix();
+    people.setMatrixAt(n,obj.matrix);
+    if(paint)people.setColorAt(n,color.set(c).multiplyScalar(.69));
+    n++;
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      obj.position.set(side*8.92,i?.21:.44,2.4+(i?i*2-3:0));
+      obj.scale.set(.44,i?.42:.08,i?.10:2.9);obj.updateMatrix();
+      const j=(side+1)*1.5+i;
+      seats.setMatrixAt(j,obj.matrix);seats.setColorAt(j,color.set(i?0x344259:0xb28057));
+    }
+  }
+  function update(t){
+    n=0;
+    for(const side of [-1,1])for(let i=0;i<5;i++){
+      const coach=i===4,z=coach?4.5:1.32+i*.72,x=side*(coach?8.42:8.92);
+      const age=hallEvent?t-hallEvent.at-.09-.05*((i*3)%5):-1;
+      const pulse=age>0&&age<1.3?Math.sin(Math.PI*Math.sqrt(age/1.3)):0;
+      const win=hallEvent&&(hallEvent.winner===HTEAM)===(side<0);
+      const raise=win?pulse:0,lean=win?0:pulse;
+      const skin=SKINC[(i+side+2)%SKINC.length],shirt=coach?0x314453:side<0?0xc0ccd6:0x293751;
+      const hip=coach?.91:.58,shoulder=hip+.43-.07*lean+.035*raise;
+      const sx=x-side*(coach?.025:.09+.08*lean);
+      part((x+sx)/2,(hip+shoulder)/2,z,.165,.33,.222,shirt,side*(coach?.06:.22+.18*lean));
+      part(sx,shoulder+.065,z,.078,.115,.08,skin);
+      part(sx-side*.04,shoulder+.20,z,.115,.143,.12,skin);
+      part(sx-side*.02,shoulder+.27,z,.12,.086,.128,i%2?0x39271f:0x171820);
+      part(x,hip,z,.17,.13,.20,CLUB_NAVY);
+      for(const s of [-1,1]){
+        const leg=z+s*.105,kx=x-side*(coach?.04:.36);
+        part((x+kx)/2,coach?.69:hip,leg,.092,coach?.28:.25,.091,CLUB_NAVY,coach?-.08*side:Math.PI/2);
+        part(kx,.31,leg,.07,.26,.067,coach?CLUB_NAVY:skin);
+        part(kx-side*.055,.064,leg,.144,.064,.084,0x8996a3);
+        const arm=z+s*.235,a=.32+raise*(coach&&s<0?.45:2.32)+lean*.28;
+        const ex=sx-side*.29*Math.sin(a),ey=shoulder-.29*Math.cos(a);
+        part((sx+ex)/2,(shoulder+ey)/2,arm,.066,.186,.067,shirt,-side*a);
+        const b=a+.83+lean*.52;
+        part(ex-side*.144*Math.sin(b),ey-.144*Math.cos(b),arm,.053,.18,.055,skin,-side*b);
+      }
+    }
+    people.count=n;people.instanceMatrix.needsUpdate=true;paint=false;
+  }
+  update(0);
+  return update;
+}
+const updateBenches=makeBenches();
 const arenaCrowd=makeCrowd(fans,scene);
 // Schilder im Publikum
 const signs=[];
@@ -245,8 +337,13 @@ function updateCrowd({people,body,arms,head},t,ex,w){
   body.instanceMatrix.needsUpdate=true;head.instanceMatrix.needsUpdate=true;arms.instanceMatrix.needsUpdate=true;
 }
 function updFans(t,ex){
+  if(t>=fanTime&&t-fanTime<1/[8,16,30][hallDetail])return;
+  fanTime=t;
+  updateBenches(t);
+  if(hallEvent&&hallEvent.winner!==HTEAM)ex*=.53;
   const wv=t-G.wave,w=wv>=0&&wv<3.4?-3.3+wv*2.2:Infinity;
-  updateCrowd(arenaCrowd,t,ex,w);
+  if(!clubHallVisible||arenaCrowd.body.visible)updateCrowd(arenaCrowd,t,ex,w);
+  arenaCrowd.body.visible=arenaCrowd.arms.visible=arenaCrowd.head.visible=!clubHallVisible;
   if(clubHallVisible&&clubCrowd)updateCrowd(clubCrowd,t,ex,w);
   signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});
 }
@@ -264,8 +361,8 @@ const vbTex=canvasTex(1024,440,()=>{});
 function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.width,h=c.height;
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0a1636');gr.addColorStop(1,'#050a1c');g.fillStyle=gr;g.fillRect(0,0,w,h);
   g.textAlign='center';g.fillStyle='#ff8a3d';g.font='900 64px Arial,sans-serif';g.fillText('BASKETBALL IQ TRAINER',w/2,92);
-  g.fillStyle='#fff';g.font='900 150px Arial,sans-serif';g.fillText(String(G.score),w/2,268);
-  g.fillStyle='#9fb6ff';g.font='900 46px Arial,sans-serif';g.fillText(G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,370);
+  g.fillStyle='#fff';g.font='900 150px Arial,sans-serif';g.fillText(G.match?matchScore():String(G.score),w/2,268);
+  g.fillStyle='#9fb6ff';g.font='900 46px Arial,sans-serif';g.fillText(G.match?matchStatus():G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,370);
   vbTex.needsUpdate=true;}
 {const fr=new T3.Mesh(new T3.BoxGeometry(9.4,4.3,.3),new T3.MeshStandardMaterial({color:0x111111,roughness:.5}));fr.position.copy(V(0,10.5,14.6));arenaDecor.add(fr);
   const sc=new T3.Mesh(new T3.PlaneGeometry(9,3.9),new T3.MeshBasicMaterial({map:vbTex,toneMapped:false}));sc.position.copy(V(0,10.5,14.44));arenaDecor.add(sc);}
@@ -296,7 +393,7 @@ const flashes=[];
 let flashT=0,showT=0;
 function camFlash(){flashT=1.6;showT=2.2;}
 function updHall(dt,rdt){
-  if(flashT>0){
+  if(flashT>0&&hallDetail===2){
     flashT-=dt;
     const fl=Math.random()<.55&&flashes.find(q=>!q.sp.visible);
     const people=clubHallVisible?clubCrowd?.people||[]:fans;
@@ -306,8 +403,9 @@ function updHall(dt,rdt){
       fl.sp.position.copy(V(f.x,f.y+1.1,f.z));fl.sp.visible=true;fl.t=.07;
     }
   }
+  if(hallDetail<2)flashT=0;
   flashes.forEach(q=>{if(q.sp.visible){q.t-=rdt;if(q.t<=0)q.sp.visible=false;}});
-  showT=Math.max(0,showT-dt);const on=Math.min(1,showT*1.5);
+  showT=Math.max(0,showT-dt);const on=hallDetail*.25*Math.min(1,showT*1.5);
   beams.forEach(b=>{b.m.material.opacity=.045+on*.11;b.m.material.color.setHSL(.11-on*.04*Math.sin(gclock*3+b.ph),.9,.5+.25*(1-on));
     b.m.rotation.z=on*.35*Math.sin(gclock*2.4+b.ph);b.m.rotation.x=on*.25*Math.cos(gclock*2+b.ph);});
   spots.forEach((s,i)=>s.intensity=.55+on*.5*(.5+.5*Math.sin(gclock*8+i*2)));}
@@ -320,7 +418,13 @@ const NR=6,NS=20,netGeo=new T3.BufferGeometry();
   netGeo.setAttribute('position',new T3.BufferAttribute(pos,3));netGeo.setAttribute('uv',new T3.BufferAttribute(uv,2));netGeo.setIndex(idx);}
 const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0};
 function netKick(vx,vz){if(cordNet){cordNet.kick(vx,-vz,.11);return;}NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
-function rimHit(){NET.rim=1;if(cordNet){cordNet.kick(rand(-.55,.55),rand(-.4,.4),.15);return;}NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
+function rimHit(){NET.rim=1;if(cordNet){
+    // Die Richtung des Abprallers bestimmt die Bewegung des Netzes im Replay.
+    const v=ball.fl?.motion||ball.free;
+    if(v)cordNet.kick(clamp(v.vx*.12,-.55,.55),clamp(-v.vz*.12,-.4,.4),.15);
+    else cordNet.kick(0,0,.15);
+    return;
+  }NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
 function updNet(dt,t){const N=NET;
   if(cordNet){
     N.rim=Math.max(0,N.rim-dt*2.2);

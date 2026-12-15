@@ -80,6 +80,7 @@
     <button type="button" class="pill hidden" id="kickSwitch"></button>
     <button type="button" class="pill hidden" id="hallContinue">Weiter</button>
     <div id="hudActions">
+      <button class="ibtn hidden" id="matchPause" aria-label="Spiel pausieren">Ⅱ</button>
       <button class="ibtn" id="voiceBtn" title="Sprache an/aus" aria-label="Sprache an/aus"><svg class="i"><use href="#i-voice"/></svg></button>
       <button class="ibtn" id="muteBtn" title="Ton an/aus" aria-label="Ton an/aus"><svg class="i"><use href="#i-sound"/></svg></button>
       <button class="ibtn" id="quitBtn" title="Hauptmenü" aria-label="Hauptmenü"><svg class="i"><use href="#i-home"/></svg></button>
@@ -89,6 +90,12 @@
 </div>
 <div id="flash"></div>
 
+<div id="guideBar" hidden>
+  <span id="guideLabel" aria-live="polite"></span>
+  <button id="guidePause">Pause</button>
+  <button id="guideRetry">Selbst spielen</button>
+  <button id="guideSkip">Überspringen</button>
+</div>
 <div id="bottom" class="hidden">
   <div id="prompt"><div class="a">Was machst du?</div><div class="b" id="promptB">Tippe auf einen Mitspieler, um zu passen</div></div>
   <div id="timer"><div id="timerFill"></div></div>
@@ -159,12 +166,42 @@
     </div>
     <div class="foot mfoot">
       <button class="btn big" id="startBtn"><svg class="i fill"><use href="#i-play"/></svg>SPIELEN</button>
+      <button type="button" class="btn sec" id="matchOpen">Ballbesitz &amp; Match</button>
       <div class="best" id="bestTxt"></div>
       <button type="button" class="btn sec hidden" id="installBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-device"/></svg>App installieren</button>
     </div>
   </div>
 </div>
 
+<dialog class="card possession" id="matchSetup" aria-labelledby="matchTitle">
+  <div class="body">
+    <h2 id="matchTitle">Ballbesitz &amp; Match</h2>
+    <p>Triff mehrere Entscheidungen am Stück. Danach kannst du jede einzeln ansehen.</p>
+    <label><input id="startDefense" type="checkbox"> In der Abwehr starten</label>
+    <button class="btn sec" data-format="training">Training · mit Tipps</button>
+    <button class="btn sec" data-format="challenge">Challenge · auf Zeit</button>
+    <button class="btn" data-format="match">Match · 60 Sekunden</button>
+    <button class="btn" data-format="clutch">Clutch Time · 0 : 2 · 12 s</button>
+    <p>Clutch Time beginnt immer mit demselben Angriff.</p>
+    <button class="btn sec" id="matchBack">Zurück</button>
+  </div>
+</dialog>
+<dialog class="card possession" id="matchEnd" aria-label="Spielende">
+  <div class="body">
+    <h2>Spielzeit vorbei</h2>
+    <p id="matchEndText"></p>
+    <button class="btn" id="matchAgain">Neu starten</button>
+    <button class="btn sec" id="matchExit">Hauptmenü</button>
+  </div>
+</dialog>
+<dialog class="card possession" id="matchBreak" aria-label="Spielpause">
+  <div class="body">
+    <h2>Pause</h2>
+    <button class="btn" id="matchResume">Weiterspielen</button>
+    <button class="btn sec" id="matchRestart">Neu starten</button>
+    <button class="btn sec" id="matchQuit">Hauptmenü</button>
+  </div>
+</dialog>
 <dialog class="card" id="kickCompare" aria-labelledby="kickTitle">
   <div class="body info">
     <div class="bhead"><h2 id="kickTitle">Durchbruch &amp; Kick-out</h2><form method="dialog"><button class="rbtn" aria-label="Schließen">×</button></form></div>
@@ -257,6 +294,8 @@
         <div class="gloss">
           <div class="gl"><b>Backdoor-Cut <small>hinten rum</small></b><p>Stellt dein Verteidiger den Passweg zu, lauf hinter seinem Rücken zum Korb.</p></div>
           <div class="gl"><b>Box-out <small>Ausblocken</small></b><p>Nach dem Wurf stellst du dich zwischen deinen Gegenspieler und den Korb.</p></div>
+          <div class="gl"><b>Challenge <small>auf Zeit</small></b><p>Mehrere Entscheidungen am Stück, ohne Tipps. Für jede Entscheidung hast du nur kurz Zeit.</p></div>
+          <div class="gl"><b>Clutch Time <small>die letzten Sekunden</small></b><p>Nur noch 12 Sekunden, dein Team liegt 0 zu 2 hinten. Jetzt zählt jede Entscheidung.</p></div>
           <div class="gl"><b>Close-out <small>hinlaufen und abstoppen</small></b><p>Bekommt dein Gegenspieler den Ball, lauf zu ihm, stopp eine Armlänge vor ihm und nimm die Hände hoch.</p></div>
           <div class="gl"><b>Cut <small>Schnitt</small></b><p>Ein schneller Lauf ohne Ball zum Korb oder zum Ball.</p></div>
           <div class="gl"><b>Deny <small>Passweg zu</small></b><p>Eine Hand in den Passweg, damit dein Gegenspieler den Ball nicht bekommt.</p></div>
@@ -266,6 +305,7 @@
           <div class="gl"><b>Flash-Cut <small>zum Ball laufen</small></b><p>Schnell in die freie Lücke zum Ball laufen und die Hände zeigen.</p></div>
           <div class="gl"><b>Help <small>Aushelfen</small></b><p>Zieht ein Angreifer zum Korb, stellt sich ein zweiter Verteidiger in den Weg. Die Helpside ist die Seite ohne Ball.</p></div>
           <div class="gl"><b>Kick-out <small>Pass nach außen</small></b><p>Hilft ein Verteidiger beim Durchbruch aus, passt du raus. Wer hilft, lässt jemanden frei.</p></div>
+          <div class="gl"><b>Match <small>Spiel</small></b><p>Ein Spiel über 60 Sekunden mit Spielstand und Uhr, Angriff und Abwehr im Wechsel.</p></div>
           <div class="gl"><b>Outlet-Pass <small>erster Pass</small></b><p>Der kurze Pass nach dem Rebound, meist zum Aufbau.</p></div>
           <div class="gl"><b>Rebound <small>auch auf Deutsch so</small></b><p>Den Ball holen, wenn ein Wurf danebengeht.</p></div>
           <div class="gl"><b>Rim Run <small>Sprint zum Korb</small></b><p>Nach dem Ballgewinn auf dem kürzesten Weg zum Korb laufen.</p></div>
@@ -289,13 +329,14 @@
       <div class="pts" id="fbPts"></div>
     </div>
     <div class="body">
+      <div id="matchReview" class="hidden"><strong id="matchResult"></strong><div id="matchSteps"></div></div>
       <div id="fbAns" class="swap"></div>
       <div class="fbgrid">
         <div class="mapbox"><canvas id="mini" width="640" height="480"></canvas></div>
         <div class="lgwrap"><button class="lgbtn" id="lgBtn">Was bedeuten die Farben?</button><div class="legend" id="lgd"><span><i style="background:#ffd23d"></i>Du</span><span><i id="lgOc"></i><b id="lgO">Mitspieler</b></span><span><i id="lgDc"></i><b id="lgD">Verteidiger</b></span><span class="lnl"><span class="ln"></span>beste Lösung</span></div></div>
         <div class="fbtext">
           <div id="fbQ" class="fbq hidden"><svg class="i" id="fbQi"><use href="#i-help"/></svg><div><b id="fbQt"></b><span id="fbQs" aria-live="polite">Tippe auf der Karte auf den richtigen Punkt.</span></div><button class="vbtn" id="fbVoice" title="Vorlesen an/aus" aria-label="Vorlesen an/aus"></button></div>
-          <div class="rule"><svg class="i"><use href="#i-bulb"/></svg><div><small>Merk dir</small><span id="fbRule"></span></div></div>
+          <div class="rule"><svg class="i"><use href="#i-bulb"/></svg><div><small>Merk dir</small><span id="fbFinish"></span><span id="fbRule"></span></div></div>
           <details class="more" id="fbMore"><summary>Warum?</summary><div id="fbMoreP"></div></details>
         </div>
       </div>
@@ -692,6 +733,7 @@
 <script src="js/playlist.js"></script>
 <script src="js/follow.js"></script>
 <script src="js/game.js"></script>
+<script src="js/match.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/homework.js"></script>
 <script src="js/account.js"></script>

@@ -33,10 +33,14 @@ function followKind(sc){
 function makeFollow(base,kind,seed){
   R=mulberry(seed);
   const T=FOLLOW_T[G.level-1]||FOLLOW_T[2];
-  const start=players.map(p=>({r:p.role,x:p.x,z:p.z})),startOwner=ball.owner&&ball.owner.role;
+  const start=players.map(p=>({
+    r:p.role,x:p.x,z:p.z,ang:p.ang,vx:p.vx,vz:p.vz,spd:p.spd,ph:p.ph,drib:p.drib,
+    dside:p.dside,crossBeat:p.crossBeat,avoidRole:p.avoid?.role,avoidSide:p.avoidSide
+  }));
+  const startOwner=ball.owner?.role,startBall={x:ball.x,y:ball.y,z:ball.z,hold:ball.hold};
   players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;});
   const info=FOLLOW_BUILD[kind](base,T);
-  Object.assign(info,{chainOf:true,kind,start,startOwner,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant}});
+  Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant,route:base.route}});
   const owner=role(startOwner)||Hd;
   const sc=frameScenario(info,T,base.seed,base.play,base.variant,owner);
   return sc;}
@@ -44,8 +48,13 @@ function makeFollow(base,kind,seed){
 // „Nochmal ansehen“ der zweiten Entscheidung: erste Aufstellung bauen, Spieler an die Stelle der zweiten setzen, Folge neu bauen
 function replayFollow(sc){
   const base=buildScenario(sc.base.seed,sc.base.play,sc.base.variant);
-  sc.start.forEach(s=>{const p=role(s.r);if(p){p.x=s.x;p.z=s.z;setPath(p,[[0,s.x,s.z]]);p.ang=angTo(-p.x,-p.z);}});
-  const o=role(sc.startOwner)||Hd;ball.pass=null;ball.fl=null;ball.owner=o;ball.hold=false;o.drib=0;
+  base.route=sc.base.route;
+  for(const {r,avoidRole,...motion} of sc.start){
+    const p=role(r);
+    Object.assign(p,motion,{avoid:role(avoidRole)});
+    setPath(p,[[0,p.x,p.z]]);
+  }
+  const o=role(sc.startOwner)||Hd;ball.pass=null;ball.fl=null;ball.owner=o;Object.assign(ball,sc.startBall);
   return makeFollow(base,sc.kind,sc.fseed);}
 
 const FOLLOW_BUILD={
@@ -55,25 +64,11 @@ const FOLLOW_BUILD={
     ball.owner=H;ball.hold=false;H.dside=-(Math.sign(H.x)||1);
     setPath(H,[[0,H.x,H.z],[T,E.x,E.z]],true);
     const dH=role('dH'),tr=pt(E.x-ux*1.2+uz*.35,E.z-uz*1.2-ux*.35);setPath(dH,[[0,dH.x,dH.z],[T,tr.x,tr.z]],true);
-    const help=pt(E.x+ux*1.05,E.z+uz*1.05);
-    // Wer kann rechtzeitig helfen? Er wartet so lange wie möglich (späte Information) und läuft dann höchstens ca. 4,5 m/s.
-    const cand=players.filter(p=>p.team==='off'&&p!==H&&GUARD[p.role]&&GUARD[p.role].role!=='dH').map(p=>{const D=GUARD[p.role],dd=Math.hypot(D.x-help.x,D.z-help.z);return{p,D,dd,t0:T-dd/4.5};})
-      .filter(c=>c.t0>=T*.25).sort((a,b)=>a.dd-b.dd);
-    const kick=cand.length&&R()<.6,c=kick?cand[0]:null;
-    players.forEach(p=>{if(p.team==='off'&&p!==H)p.sel=!!GUARD[p.role];});
-    if(kick){const t0=Math.min(c.t0,T*(G.level===3?.62:.5));setPath(c.D,[[0,c.D.x,c.D.z],[t0,c.D.x,c.D.z],[T,help.x,help.z]],true);
-      const nm=c.p.name||'Dein Mitspieler';
-      return{ans:'pass:'+c.p.role,helper:c.D.role,fake:false,labels:{drive:['▲','Korbleger'],shot:null},prompt:'Du ziehst weiter zum Korb. Und jetzt?',
-        lz:lzOf('dkick','kickL','pass:'+c.p.role,false),rel:[c.p.role],
-        why:`Du bist weiter zum Korb gezogen, und der Verteidiger von ${nm} ist dir in den Weg gesprungen. Dadurch war ${nm} frei.`,rule:RULE_KICK,
-        notes:{drive:'Im Weg stand ein Verteidiger, der dir entgegengekommen ist. Da wärst du direkt hineingelaufen.'}};}
-    // Keiner hilft. Auf Profi täuscht manchmal einer kurz an und geht zurück.
-    let fake=false;if(G.level===3&&cand.length&&R()<.6){fake=true;const f=cand[0],m=pt(lerp(f.D.x,help.x,.35),lerp(f.D.z,help.z,.35));
-      setPath(f.D,[[0,f.D.x,f.D.z],[T*.4,m.x,m.z],[T*.9,f.D.x,f.D.z]],true);}
-    return{ans:'drive',helper:null,fake,labels:{drive:['▲','Korbleger'],shot:null},prompt:'Du ziehst weiter zum Korb. Und jetzt?',
-      lz:lzOf('dkick','lay','drive',false),
-      why:'Du bist weiter zum Korb gezogen, und keiner ist dir in den Weg gesprungen. Alle Verteidiger sind bei ihren Gegenspielern geblieben. Der Weg war frei: Korbleger!',rule:RULE_LAY,
-      notes:{pass:'Der Weg zum Korb war frei. Ein Pass gibt der Abwehr nur Zeit, und der Verteidiger stand noch bei deinem Mitspieler.'}};
+    for(const p of players)if(p.team==='off'&&p!==H)p.sel=!!GUARD[p.role];
+    const look={};
+    for(const p of players)if(p.sel)look[GUARD[p.role].role]=T*(.22+.56*R());
+    return{ans:'drive',helper:null,fake:false,driveRead:{look},
+      labels:{drive:['▲','Korbleger'],shot:null},prompt:'Du ziehst weiter zum Korb. Und jetzt?'};
   },
   // ---- Nach dem Pass: schneiden oder Platz machen ----
   give(base,T){
@@ -81,10 +76,12 @@ const FOLLOW_BUILD={
     players.forEach(p=>p.sel=false);
     const tf=passT(Math.hypot(X.x-H.x,X.z-H.z));
     // Sein Verteidiger läuft zu ihm zurück (Close-out): Der Fänger kann nicht sofort werfen und hält den Ball.
-    const[xu0,xu1]=unitV(-X.x,-X.z),cx=pt(X.x+xu0*1.0,X.z+xu1*1.0),dc=Math.hypot(DX.x-cx.x,DX.z-cx.z);
-    setPath(DX,[[0,DX.x,DX.z],[Math.max(T*.55,Math.min(T*.9,dc/4.5+.15)),cx.x,cx.z]],true);
+    closeOut(DX,X,PASS_SET+tf*.25);
     const[u0,u1]=unitV(-H.x,-H.z),[b0,b1]=unitV(X.x-H.x,X.z-H.z);
-    const stay=pt(H.x+u0*1.15,H.z+u1*1.15),jump=pt(H.x+b0*1.5+u0*.35,H.z+b1*1.5+u1*.35),cut=R()<.5;
+    // Je weiter der Helfer vom Fänger weg ist, desto eher sichert dH den Passweg.
+    const closeTime=Math.hypot(DX.x-X.x,DX.z-X.z)/5.2;
+    const reach=clamp(.15+clamp(closeTime-tf,-.35,.35)+R()*1.45,.25,1.8);
+    const stay=pt(H.x+u0*1.15,H.z+u1*1.15),jump=pt(H.x+b0*reach+u0*.35,H.z+b1*reach+u1*.35),cut=reach>1;
     const fin=cut?jump:stay,oth=cut?stay:jump;let fake=false;
     if(G.level===3&&R()<.5){fake=true;setPath(dH,[[0,dH.x,dH.z],[T*.45,oth.x,oth.z],[T*.95,fin.x,fin.z]],true);}
     else setPath(dH,[[0,dH.x,dH.z],[T*(G.level===3?.55:.4),dH.x,dH.z],[T*.95,fin.x,fin.z]],true);
@@ -98,17 +95,14 @@ const FOLLOW_BUILD={
       else{goTo(H,[[1.0,away.x,away.z]]);goTo(dH,[[1.0,lerp(dH.x,away.x,.8),lerp(dH.z,away.z,.8)+.6]]);
         if(ok)later(.35,()=>{goTo(DX,[[.9,lerp(DX.x,0,.5),lerp(DX.z,0,.5)-1.2]]);layup(X,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);});});
         else later(.7,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.8);});}};
-    return{ans:cut?'drive':'shot',helper:null,fake,outcome,give:{to:X.role,t0:0,t1:Math.max(.35,tf+PASS_SET+.05)},shotDir:'away',
+    return{ans:cut?'drive':'shot',cutRead:{},helper:null,fake,outcome,give:{to:X.role,t0:0,t1:Math.max(.35,tf+PASS_SET+.05)},shotDir:'away',
       labels:{drive:['↩','Zum Korb schneiden'],shot:['→','Platz machen']},prompt:'Du hast gepasst. Wohin läufst du jetzt?',rel:[X.role,DX.role],
       camFix:{x:H.x+c0*.6,z:H.z+c1*.6,dx:c0,dz:c1},
-      lz:lzOf('give',cut?'cut':'stay',cut?'drive':'shot',true),
-      why:cut?'Nach deinem Pass hat dein Verteidiger zum Ball geschaut und ist zur Seite gesprungen. Der Weg zum Korb war frei: Schneide, und du bekommst den Ball zurück!'
-        :'Dein Verteidiger ist zwischen dir und dem Korb geblieben. Also raus und Platz machen: Dein Verteidiger geht mit, und dein Mitspieler hat Platz zum Korb.',
-      rule:cut?'Pass und geh: Schaut dein Verteidiger zum Ball, schneide zum Korb!':'Pass und raus: Bleibt dein Verteidiger zwischen dir und dem Korb, mach Platz für deinen Mitspieler!',
       notes:{drive:'Dein Verteidiger stand zwischen dir und dem Korb. Der Pass zu dir wäre abgefangen worden.',shot:'Dein Verteidiger hat zum Ball geschaut. Hinter seinem Rücken war der Weg frei, und du hättest den Ball zurückbekommen.'}};
   },
   // ---- Abwehr: Der Ball wandert weiter ----
   jump(base,T){
+    if(base.route)goTo(Hd,[[.55,base.route.x,base.route.z]]);
     const Mp=role('M'),own=ball.owner,H=Hd;
     const cand=players.filter(p=>p.team==='off'&&p!==own&&p!==Mp);
     // nicht zu nah am Ballführer (sonst kein echter Pass), nicht unter dem Korb und nicht in der Ecke (Kamera, Laufwege)

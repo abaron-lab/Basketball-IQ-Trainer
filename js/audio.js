@@ -36,7 +36,8 @@ function gymIR(a){const sr=a.sampleRate,n=sr*1.7|0,b=a.createBuffer(2,n,sr);
 function mix(){const a=AC;if(MIX||!a)return MIX;
   // vin: Spracheingang, läuft unabhängig vom Feldton (court).
   const inp=a.createGain(),court=a.createGain(),vin=a.createGain();court.gain.value=G.phase==='feedback'||G.phase==='decide'?0:1;
-  court.connect(a.destination);vin.connect(a.destination);MIX={inp,court,vin,rev:null,filter:null};
+  const field=a.createGain();field.gain.value=muted?0:1;
+  court.connect(field).connect(a.destination);vin.connect(a.destination);MIX={inp,court,field,vin,rev:null,filter:null};
   try{const filter=a.createBiquadFilter(),comp=a.createDynamicsCompressor();
     filter.type='lowpass';filter.frequency.value=a.sampleRate/2;
     comp.threshold.value=-3;comp.knee.value=2;comp.ratio.value=20;comp.attack.value=.001;comp.release.value=.12;  // nur Begrenzer (tiefe Schwelle hebt in Chrome alles per Make-up-Gain an)
@@ -52,7 +53,7 @@ function route(n,pan,wet,bus){const a=AC,M=mix();let o=n;
 // Raum: Lautstärke nach Abstand zur Kamera, Panorama nach Bildschirmposition, Hall- und Höhenverlust mit der Entfernung
 const SPV=new T3.Vector3();
 function spat(p){if(!p||!cam)return{v:1,pan:0,wet:.14,d:0};const d=Math.hypot(cam.position.x-p.x,cam.position.y-1,cam.position.z+p.z);
-  SPV.set(p.x,1,-p.z).project(cam);return{v:clamp(1.25-d/22,.2,1),pan:SPV.z<1?clamp(SPV.x*.5,-.7,.7):0,wet:clamp(.1+d/45,.1,.5),d};}
+  SPV.set(p.x,p.y??1,-p.z).project(cam);return{v:clamp(1.25-d/22,.2,1),pan:Math.abs(SPV.z)<1?clamp(SPV.x*.82,-.85,.85):0,wet:clamp(.1+d/45,.1,.5),d};}
 function smp(k,v,pv,p,o){const a=AC,L=SMP[k];if(!a||!L||!L.length)return false;if(muted)return true;
   try{let i=Math.random()*L.length|0;if(L.length>1&&i===SMP_L[k])i=(i+1)%L.length;SMP_L[k]=i;const S=spat(p),b=L[i];
     const s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.playbackRate.value=k==='tape'?b.duration/TAPE_STOP:1+(Math.random()*2-1)*(pv||.06);
@@ -161,6 +162,10 @@ function tape(stop,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay;
     p.linearRampToValueAtTime(stop?0:rate,t+(stop?TAPE_STOP:.3));
   }));
 }
+function muteField(value){
+  muted=value;
+  if(AC)mix().field.gain.setTargetAtTime(muted?0:1,AC.currentTime,.008);
+}
 function quietCourt(fade=0){
   if(!AC)return;
   const g=mix().court.gain,t=AC.currentTime;MIX.quietFor=G.phase; // für Tests: in welcher Phase das Feld stumm geschaltet wurde
@@ -168,14 +173,34 @@ function quietCourt(fade=0){
   g.setValueAtTime(fade?g.value:0,t);
   if(fade)g.linearRampToValueAtTime(0,t+fade);
 }
-function tone(f,d,type,v,f2,delay){const a=AC;if(!a||muted)return;try{const t=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(mix().inp);o.start(t);o.stop(t+d+.02);}catch(e){}}
+function tone(f,d,type,v,f2,delay,p){const a=AC;if(!a||muted)return;try{const t=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);const S=spat(p);g.gain.setValueAtTime(v*S.v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);route(g,S.pan,S.wet);o.start(t);o.stop(t+d+.02);}catch(e){}}
 function noise(d,v,hp){const a=AC;if(!a||muted)return;try{const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),ch=b.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='highpass';f.frequency.value=hp;g.gain.value=v;s.connect(f).connect(g).connect(mix().inp);s.start();}catch(e){}}
 function crowdN(d,v,fq,att){const a=AC;if(!a||muted)return;try{const n=a.sampleRate*d,b=a.createBuffer(1,n,a.sampleRate),ch=b.getChannelData(0);
   for(let i=0;i<n;i++){const t=i/n,e=t<att?t/att:Math.pow(1-(t-att)/(1-att),1.6);ch[i]=(Math.random()*2-1)*e*(.75+.25*Math.sin(i/a.sampleRate*40));}
   const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=fq;f.Q.value=.8;g.gain.value=v;s.connect(f).connect(g).connect(mix().inp);s.start();}catch(e){}}
-const sfx={crowd:()=>{G.excite=Math.max(G.excite,.9);smp('cheer',1,.025,null,{wet:.3,at:.04,attack:.22})||playBuf(PRE.clap,1,.95+Math.random()*.1,.35)||crowdN(2.2,.5,1100,.12);},
+// Kurzer „Hey“-Laut beim bereits gewählten Zuspiel. Luftiger Ansatz,
+// fallende Tonhöhe, Übergang vom offenen zum geschlossenen Vokal.
+function courtCall(p){
+  if(!AC||muted||!voiceOn||VQ)return;
+  try{
+    const a=AC,t=a.currentTime,S=spat(p),out=env(t,.045,.15*S.v,.32,.16);
+    route(out,S.pan,S.wet*.65);
+    const voice=osc('sawtooth',185,t,.31);
+    voice.frequency.linearRampToValueAtTime(255,t+.09);
+    voice.frequency.exponentialRampToValueAtTime(170,t+.30);
+    const breath=a.createBufferSource();breath.buffer=noiseBuf(.048);
+    for(const [start,end,level] of [[680,380,1],[1760,2220,.55],[2750,2900,.22]]){
+      const f=a.createBiquadFilter(),gain=a.createGain();
+      f.type='bandpass';f.Q.value=5;gain.gain.value=level;
+      f.frequency.setValueAtTime(start,t+.10);f.frequency.linearRampToValueAtTime(end,t+.26);
+      voice.connect(f);breath.connect(f);f.connect(gain).connect(out);
+    }
+    breath.start(t);
+  }catch(e){}
+}
+const sfx={call:courtCall,crowd:()=>{G.excite=Math.max(G.excite,.9);smp('cheer',1,.025,null,{wet:.3,at:.04,attack:.22})||playBuf(PRE.clap,1,.95+Math.random()*.1,.35)||crowdN(2.2,.5,1100,.12);},
   ooh:()=>smp('gasp',.7,.035,null,{wet:.45,at:.09})||playBuf(PRE.ooh,1.1,.92+Math.random()*.16,.4)||crowdN(1.1,.35,520,.3),
-  dribble:p=>smp('dribble',.38,.06,p)||tone(120,.07,'sine',.18,60),catch:p=>smp('catch',.38,.08,p),bounce:(p,v=1)=>smp('dribble',.32*v,.1,p,{wet:1.4}),
+  dribble:p=>smp('dribble',.38,.06,p)||tone(120,.07,'sine',.18,60,0,p),catch:p=>smp('catch',.38,.08,p),bounce:(p,v=1)=>smp('dribble',.32*v,.1,p,{wet:1.4}),
   squeak:p=>{if(clock-sqkT<.9||Math.random()<.4)return;sqkT=clock;return smp('squeak',p===ROLE.H?.12:.08,.1,p);},step:(p,v)=>smp('step',v,.12,p,{wet:.5}),
   tape:delay=>smp('tape',.52,0,null,{wet:0,at:delay})||syn('tape',delay),swish:()=>smp('swish',.85,.05,ball,{wet:1.6})||noise(.35,.25,2500),good:()=>syn('good'),bad:()=>syn('bad'),buzz:()=>syn('buzz'),
   rim:()=>smp('rim',.65,.05,ball,{wet:1.8})||tone(330,.2,'triangle',.12,200),release:p=>smp('release',.33,.05,p),pass:p=>sfx.release(p||ball.owner)||syn('pass',p||ball.owner)};

@@ -2,11 +2,135 @@
 // Teil des Spiels: Alle Dateien in js/ sind normale Skripte (kein Build), Reihenfolge wie in index.html.
 
 // ================= Kamera =================
+const cameraChoice=new URLSearchParams(location.search).get('cam');
+const stillCam=matchMedia('(prefers-reduced-motion: reduce)').matches||cameraChoice==='still';
+let replayAngle=0;
+const orbitTest=new URLSearchParams(location.search).has('orbit');
+// Optionaler Replay-Versuch am eingefrorenen Entscheidungsbild.
+function inspectReplay(){
+  const controls=document.createElement('div');
+  controls.id='orbitControls';
+  controls.innerHTML='<input aria-label="Ansicht drehen" type="range" min="-180" max="180" value="0"><button>Zurück</button><button>Weiter</button>';
+  $('bottom').append(controls);
+  const [slider,reset,next]=controls.children;
+  const start=camPos;
+  function rotate(){
+    replayAngle=Number(slider.value)*Math.PI/180;
+    computeFit();
+    if(replayAngle)updCam(0,true);
+    else{
+      camPos=start;
+      cam.position.copy(V(...start.p));cam.lookAt(V(...start.l));
+      camDir={...G.sc.dir};
+    }
+    cam.updateMatrixWorld();posMe();posBubbles(true);drawGuide();
+  }
+  slider.oninput=rotate;
+  reset.onclick=()=>{slider.value=0;rotate();};
+  next.onclick=()=>{reset.onclick();resolve(G.sc.ans);};
+}
+function endInspection(){
+  replayAngle=0;
+  $('orbitControls')?.remove();
+}
+// Nur den aktuellen Anlauf aufzeichnen. Die Schrittweite beeinflusst Ausweichwege
+// und Ballübergaben. Beim Abspielen bleiben die Simulationsschritte unverändert.
+let guide=null,approachSteps=[],outcomeSteps=[];
+function playGuide(practice=false){
+  hush();
+  const {sc,snap,choice,quiz}=guide?.original||G;
+  const original={sc,snap,choice,quiz};
+  guide={original,practice,index:0,budget:0,paused:false};
+  $('feedback').classList.add('hidden');
+  $('banner').classList.remove('show');
+  $('flash').classList.remove('go');
+  $('ptsPop').classList.remove('go');
+  G.quiz=null;
+  G.sc=sc.chainOf?replayFollow(sc):buildScenario(sc.seed,sc.play,sc.variant);
+  G.replay=!practice;
+  beginApproach();
+  guidePlayback();
+  // Den letzten Teil des Anlaufs zeigen. Vorlauf ohne zusätzliche Renderframes.
+  const wasMuted=muted;
+  try{
+    muted=true;
+    while(G.phase==='approach'&&G.t<G.sc.T-1.25&&guide.index<approachSteps.length)
+      advanceSimulation(...approachSteps[guide.index++]);
+  }finally{muted=wasMuted;}
+}
+function guidePlayback(){
+  $('guideSkip').textContent='Überspringen';
+  const bar=$('guideBar');
+  bar.hidden=false;
+  $('guideLabel').textContent=guide.practice?'Übung · ohne Punkte':'Zeitlupe';
+  $('guidePause').hidden=false;
+  $('guidePause').textContent='Pause';
+  $('guideRetry').hidden=true;
+}
+function exitGuide(){
+  const original=guide.original;
+  guide=null;
+  endInspection();endCam();clearBubbles();tape(false);quietCourt(.7);
+  Object.assign(G,original,{phase:'feedback',replay:false,timers:[],ts:1,slowT:0});
+  $('guideBar').hidden=true;
+  $('flash').classList.remove('go');
+  opponentMark.visible=false;
+  markFollow=null;
+  $('vig').classList.remove('on');
+  $('prompt').classList.remove('on');
+  $('timer').classList.remove('on');
+  setControls(false);
+  $('feedback').classList.remove('hidden');
+}
+function guideQuestion(){
+  const sc=G.sc,helper=role(sc.helper);
+  const target=sc.ans.startsWith('pass:')&&role(sc.ans.slice(5));
+  const question=target&&helper&&GUARD[target.role]===helper?
+    'Wen lässt die '+helper.num+' gerade frei?':sc.def?'Wo musst du jetzt hin?':
+    target?'Wer ist jetzt frei?':'Was machst du jetzt?';
+  $('guidePause').hidden=true;
+  $('guideLabel').textContent=question;
+  inspectReplay();
+  const next=$('orbitControls').lastElementChild;
+  next.textContent='Auflösen';
+  const play=next.onclick;
+  next.onclick=()=>{
+    guide.revealed=true;
+    $('guideLabel').textContent=choiceName(sc.ans);
+    $('guideRetry').hidden=false;
+    if(sc.spots||target)makeBubbles();
+    drawGuide();
+    next.textContent='Vormachen';
+    next.onclick=play;
+  };
+}
+function drawGuide(){
+  if(!guide?.revealed||G.phase!=='decide')return;
+  const sc=G.sc,helper=role(sc.helper);
+  if(!sc.ans.startsWith('pass:'))return;
+  const target=role(sc.ans.slice(5));
+  const project=p=>{
+    const v=V(p.x,1.1,p.z).project(cam);
+    return [(1+v.x)*W/2,(1-v.y)*H/2];
+  };
+  const [x,y]=project(ball.owner||Hd),[tx,ty]=project(target);
+  const ring=(x,y,color)=>`<circle cx="${x}" cy="${y}" r="22" stroke="${color}" fill="none"/>`;
+  $('guidePath')?.remove();
+  tagsEl.insertAdjacentHTML('afterbegin',`<svg id="guidePath" width="100%" height="100%" stroke-width="4" aria-hidden="true">
+    <line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}" stroke="#71ffbc" stroke-dasharray="9 6"/>
+    ${ring(tx,ty,'#71ffbc')}${helper?ring(...project(helper),'#ffbd40'):''}</svg>`);
+  tagsEl.querySelector('.tag[data-r="'+target.role+'"]')?.classList.add('hint');
+}
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
 // Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
 const CAM_HI={h:4.2,back:7};
 let camDir={x:0,z:1},camPos=null,fit={f:600,px:0,py:0};
 function camPose(hx,hz,dx,dz){
+  const angle=replayAngle+(cameraChoice==='broadcast'?1.05:0);
+  if(angle){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    [dx,dz]=[dx*c+dz*s,dz*c-dx*s];
+  }
   const cs=G.sc?.camSide||1,rx=dz*cs,rz=-dx*cs;
   hz=Math.min(hz,-5.2);
   const featured=G.sc?.featured;
@@ -45,7 +169,19 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
-  const v=new T3.Vector3(),zw=lerp(1,1/.93,t);
+  // Die drei Spieler auf der Korbachse beim zweiten Durchbruch trennen.
+  if(sc.driveRead&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
+    CP.side=3.6;
+    CP.h=Math.max(CP.h,5.1);
+  }
+  if(cameraChoice==='player')Object.assign(CP,{h:2.22,back:3.3,side:.72});
+  if(cameraChoice==='broadcast'||replayAngle)Object.assign(CP,{h:5.2,back:9});
+  // Genug Tiefe für Nachläufer lassen, auch auf schmalen Bildschirmen.
+  if(sc.rear>1.2){
+    CP.back=Math.max(CP.back,sc.rear+4.8);
+    CP.h=Math.max(CP.h,Math.min(5.6,3+sc.rear*.4));
+  }
+  const v=new T3.Vector3(),zw=sc.rear>1.2?1:lerp(1,1/.93,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
@@ -55,11 +191,11 @@ function computeFit(){
     // (zw bis 1/0,93): Die äußeren Spieler stehen knapp am Bildrand, ihre Körpermitte bleibt im Bild.
     const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
-  let m=measure();
+  const m=measure();
   // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
   // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
-  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
+  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*((sc.featured||sc.driveRead)?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
   fit={f,px,py};if(!camMode)applyFit();
@@ -88,8 +224,11 @@ function updCam(dt,snap){
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
+  // Bei langen Läufen die Blickachse stabil halten, während die Kamera mitfährt.
+  if(stillCam){hx=sc.he.x;hz=sc.he.z;}
+  if(stillCam||sc.rear>1.2||cameraChoice==='broadcast'||replayAngle){dx=sc.dir.x;dz=sc.dir.z;}
   const k=snap?1:1-Math.exp(-dt*4);camDir.x=lerp(camDir.x,dx,k);camDir.z=lerp(camDir.z,dz,k);const n=Math.hypot(camDir.x,camDir.z);camDir.x/=n;camDir.z/=n;
-  const ref=G.phase==='outcome'&&!cf?pt(lerp(hx,ball.x,.25),lerp(hz,ball.z,.25)):pt(hx,hz);
+  const ref=G.phase==='outcome'&&!cf&&!stillCam?pt(lerp(hx,ball.x,.25),lerp(hz,ball.z,.25)):pt(hx,hz);
   const pose=camPose(ref.x,ref.z,camDir.x,camDir.z);
   if(!camPos||snap)camPos={p:pose.pos.slice(),l:pose.look.slice()};
   const kp=snap?1:1-Math.exp(-dt*5);for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pose.pos[i],kp);camPos.l[i]=lerp(camPos.l[i],pose.look[i],kp);}
@@ -118,6 +257,8 @@ function startRound(){hush();
   beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
 }
 function beginApproach(){
+  if(!guide){approachSteps=[];outcomeSteps=[];}
+  endInspection();
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
   G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;players.forEach(p=>p.act=null);
@@ -132,26 +273,55 @@ let markFollow=null;
 function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='approach'&&G.t<G.sc.T*.5;opponentMark.visible=on;
   if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
 function startDecide(){markFollow=null;
+  if(guide?.continuation){
+    tape(false);
+    G.choice=guide.original.choice;
+    showFeedback();
+    if(guide.practice)$('guideLabel').textContent='Richtig!';
+    return;
+  }
+  if(G.sc.driveRead)readDrive(G.sc);
+  if(G.sc.cutRead)readCut(G.sc);
+  if(guide&&!guide.practice)setFollowAnswer(G.sc,guide.original.choice);
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
+  if(guide&&!guide.practice){
+    cam.updateMatrixWorld();updRing();posMe();guideQuestion();return;
+  }
+  if(guide)$('guidePause').hidden=true;
   setControls(true);$('prompt').classList.add('on');$('vig').classList.add('on');
-  $('timer').classList.toggle('on',!G.noLimit&&!G.replay);$('timerFill').style.transform='scaleX(1)';
+  $('timer').classList.toggle('on',!G.noLimit&&!G.replay&&!guide);$('timerFill').style.transform='scaleX(1)';
   showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
-  if(G.replay){const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
+  if(G.match&&!guide)matchHint();
+  if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
     if(a.startsWith('pass:')){const t=document.querySelector(`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
   }
 }
 // Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.
 document.addEventListener('visibilitychange',()=>{const now=performance.now();
   if(document.hidden){G.hidAt=now;return;}
-  if(G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
+  if(!G.match&&G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
 function resolve(choice){
-  if(G.phase!=='decide')return;
-  const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
+  if(G.phase!=='decide'||G.match?.paused)return;
+  if(G.match&&!guide&&matchLate())choice=null;
+  if(guide){
+    if(!guide.practice&&(!guide.revealed||choice!==G.sc.ans))return;
+    G.replay=true; // Auch der eigene Übungsversuch bleibt ohne Wertung.
+    guide.sameChoice=choice===guide.original.choice;
+    guide.index=0;guide.budget=0;
+    guidePlayback();
+  }
+  endInspection();
+  const sc=G.sc;
+  // Eine gleichwertige Wahl auch auf dem Taktikbrett als Lösung zeigen.
+  setFollowAnswer(sc,choice);
+  const ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
+  if(G.match&&!guide)return matchChoice(choice,ok,rt);
+  if(G.match&&guide?.sameChoice&&ok&&replayMatchAction())return;
   // Richtig, und es geht weiter: zweite Entscheidung ohne Auswertung dazwischen. Gezählt wird erst am Ende.
   const kind=ok&&!G.replay&&sc.chainWanted?followKind(sc):null;
   if(kind){vib(25);ptsPop('Richtig!');startFollow(kind,rt);return;}
@@ -169,6 +339,7 @@ function startFollow(kind,rt){
   const base=G.sc;G.sc=makeFollow(base,kind,(base.seed*7+13)>>>0);G.sc.rt1=rt;
   continueApproach();showBanner('Weiter geht\'s!','Noch eine Entscheidung');}
 function continueApproach(){
+  if(!guide)approachSteps=[];
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
   buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -179,7 +350,9 @@ function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.he
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
 function act(p,k,d,o){if(p)p.act=Object.assign({k,t:0,d},o||{});if(p&&k==='catch')sfx.catch(p);if(p&&k==='pass'&&!o?.soundAtRelease)sfx.pass(p);}
 let shooter=null;
-function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
+function score(after,legacy=!cordNet){
+  if(G.match&&!guide)matchBasket();
+  hallReaction('off');sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
   if(G.phase==='outcome'&&!G.replay&&G.streak>=3)G.wave=gclock;
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t):0;
@@ -187,24 +360,86 @@ function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,bal
     else if(Math.random()<.7)act(p,'sad',2.4);});
   if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
-function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32){
+// Erst nach der Wertung den Abschluss bestimmen, ohne den Zufallsgenerator
+// des Spielzugs zu verändern. Bei gleicher Aktion auch die Abwurfpose erhalten.
+function finishPlan(sc,S,layup=false){
+  if(guide?.sameChoice&&guide.original.sc.finishPlan)return guide.original.sc.finishPlan;
+  const random=mulberry((sc.fseed??sc.seed)^(layup?0x31a62:0x7421a5));
+  const D=nearestDef(S.x,S.z);
+  const space=D?Math.hypot(D.x-S.x,D.z-S.z):3;
+  const pressure=clamp((2.3-space)/1.6,0,1);
+  const distance=Math.hypot(S.x,S.z);
+  const chance=layup?.89-.22*pressure:clamp(.85-.045*distance-.32*pressure,.14,.8);
+  const make=random()<chance;
+  const bank=layup?random()<.72:make&&random()<.32;
+  return {make,bank,layup,bounceX:random()*5-2.5,spread:(random()-.5)*.28};
+}
+function finishAttack(S,layup,finish){
+  const plan=G.sc.finishPlan=finishPlan(G.sc,S,layup);
+  const done=made=>{
+    flash(made?(layup?'Korbleger!':'Treffer!'):'Knapp vorbei',made?'#7ff0ad':'#ffce74');
+    sfx.good();finish(.7);
+  };
+  if(layup)layShot(S,done,plan);
+  else shootFrom(S,plan.make,done,plan.bank,plan);
+}
+function jumpShot(ok,finish){
+  const sc=G.sc;
+  const plan=sc.finishPlan=finishPlan(sc,Hd);
+  if(!ok){
+    const N=nearestDef(Hd.x*.8,Hd.z*.8),d=Math.hypot(Hd.x,Hd.z)||1;
+    if(N){
+      goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
+      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});
+    }
+  }
+  shootFrom(Hd,plan.make,made=>{
+    flash(made?'Treffer!':'Daneben',made?'#7ff0ad':'#ffce74');
+    if(ok)sfx.good();else if(!made)sfx.bad();
+    finish(.7);
+  },plan.bank,plan);
+}
+function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
   S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
-  later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);
+  later(.24,()=>{
+    // Bei anderer Bildrate fällt die Freigabe auf eine andere Handpose.
+    if(plan){
+      plan.release??={x:ball.x,y:ball.y,z:ball.z};
+      Object.assign(ball,plan.release);
+    }
+    const d=plan?(plan.distance??=Math.hypot(S.x,S.z)):Math.hypot(S.x,S.z);rimCam(S);
     if(!cordNet){
       fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
         if(make)score(()=>after?.(true),true);
-        else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
+        else{sfx.rim();rimHit();G.slowT=.35;fly({x:plan?.bounceX??rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
       },{shot:true,legacy:true});return;
     }
-    fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank});});
+    fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank,spread:plan?.spread});});
 }
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
-function layShot(S,after){S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
-  // mit eigenem Korbleger-Clip: Ball bleibt bis zum Abwurf (0,28 s) in der Hand
-  const end=cordNet?after:()=>score(after,true),options={shot:true,make:true,legacy:!cordNet};
-  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,end,options));}
-  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,end,options);}}
+function layShot(S,after,plan=null){
+  S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
+  const make=plan?.make??true;
+  const release=()=>{
+    if(plan){
+      plan.release??={x:ball.x,y:ball.y,z:ball.z};
+      Object.assign(ball,plan.release);
+    }
+    const end=cordNet?after:()=>{
+      if(make)score(()=>after?.(true),true);
+      else{
+        sfx.rim();rimHit();
+        fly({x:plan.bounceX,y:BALL_RADIUS,z:-1.6},.68,.54,()=>after?.(false));
+      }
+    };
+    const d=plan?.51:S.rig.glb?.3:.46,h=plan?BALLF.g*d*d/8:S.rig.glb?.28:.5;
+    fly({x:0,y:rimHeight(),z:!cordNet&&!make?-.225:0},d,h,end,
+      {shot:true,make,layup:true,bank:plan?.bank,spread:plan?.spread,legacy:!cordNet});
+  };
+  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,release);}
+  else{ball.owner=null;release();}
+}
 function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
   const t=goTo(S,[[du,tx,tz]],true);if(ball.owner===S)ball.hold=false; // zum Korb dribbeln, nicht mit dem Ball in den Händen laufen
   later(t,()=>layShot(S,after));}
@@ -224,17 +459,22 @@ function pauseHallShot(){
   showKickSwitch();
   $('hallContinue').classList.remove('hidden');
 }
-function rimCam(S){if(G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
+function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
   let px=uz,pz=-ux;if(pz>0||(Math.abs(pz)<.05&&px*(S.x||1)>0)){px=-px;pz=-pz;}
   if(W>H*1.1){const qx=px-ux,qz=pz-uz,qn=Math.hypot(qx,qz)||1,Rw=6.3; // Querformat: seitlich an der Grundlinie, Werfer und Korb im Bild
     camMode={pos:[qx/qn*Rw,2.9,Math.min(-.6,qz/qn*Rw)],look:[S.x*.38,rimHeight()-1.05,S.z*.38],t:0,snap:true};}
   else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
 function passOk(Wp,finish){
+  if(G.sc.driveRead?.reset){
+    passTo(Wp,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();finish(.8);});
+    closeOut(GUARD[Wp.role],Wp,PASS_SET+.08);
+    return;
+  }
   if(Wp.finish==='layup'){
     const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
     const t=goTo(Wp,[[du,tx,tz]],true);
-    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})),undefined,false);
+    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>finishAttack(Wp,true,finish)),undefined,false);
   }else{
     const gather=!oldKickPresentation();
     passTo(Wp,()=>{
@@ -243,15 +483,22 @@ function passOk(Wp,finish){
         goTo(Wp,[[.14,Wp.x*.987,Wp.z*.987],[.32,Wp.x*.964,Wp.z*.964]],true);
         later(.14,()=>sfx.step(Wp,.15));later(.32,()=>sfx.step(Wp,.24));
       }
-      later(gather?.46:.18,()=>shootFrom(Wp,true,()=>{flash('Treffer!','#7ff0ad');sfx.good();finish(.7);}));
+      later(gather?.46:.18,()=>finishAttack(Wp,false,finish));
     },undefined,true,gather?.46:.25);
   }
-  const D=GUARD[Wp.role];if(D)goTo(D,[[1.3,lerp(D.x,Wp.x,.75),lerp(D.z,Wp.z,.75)]]);}
+  const D=GUARD[Wp.role];
+  if(!D)return;
+  if(Wp.finish!=='layup')closeOut(D,Wp,PASS_SET+.08);
+  else{
+    const end=pathEnd(Wp);
+    goTo(D,[[.12,D.x,D.z],[.95,end.x+Math.sign(D.x-end.x)*.65,end.z-.6]],true);
+  }
+}
 function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
   const du=goTo(D,[[.38,ix,iz-.1]],true);
-  passTo(D,()=>{G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');ball.hold=false;goTo(D,[[1.6,ix*.4,-13]],true);finish(1.2);},Math.max(.42,du-PASS_SET),true,.4,Wp);}
+  passTo(D,()=>{hallReaction('def');G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');ball.hold=false;goTo(D,[[1.6,ix*.4,-13]],true);finish(1.2);},Math.max(.42,du-PASS_SET),true,.4,Wp);}
 function blocked(S,B,finish,msg){const mx=lerp(S.x,B.x,.6),mz=Math.min(B.z-.2,lerp(S.z,0,.4));
   ball.hold=false;goTo(S,[[.55,lerp(S.x,mx,.75),lerp(S.z,mz,.75)-.3]],true);goTo(B,[[.45,mx,mz]]);
   later(.42,()=>act(B,'block',.85));
@@ -268,14 +515,10 @@ function animateOutcome(choice,ok){
   if(choice==='drive'){
     if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(Hd.x-tx,Hd.z-tz)/6.3);
       const t=goTo(Hd,[[du,tx,tz]],true);const D=role('dH');goTo(D,[[t+.15,tx-sx*.7,tz-1.1]]);
-      later(t,()=>layShot(Hd,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+      later(t,()=>finishAttack(Hd,true,finish));}
     else blocked(Hd,blocker(),finish);
     return;}
-  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);
-    if(ok)shootFrom(Hd,true,(made,hits)=>{flash(made?(hits?'Treffer!':'Swish!'):'Daneben','#7ff0ad');sfx.good();finish(.7);});
-    else{const N=nearestDef(Hd.x-Hd.x*.2,Hd.z-Hd.z*.2);const d=Math.hypot(Hd.x,Hd.z);goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
-      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});shootFrom(Hd,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}
-  }
+  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
 }
 
 // ================= Feedback =================
@@ -292,12 +535,26 @@ function wrongNote(sc,c){
   if(c.startsWith('pass:')){const p=role(c.slice(5));return`${p&&p.name?p.name:'Dieser Mitspieler'}: noch gedeckt, sein Verteidiger stand direkt bei ihm.`;}
   return'';}
 function showFeedback(){
+  if(guide){
+    guide.paused=true;
+    G.phase='feedbackDemo';quietCourt(.7);
+    $('guideLabel').textContent=guide.practice?(G.choice===G.sc.ans?'Richtig!':'Versuch es noch mal'):'Jetzt du!';
+    $('guidePause').hidden=true;
+    $('guideRetry').hidden=false;
+    $('guideSkip').textContent='Zurück';
+    return;
+  }
+  if(G.match&&!G.match.review)return finishPossession();
   G.phase='feedback';quietCourt(.7);const sc=G.sc,ch=G.choice,ok=ch===sc.ans;
-  const r=G.results[G.results.length-1],kind=ok?'ok':ch===null?'slow':'bad';
+  const r=G.match?null:G.results[G.results.length-1],kind=ok?'ok':ch===null?'slow':'bad';
   $('fbHead').className='fbhead '+kind;$('fbIco').innerHTML=`<use href="#i-${ok?'check':ch===null?'clock':'eye'}"/>`;
   // Kindgerecht (DBB-Leitfaden: Lernen durch Ausprobieren, Fragen statt Lösungen): kein Urteil „falsch“, kein Rot,
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
   $('fbTitle').textContent=ok?'Richtig!':ch===null?'Die Zeit ist um':'Schau noch mal hin';
+  if(sc.finishPlan){
+    $('fbTitle').textContent=ok?(sc.finishPlan.make?'Gute Wahl und Treffer!':'Gute Wahl, knapp vorbei!')
+      :(sc.finishPlan.make?'Treffer! Was ging noch besser?':'Schau noch mal hin');
+  }
   // Reaktionszeit nur bei richtiger Wahl: Nach einer falschen Wahl hilft sie nicht und verleitet eher zum schnellen Raten.
   $('fbPlay').textContent=PLAYS[sc.play].name+(sc.chainOf?' · 2. Entscheidung':'')+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
   const pts=!G.replay&&r&&r.pts;$('fbPts').textContent=pts?'+'+r.pts:'';$('fbPts').classList.toggle('hidden',!pts);
@@ -315,14 +572,17 @@ function showFeedback(){
   const para=(h,t)=>{if(!t)return;const e=document.createElement('p');if(h){const b=document.createElement('b');b.textContent=h;e.append(b);}e.append(t);mp.append(e);};
   para('',sc.why);if(!ok)para(ch===null?'Warum zählt die Zeit?':`Warum nicht „${choiceName(ch)}“?`,wn);
   mo.classList.toggle('hidden',!mp.childNodes.length);
+  const note=sc.finishPlan&&(ok&&!sc.finishPlan.make?'Auch ein guter Abschluss kann daneben gehen. Deine Entscheidung zählt. ':
+    !ok&&sc.finishPlan.make?'Der Treffer allein gibt keine Punkte. ':'');
+  $('fbFinish').textContent=G.match?'':note||'';
   $('fbRule').textContent=sc.rule;
   // Legende nur in den ersten Spielen offen, danach auf Antippen
   const lg=PROFILE.games<3;$('lgd').classList.toggle('hidden',!lg);$('lgBtn').classList.toggle('hidden',lg);
   $('fbQi').innerHTML='<use href="#i-help"/>';
-  if(ok&&!G.replay)setTimeout(()=>confetti(40),150);
+  if(ok&&!G.replay&&!G.match)setTimeout(()=>confetti(40),150);
   $('nextBtn').innerHTML=(G.round>=G.rounds?(kickComparison?'Zum Vergleich':'Ergebnis'):'Weiter')+svgI('play','fill');
   // Fragen statt fertiger Lösungen (DBB-Leitfaden Minibasketball: Trainer helfen mit Fragen). Erst suchen lassen, dann erklären.
-  const q=!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
+  const q=!G.match&&!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
   $('feedback').querySelector('.card').classList.toggle('quiz',!!q);
   if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte auf den richtigen Punkt.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
     say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.v||q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
@@ -343,7 +603,7 @@ function quizReveal(hit){const q=G.quiz;if(!q)return;G.quiz=null;
   // Danach der Merksatz: das, was vom Spielzug hängen bleiben soll (Sprachdatei über VOICE, sonst still)
   say((hit===true?['Richtig erkannt!']:hit===false?['Guter Versuch! Schau auf den Ring.']:['Hier ist die Lösung:']).concat(G.sc.rule||[]),hit===true?.25:0);}
 // Erst antworten, dann weiter: Kinder sollen die Frage nicht wegdrücken (DBB-Leitfaden: Fragen statt Lösungen).
-// Weiter/Nochmal bleiben gesperrt, bis auf der Karte ein Spieler angetippt wurde; ein falscher Tipp zeigt auch die Lösung.
+// Weiter bleibt gesperrt, bis auf der Karte ein Spieler angetippt wurde; ein falscher Tipp zeigt auch die Lösung.
 function quizNudge(t){const f=$('fbQ');t=t||'Erst die Frage beantworten: Tippe auf der Karte auf einen Spieler.';$('fbQs').textContent=t;say([t],.1);
   f.classList.remove('nudge');void f.offsetWidth;f.classList.add('nudge');}
 $('mini').addEventListener('pointerdown',e=>{const q=G.quiz;if(!q||G.phase!=='feedback')return;const m=$('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height);
