@@ -347,13 +347,47 @@ function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,bal
     else if(Math.random()<.7)act(p,'sad',2.4);});
   if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
-function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32){
+// Die Punkte stehen schon fest. Nur der Flug des eigenen Sprungwurfs
+// hängt von Distanz, nächstem Verteidiger und dem Startwert ab.
+function jumpShotPlan(sc,S){
+  const random=mulberry(sc.seed^0x7421a5);
+  const D=nearestDef(S.x,S.z);
+  const space=D?Math.hypot(D.x-S.x,D.z-S.z):3;
+  const pressure=clamp((2.3-space)/1.6,0,1);
+  const distance=Math.hypot(S.x,S.z);
+  const chance=clamp(.85-.045*distance-.32*pressure,.14,.8);
+  const make=random()<chance;
+  return {make,bank:make&&random()<.32,bounceX:random()*5-2.5};
+}
+function jumpShot(ok,finish){
+  const sc=G.sc;
+  const plan=sc.jumpShot=guide?.original.sc.jumpShot||jumpShotPlan(sc,Hd);
+  if(!ok){
+    const N=nearestDef(Hd.x*.8,Hd.z*.8),d=Math.hypot(Hd.x,Hd.z)||1;
+    if(N){
+      goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
+      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});
+    }
+  }
+  shootFrom(Hd,plan.make,made=>{
+    flash(made?'Treffer!':'Daneben',made?'#7ff0ad':'#ffce74');
+    if(ok)sfx.good();else if(!made)sfx.bad();
+    finish(.7);
+  },plan.bank,plan);
+}
+function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
   S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
-  later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);
+  later(.24,()=>{
+    // Bei anderer Bildrate fällt die Freigabe auf eine andere Handpose.
+    if(plan){
+      plan.release??={x:ball.x,y:ball.y,z:ball.z};
+      Object.assign(ball,plan.release);
+    }
+    const d=Math.hypot(S.x,S.z);rimCam(S);
     if(!cordNet){
       fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
         if(make)score(()=>after?.(true),true);
-        else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
+        else{sfx.rim();rimHit();G.slowT=.35;fly({x:plan?.bounceX??rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
       },{shot:true,legacy:true});return;
     }
     fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank});});
@@ -438,11 +472,7 @@ function animateOutcome(choice,ok){
       later(t,()=>layShot(Hd,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
     else blocked(Hd,blocker(),finish);
     return;}
-  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);
-    if(ok)shootFrom(Hd,true,(made,hits)=>{flash(made?(hits?'Treffer!':'Swish!'):'Daneben','#7ff0ad');sfx.good();finish(.7);});
-    else{const N=nearestDef(Hd.x-Hd.x*.2,Hd.z-Hd.z*.2);const d=Math.hypot(Hd.x,Hd.z);goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
-      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});shootFrom(Hd,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}
-  }
+  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
 }
 
 // ================= Feedback =================
@@ -474,6 +504,10 @@ function showFeedback(){
   // Kindgerecht (DBB-Leitfaden: Lernen durch Ausprobieren, Fragen statt Lösungen): kein Urteil „falsch“, kein Rot,
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
   $('fbTitle').textContent=ok?'Richtig!':ch===null?'Die Zeit ist um':'Schau noch mal hin';
+  if(sc.jumpShot){
+    $('fbTitle').textContent=ok?(sc.jumpShot.make?'Gute Wahl und Treffer!':'Gute Wahl, knapp vorbei!')
+      :(sc.jumpShot.make?'Treffer! Was ging noch besser?':'Schau noch mal hin');
+  }
   // Reaktionszeit nur bei richtiger Wahl: Nach einer falschen Wahl hilft sie nicht und verleitet eher zum schnellen Raten.
   $('fbPlay').textContent=PLAYS[sc.play].name+(sc.chainOf?' · 2. Entscheidung':'')+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
   const pts=!G.replay&&r&&r.pts;$('fbPts').textContent=pts?'+'+r.pts:'';$('fbPts').classList.toggle('hidden',!pts);
@@ -491,7 +525,9 @@ function showFeedback(){
   const para=(h,t)=>{if(!t)return;const e=document.createElement('p');if(h){const b=document.createElement('b');b.textContent=h;e.append(b);}e.append(t);mp.append(e);};
   para('',sc.why);if(!ok)para(ch===null?'Warum zählt die Zeit?':`Warum nicht „${choiceName(ch)}“?`,wn);
   mo.classList.toggle('hidden',!mp.childNodes.length);
-  $('fbRule').textContent=sc.rule;
+  const note=sc.jumpShot&&(ok&&!sc.jumpShot.make?'Du warst frei. Auch ein guter Wurf kann daneben gehen. ':
+    !ok&&sc.jumpShot.make?'Der Ball ist drin. Für die Punkte zählt deine Entscheidung. ':'');
+  $('fbRule').textContent=(note||'')+sc.rule;
   // Legende nur in den ersten Spielen offen, danach auf Antippen
   const lg=PROFILE.games<3;$('lgd').classList.toggle('hidden',!lg);$('lgBtn').classList.toggle('hidden',lg);
   $('fbQi').innerHTML='<use href="#i-help"/>';
