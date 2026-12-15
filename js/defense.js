@@ -401,6 +401,7 @@ function buildDInb(v,T,L,M5){
     rule:cut?'Bei jedem Schnitt mitgehen und den Ball sehen. Hand in den Passweg!':'Ein Pass weg: Ball, du, Gegenspieler. Eine Hand im Passweg, höchstens zwei Schritte weg.'});
 }
 function defCheer(){
+  hallReaction('def');
   sfx.crowd();
   players.forEach(p=>{
     const roll=Math.random();

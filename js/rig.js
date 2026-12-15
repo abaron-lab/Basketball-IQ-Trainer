@@ -74,7 +74,7 @@ function swayHair(p,dt){const r=p.rig,H=r.sway;if(!H||!H.length||!r.root.visible
     _se.set(h.th+c.px*(h.side?.7:1),0,h.side*.25+c.pz);_sq.setFromEuler(_se);
     h.pv.quaternion.copy(_q2.invert().multiply(_q1).multiply(_sq));}}
 const numMats={};
-function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=canvasTex(128,128,(g,w)=>{g.fillStyle=TEAM[team].number;g.font=`900 ${String(n).length>1?91:106}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(n,w/2,w/2+6);});
+function numMat(team,n){const k=team+n;if(numMats[k])return numMats[k];const t=canvasTex(128,128,(g,w)=>{g.fillStyle=TEAM[team].number;g.font=`900 ${String(n).length>1?91:106}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.strokeStyle=g.fillStyle;g.lineWidth=3;g.strokeText(n,w/2,w/2+6);g.fillText(n,w/2,w/2+6);});
   // Comic: keine Tiefe schreiben, sonst zeichnet die Linien-Erkennung den Rand der durchsichtigen Fläche als Rechteck
   return numMats[k]=new T3.MeshStandardMaterial({map:t,transparent:true,roughness:.6,depthWrite:!COMIC});}
 function randLook(r=Math.random){const si=(r()*SKINC.length)|0;return{skin:si,hair:randHair(r),hairC:(si<1||si===4)?(r()<.7?0:1):(r()*HAIRC.length)|0,wrist:r()<.35};}
@@ -180,7 +180,7 @@ function playerMaterial(key,base,shade,uniforms={},map=null){
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,uniforms);
     sh.vertexShader='varying vec2 kitUV;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;');
-    sh.fragmentShader='varying vec2 kitUV; uniform vec3 accent, kitBinding, sideInk, sole; uniform vec2 cell; uniform sampler2D digits;\n'+sh.fragmentShader
+    sh.fragmentShader='varying vec2 kitUV; uniform vec3 numberInk, accent, kitBinding, sideInk, sole; uniform vec2 cell; uniform float mood; uniform sampler2D digits;\n'+sh.fragmentShader
       .replace('#include <map_fragment>','').replace('#include <color_fragment>',shade+'\ndiffuseColor.rgb*=vColor.g;');
   };
   playerMats.set(key,m);return m;
@@ -194,8 +194,9 @@ function jerseyNum(team,num){
     diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
     diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,(${SIDE_PANEL})*(1.-edgeTrim));
     if(all(greaterThan(printUV,vec2(0.)))&&all(lessThan(printUV,vec2(1.)))){
-      vec4 ink=texture2D(digits,printUV);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);
-    }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},digits:{value:numMat(team,num).map}});
+      float coverage=texture2D(digits,printUV).a;
+      diffuseColor.rgb=mix(diffuseColor.rgb,numberInk,smoothstep(.08,.72,coverage));
+    }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},numberInk:{value:new T3.Color(c.number)},digits:{value:numMat(team,num).map}});
 }
 // Sock and shoe share one draw. Both have the same bind space and vertex layout.
 function joinFootwear(shoe,sock){
@@ -242,7 +243,7 @@ function makeGLBRig(team,num,look){
     hair:playerMaterial('hair'+L.hairC+'_'+num%TIES.length,HAIRC[L.hairC],
       'diffuseColor.rgb=mix(diffuseColor.rgb,accent,smoothstep(.45,.55,kitUV.x));',{accent:{value:new T3.Color(TIES[num%TIES.length])}})
   };
-  let skeleton;
+  let skeleton,expression;
   body.traverse(o=>{
     if(o.isBone){B[o.name.replace('DEF-','')]=o;return;}
     if(!o.isSkinnedMesh)return;
@@ -250,9 +251,24 @@ function makeGLBRig(team,num,look){
     const part=o.material.name;
     if(part==='face'){
       const cell=new T3.Vector2(num%2,GIRL?1:0);
-      o.material=playerMaterial('face'+L.skin+':'+cell.x+cell.y,SKINC[L.skin],
-        'vec4 ink=texture2D(map,(kitUV+cell)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);',
-        {cell:{value:cell}},o.material.map);
+      // Die vier Atlasfelder behalten Augen und Wimpern. Nur die Mundkurve
+      // und die Höhe der Brauen ändern sich. Varianten zwischen Figuren teilen.
+      const atlas=o.material.map;
+      expression=mood=>{
+        const material=playerMaterial('face'+L.skin+':'+cell.x+cell.y+':'+mood,SKINC[L.skin],`
+          vec2 uvFace=kitUV;
+          float mouthX=(kitUV.x-.5)/(.116+.018*cell.x);
+          if(kitUV.y>.67&&kitUV.y<.89&&abs(mouthX)<1.1){
+            float curve=.043*min(1.,mouthX*mouthX);
+            uvFace.y+=(1.-mood)*(.021-curve);
+          }
+          if(kitUV.y>.33&&kitUV.y<.456)uvFace.y+=mood*.011;
+          vec4 ink=texture2D(map,(uvFace+cell)*.5);
+          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`,
+          {cell:{value:cell},mood:{value:mood}},atlas);
+        o.material=COMIC?toonMat(material):material;
+      };
+      expression(0);
     }else o.material=materials[part];
     if(o.morphTargetDictionary?.girl!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.girl]=GIRL?1:0;
     o.skeleton=skeleton||(skeleton=o.skeleton);
@@ -275,7 +291,7 @@ function makeGLBRig(team,num,look){
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown};
+  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown};
   // Bezug für calmNeck aus der Grundstellung (die Ruhepose des Mannequins steht anders als alle Clips)
   const nc=A.ready||A.idle;if(nc&&B.head&&B.spine003){nc.setEffectiveWeight(1);nc.time=0;mx.update(0);root.updateMatrixWorld(true);r.nref=neckRef(r).o;nc.setEffectiveWeight(0);}
   root.rotation.order='YXZ';
@@ -618,13 +634,13 @@ const _bh=new T3.Vector3(),_bt=new T3.Vector3();
 function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShadow;
   bl.forEach(b=>b.visible=vis);if(!vis)return;
   const h=p.jy||0,fade=1-clamp(h/.6,0,.75),b=bl[0];
-  b.position.set(p.x,.005,-p.z);b.rotation.y=p.ang;b.scale.set(.78*(1+h),1,.6*(1+h));b.material.opacity=(sh?.44:.75)*fade; // weicher Verlauf aus dem Alphakanal von blobTex, deshalb höhere Deckkraft als früher mit alphaMap (harte Scheibe)
+  b.position.set(p.x,.005,-p.z);b.rotation.y=p.ang;b.scale.set(.94*(1+h),1,.72*(1+h));b.material.opacity=(sh?.34:.51)*fade; // weicher Verlauf aus dem Alphakanal von blobTex, deshalb höhere Deckkraft als früher mit alphaMap (harte Scheibe)
   if(!r.glb)r.root.updateMatrixWorld(true);
   for(let i=0;i<2;i++){let lift;
     if(r.glb){const k=r.arms[i].s>0?'L':'R';r.B['foot'+k].getWorldPosition(_bh);r.B['toe'+k].getWorldPosition(_bt);lift=Math.max(0,Math.min(_bh.y-.1,_bt.y-.015));}
     else{r.kn[i].localToWorld(_bh.set(0,-.43,-.07));r.kn[i].localToWorld(_bt.set(0,-.43,.17));lift=Math.max(0,Math.min(_bh.y,_bt.y)-.03);}
     const f=bl[1+i],g=1+lift*1.6;f.position.set((_bh.x+_bt.x)/2,.006,(_bh.z+_bt.z)/2);f.rotation.y=Math.atan2(_bt.x-_bh.x,_bt.z-_bh.z);
-    f.scale.set(.17*g,1,.36*g);f.material.opacity=(sh?.8:1)*clamp(1-lift/.25,0,1);}
+    f.scale.set(.235*g,1,.46*g);f.material.opacity=(sh?.82:1)*Math.exp(-lift*10);}
 }
 
 // ================= Ball =================

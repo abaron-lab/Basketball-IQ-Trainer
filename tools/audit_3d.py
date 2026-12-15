@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 from smoke_test import ROOT, Quiet, Server
 
 
-def setup(browser, port, args, query=""):
+def setup(browser, port, args, query="", *, lite=True):
     p = browser.new_page(
         viewport={"width": args.width, "height": args.height}, service_workers="block"
     )
@@ -38,12 +38,13 @@ def setup(browser, port, args, query=""):
         r.abort()
 
     p.route("**/*", route)
+    effects = "lite&fx=0" if lite else "fx=1"
     p.goto(
-        f"http://127.0.0.1:{port}/index.html?lite&fx=0&halle=neu{query}",
+        f"http://127.0.0.1:{port}/index.html?{effects}&halle=neu{query}",
         wait_until="domcontentloaded",
     )
     p.wait_for_function(
-        "window.__glb?.() && clubHall && window.__cordNet()", timeout=45000
+        "window.__glb?.() && clubHall && window.__cordNet()" + ("" if lite else " && FX.on"), timeout=45000
     )
     p.add_script_tag(path=Path(__file__).with_suffix(".js"))
     p.evaluate("warmGL=()=>{};setClubHall(true)")
