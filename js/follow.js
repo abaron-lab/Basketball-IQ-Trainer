@@ -40,7 +40,7 @@ function makeFollow(base,kind,seed){
   const startOwner=ball.owner?.role,startBall={x:ball.x,y:ball.y,z:ball.z,hold:ball.hold};
   players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;});
   const info=FOLLOW_BUILD[kind](base,T);
-  Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant}});
+  Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant,route:base.route}});
   const owner=role(startOwner)||Hd;
   const sc=frameScenario(info,T,base.seed,base.play,base.variant,owner);
   return sc;}
@@ -48,6 +48,7 @@ function makeFollow(base,kind,seed){
 // „Nochmal ansehen“ der zweiten Entscheidung: erste Aufstellung bauen, Spieler an die Stelle der zweiten setzen, Folge neu bauen
 function replayFollow(sc){
   const base=buildScenario(sc.base.seed,sc.base.play,sc.base.variant);
+  base.route=sc.base.route;
   for(const {r,avoidRole,...motion} of sc.start){
     const p=role(r);
     Object.assign(p,motion,{avoid:role(avoidRole)});
@@ -101,6 +102,7 @@ const FOLLOW_BUILD={
   },
   // ---- Abwehr: Der Ball wandert weiter ----
   jump(base,T){
+    if(base.route)goTo(Hd,[[.55,base.route.x,base.route.z]]);
     const Mp=role('M'),own=ball.owner,H=Hd;
     const cand=players.filter(p=>p.team==='off'&&p!==own&&p!==Mp);
     // nicht zu nah am Ballführer (sonst kein echter Pass), nicht unter dem Korb und nicht in der Ecke (Kamera, Laufwege)

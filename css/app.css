@@ -796,3 +796,27 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #guideBar #guideRetry,#orbitControls button:last-child{background:#ffc434;color:#101932}
 #guidePath{position:absolute;inset:0;filter:drop-shadow(0 1px 3px #101932)}
 body:has(#guideBar:not([hidden])) #hud{visibility:hidden}
+
+/* Ballbesitz und Match */
+dialog.possession{position:fixed;inset:0;margin:auto;padding:0;width:min(400px,94%);height:fit-content;max-height:92%;border-radius:20px;color:white}
+dialog.possession:not([open]){display:none}
+dialog.possession::backdrop{background:#03050cc9}
+.possession .body{display:grid;gap:12px;padding:20px}
+.possession label{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:800}
+.possession input{width:22px;height:22px;accent-color:var(--gold)}
+.possession p{color:#c3d1ea;font-size:15px}
+#hud.match #hPoints,#hud.match #hStreak{display:none}
+#hud.match #hRound{font-variant-numeric:tabular-nums;line-height:1.25;text-align:center;border-radius:14px}
+#matchReview{text-align:center;padding:0 0 8px;color:var(--gold)}
+#matchSteps{display:flex;gap:6px;justify-content:center;margin-top:6px}
+#matchSteps button{min-width:44px;min-height:44px;border-radius:12px;border:2px solid transparent;background:#283751;color:white;cursor:pointer;font:inherit;font-weight:900}
+#matchSteps [aria-pressed=true]{border-color:var(--gold)}
+@media(max-width:370px){#hud.match #voiceBtn{display:none}}
+#hud.match #hRound{white-space:pre-line}
+@media(max-height:500px) and (orientation:landscape){
+  .card.fb:has(#matchReview:not(.hidden)) .mapbox{grid-row:2/4;margin-top:0}
+  #matchReview{grid-column:1;grid-row:1;font-size:13px;padding:6px 0 4px 10px}
+  #matchSteps{margin-top:3px}
+  .card.fb:has(#matchReview:not(.hidden)) #fbTitle{font-size:23px}
+  .card.fb:has(#matchReview:not(.hidden)) .foot .btn{font-size:15px;padding:8px;min-height:44px}
+}
