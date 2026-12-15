@@ -57,7 +57,7 @@ function hwExpand(expanded){
   $('hwPlays').classList.toggle('compact',!expanded);
   more.setAttribute('aria-expanded',String(expanded));
   more.hidden=count<=2;
-  more.textContent=expanded?'Weniger anzeigen':'Alle '+count+' Spielzüge anzeigen und auswählen';
+  more.textContent=expanded?'Weniger anzeigen':'Alle '+count+' Situationen anzeigen und auswählen';
 }
 $('hwMore').onclick=()=>hwExpand($('hwMore').getAttribute('aria-expanded')!=='true');
 function hwChoices(){
@@ -79,9 +79,9 @@ function hwLink(){
   const u10=playable(keys,4,HWS.l).length;
   $('hwCount').textContent=keys.length+' von '+all.length+' ausgewählt'+
     (u10<keys.length?' · Davon '+u10+' für U10':'')+
-    (keys.length?' · Die App mischt die passenden Spielzüge für '+HWS.r+' Runden.':' · Bitte wähle mindestens einen Spielzug aus.');
+    (keys.length?' · Die App mischt die passenden Situationen für '+HWS.r+' Runden.':' · Bitte wähle mindestens eine Situation aus.');
   $('hwDue').min=taskToday();
-  const error=!keys.length?'Wähle mindestens einen Spielzug aus.':
+  const error=!keys.length?'Wähle mindestens eine Situation aus.':
     !$('hwDue').validity.valid||!validDay(due)?'Wähle heute oder einen späteren Tag.':'';
   for(const id of ['hwShare','hwQR','hwCopy','hwNew'])$(id).disabled=!!error;
   $('hwCanvas').classList.add('hidden');
@@ -139,7 +139,7 @@ $('hwCopy').onclick=async()=>{
 $('hwShare').onclick=async()=>{
   rememberAssignment();
   if(navigator.share){
-    try{await navigator.share({title:'Basketball IQ Trainer',text:taskText($('hwTxt').value)||'Aufgabe für dich',url:$('hwLink').value});return;}
+    try{await navigator.share({title:'Basketball IQ Trainer',text:taskText($('hwTxt').value)||'Homework für dich',url:$('hwLink').value});return;}
     catch(e){if(e.name==='AbortError')return;}
   }
   $('hwCopy').click();
@@ -171,7 +171,7 @@ function receiveHomework(){
   if(q.has('aufgabe')){
     const t=parseTask(q);
     if(!t)taskNotice='Der Aufgaben-Link ist ungültig. Bitte frag deinen Trainer.';
-    else if(t.due&&t.due<taskToday())taskNotice='Diese Hausaufgabe ist schon abgelaufen.';
+    else if(t.due&&t.due<taskToday())taskNotice='Diese Homework ist schon abgelaufen.';
     else{
       const i=homework.findIndex(x=>!x.feed&&x.team===t.team&&x.id===t.id);
       incomingTask=i<0?t:homework.splice(i,1)[0];
@@ -224,7 +224,7 @@ function finishHomework(ok,n){
   t.best=Math.max(t.best||0,ok);saveHomework();
   const done=taskDone(t);
   el.classList.toggle('done',done);
-  el.textContent=done?'✓ Hausaufgabe erledigt!':'Noch einmal probieren – schaffst du '+taskGoal(n)+' von '+n+'?';
+  el.textContent=done?'✓ Homework erledigt!':'Noch einmal probieren – schaffst du '+taskGoal(n)+' von '+n+'?';
   if(done&&!before)setTimeout(()=>{if(G.phase==='summary')confetti(50);},200);
 }
 
@@ -237,11 +237,11 @@ function teamOptions(scores,team){
   for(const t of [...jget('pgt_assignments_'+team),...homework.filter(t=>t.team===team&&!t.hidden&&!t.feed)]){
     if(seen.has(t.id)||!THEMES.some(x=>x.id===t.theme))continue;
     const label=[taskTitle(t),t.due?'bis '+taskDate(t.due):'',t.txt,t.id.slice(-6)].filter(Boolean).join(' · ');
-    select.add(new Option('Aufgabe · '+label,t.id));seen.add(t.id);
+    select.add(new Option('Homework · '+label,t.id));seen.add(t.id);
   }
   for(const {task} of scores){
     if(!task||!taskIdPattern.test(task)||seen.has(task))continue;
-    select.add(new Option('Aufgabe · '+task,task));seen.add(task);
+    select.add(new Option('Homework · '+task,task));seen.add(task);
   }
   if(seen.has(current))select.value=current;
   return select.value;

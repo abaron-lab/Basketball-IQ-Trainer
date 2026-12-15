@@ -260,7 +260,7 @@ function beginApproach(){
   buildButtons();computeFit();camDir=startDir();updCam(0,true); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   $('kickSwitch').classList.add('hidden');
-  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
+  markFollow=G.sc.spots&&!G.sc.noMark&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();
 }
 // Profi in der Abwehr: Der Gegenspieler ist nur in der ersten Hälfte des Anlaufs markiert, danach musst du ihn im Blick behalten.
@@ -319,7 +319,7 @@ function continueApproach(){
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
   buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
-  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
+  markFollow=G.sc.spots&&!G.sc.noMark&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();}
 function nearestDef(x,z,excl){let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def'||p===excl)return;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;b=p;}});return b;}
 function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.helper);
@@ -559,14 +559,14 @@ function showSummary(){
   const rts=G.results.filter(r=>r.rt!=null).map(r=>r.rt),avg=rts.length?rts.reduce((a,b)=>a+b,0)/rts.length:0;
   $('sCorrect').textContent=`${ok}/${n}`;$('sRt').textContent=avg.toFixed(1).replace('.',',')+'s';$('sScore').textContent=G.score;
   const q=ok/n,role=(GIRL?{pg:'Spielmacherin',wing:'Flügelspielerin',center:'Centerin',def:'Verteidigerin',mix:'Spielerin'}:{pg:'Spielmacher',wing:'Flügelspieler',center:'Center',def:'Verteidiger',mix:'Spieler'})[G.pos];
-  $('sumTitle').textContent=q===1?`${role}-Legende!`:q>=.8?`${GIRL?'Starke':'Starker'} ${role}!`:q>=.6?'Gut gemacht!':'Übung macht den Meister!';
+  $('sumTitle').textContent=q===1?`${role}-Legende!`:q>=.8?`${GIRL?'Starke':'Starker'} ${role}!`:q>=.6?'Gut gemacht!':'Dranbleiben, das wird!';
   const st=q>=.9?3:q>=.7?2:q>=.4?1:0;$('sStars').innerHTML=[0,1,2].map(i=>svgI('star','fill'+(i<st?' on':''))).join('');
   $('sumTxt').textContent=q===1?'Alles richtig gelesen. Versuch das nächste Level!':q>=.8?'Du liest die Verteidigung schon richtig gut.':q>=.6?'Schon ordentlich. Achte besonders darauf, wer hilft.':'Schau dir die Tipps nochmal an und probier es gleich wieder.';
   const cat=[['Zum Korb (mit Ball)',r=>r.ans==='drive'&&!r.off],['Pass zum freien Mitspieler',r=>r.ans.startsWith('pass:')],['Selbst werfen',r=>r.ans==='shot'&&!r.off],['Ohne Ball: zum Korb laufen',r=>r.ans==='drive'&&r.off],['Ohne Ball: Ball fordern / Platz lassen',r=>r.ans==='shot'&&r.off]];
   const rowH=(label,rs)=>{if(!rs.length)return'';const k=rs.filter(r=>r.ok).length;return`<div class="br"><span>${label}</span><span style="color:${k===rs.length?'#7ff0ad':k?'#ffc83d':'#ff8a80'}">${k}/${rs.length}</span></div>`;};
   const played=[...new Set(G.results.map(r=>r.play))];
   $('sBreak').innerHTML='<div class="sec-t">Nach Lernziel</div>'+Object.keys(LZ).map(k=>rowH(svgI(LZ[k].i)+LZ[k].n,G.results.filter(r=>lzKeys(r).includes(k)))).join('')+
-    '<div class="sec-t">Nach Spielzug</div>'+played.map(p=>rowH(PLAYS[p].name,G.results.filter(r=>r.play===p))).join('')+(G.results.some(r=>r.def)?'':'<div class="sec-t">Nach Entscheidung</div>'+cat.map(([l,f])=>rowH(l,G.results.filter(f))).join(''));
+    '<div class="sec-t">Nach Situation</div>'+played.map(p=>rowH(PLAYS[p].name,G.results.filter(r=>r.play===p))).join('')+(G.results.some(r=>r.def)?'':'<div class="sec-t">Nach Entscheidung</div>'+cat.map(([l,f])=>rowH(l,G.results.filter(f))).join(''));
   const key=bestKey(),prev=+(store.get(key)||0);
   if(G.score>prev){store.set(key,G.score);$('sBest').innerHTML=svgI('star','fill')+(prev?`Neuer Rekord! (vorher ${prev})`:'Erster Rekord gesetzt!');if(st)setTimeout(()=>confetti(60),400);}
   else $('sBest').textContent=`Dein Rekord mit diesen Einstellungen: ${prev}`;

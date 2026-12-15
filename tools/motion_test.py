@@ -8,7 +8,7 @@ Gemeldet wird
   (ball.hold, ohne Fangen, Pass, Wurf oder Korbleger). Wer mit dem Ball läuft, muss dribbeln.
 
 Aufruf:
-  python3 tools/motion_test.py --three package/build/three.min.js [--pos pg,wing,center,def] [--level 1,2,3] [--gpu]
+  python3 tools/motion_test.py --three package/build/three.min.js [--pos pg,wing,center,def] [--level 1,2,3] [--plays wreb,wfill] [--gpu]
 
 Liegt neben three.min.js auch package/examples/jsm (tar xzf three-0.149.0.tgz package/build package/examples/jsm),
 kommen GLTFLoader und SkeletonUtils von dort statt von jsDelivr.
@@ -76,6 +76,11 @@ async def run(a):
               vs.forEach(v=>{o.push([k,v,'richtig']);o.push([k,v,'falsch']);o.push([k,v,'zweite']);});});return o;}''', pos)
             if lv == '1':
                 items = [x for x in items if x[2] != 'zweite']
+            if a.plays:
+                items = [x for x in items if x[0] in a.plays.split(',')]
+            if not items:
+                await pg.close()
+                continue
             await pg.evaluate('b=>{window.__bag=b.map(x=>[x[0],x[1]])}', items)
             await pg.evaluate(f'window.__G.rounds={len(items)}')
             await pg.click('#startBtn')
@@ -112,6 +117,7 @@ if __name__ == '__main__':
     ap.add_argument('--three', required=True)
     ap.add_argument('--pos', default='pg,wing,center,def')
     ap.add_argument('--level', default='1,2,3', help='Stufen, z. B. 3 oder 1,2,3')
+    ap.add_argument('--plays', help='nur diese Spielzüge, z. B. wreb,wfill')
     ap.add_argument('--vmax', type=float, default=8.0)
     ap.add_argument('--hold', type=float, default=.5)
     ap.add_argument('--chrome')

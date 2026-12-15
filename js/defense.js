@@ -400,7 +400,49 @@ function buildDInb(v,T,L,M5){
       :'Dein Gegenspieler kommt zum Ball, um den Einwurf zu fangen. Stell dich zwischen ihn und den Ball, mit einer Hand im Passweg. Den Einwerfer deckt schon dein Mitspieler.',
     rule:cut?'Bei jedem Schnitt mitgehen und den Ball sehen. Hand in den Passweg!':'Ein Pass weg: Ball, du, Gegenspieler. Eine Hand im Passweg, höchstens zwei Schritte weg.'});
 }
+// --------- Abwehr 14: Unterzahl 2 gegen 3 (Issue 106) ---------
+// Schnellangriff 3 gegen 2, du und ein Mitspieler (dT) seid zurück. Kein Doppeln: einer stoppt den Ball, einer schützt den Korb.
+// top: Du bist vorne, dein Mitspieler steht unter dem Korb → dem Ballführer vor der Freiwurflinie in den Weg.
+// back: Du bist hinten, dein Mitspieler hat vorne den Ball gestoppt, der Pass geht zum Flügel → du nimmst den ersten Pass,
+// dein Mitspieler rückt unter den Korb nach. Der Flügel heißt M (für defRun), ist aber nicht markiert (noMark): Es gibt
+// keinen festen Gegenspieler, und die Markierung würde verraten, wohin der Pass geht.
+function buildDThree(v,T,L,M5){
+  const s=R()<.5?-1:1,top=v==='top'; // Flügel M auf Seite s
+  const H=addP('H','def',5),B=addP('B','off',1,{sel:false}),dT=addP('dT','def',6);
+  const Mp=addP(top?'W':'M','off',s<0?3:2,{sel:false}),O=addP('O','off',s<0?2:3,{sel:false});
+  const dB=addP('dB','def',8),C=addP('C','off',5,{sel:false}),dC=addP('dC','def',9);
+  const K=M5===5?addP('K','off',4,{sel:false}):null,dK=M5===5?addP('dK','def',10):null;
+  [dB,C,dC,K,dK].forEach(p=>p&&(p.trail=true));
+  const nb=L===3?.8:L===2?.4:0; // ab Mittel ist der Ballführer schon etwas näher an der Freiwurflinie
+  let b,m,good,spots,o;
+  if(top){b=pt(-s*rand(.2,.5),rand(-9.0,-8.6)+nb);m=pt(s*rand(4.7,5.1),rand(-7.6,-7.0));
+    setPath(B,[[0,-s*.2,-21],[T,b.x,b.z]],true);setPath(Mp,[[0,s*4.4,-20.5],[T,m.x,m.z]],true);setPath(O,[[0,-s*4.4,-20.2],[T,-m.x,m.z+rand(-.3,.3)]],true);
+    setPath(H,[[0,s*1.2,-12.5],[T,s*1.1,-6.2]],true);setPath(dT,[[0,-s*1.0,-10.5],[T*.8,-s*.3,-1.9],[T,-s*.3,-1.7]],true);
+    const[v0,v1]=unitV(-b.x,-b.z);
+    good={x:b.x+v0*1.3,z:b.z+v1*1.3,name:'dem Ballführer in den Weg',res:'stopDrive'};
+    spots=mkSpots([good,{x:s*.6,z:-2.2,name:'zurück unter den Korb',res:'pullB',note:'Unter dem Korb stand schon dein Mitspieler. Ihr wart beide hinten, und der Ballführer konnte bis zur Freiwurflinie dribbeln und frei werfen.'},
+      {x:m.x-s*.7,z:m.z+1.0,name:'zum Flügel',res:'pullB',note:'Du bist zum Flügel gelaufen. Vor dem Ballführer stand keiner, und er konnte bis zur Freiwurflinie dribbeln und frei werfen.'}]);
+    o={slowRes:'pullB',camFix:{x:s*1.0,z:-13.2,dx:0,dz:1},q:{t:'Wo war der Ballführer?',r:'B'},rel:['B','W','O','dT'],
+      why:'Drei Angreifer gegen euch zwei. Dein Mitspieler schützt schon den Korb. Du bist vorne: Stell dich dem Ballführer vor der Freiwurflinie in den Weg, damit er nicht frei werfen oder zum Korb ziehen kann. Das ist kein Doppeln, denn du bist der Einzige am Ball.'};}
+  else{b=pt(-s*rand(.2,.5),rand(-7.6,-7.2));m=pt(s*rand(4.8,5.2),rand(-5.0,-4.4));
+    setPath(B,[[0,-s*.3,-18.5],[T*.5,b.x,b.z]],true);setPath(Mp,[[0,s*4.5,-18],[T*.7,m.x,m.z]],true);setPath(O,[[0,-s*4.5,-17.6],[T*.75,-s*rand(4.8,5.2),rand(-5.2,-4.6)]],true);
+    const[v0,v1]=unitV(-b.x,-b.z);setPath(dT,[[0,-s*.4,-11.5],[T*.5,b.x+v0*1.2,b.z+v1*1.2]],true);
+    const h0=pt(s*rand(.2,.5),rand(-2.2,-1.8));setPath(H,[[0,s*.8,-9.5],[T*.55,h0.x,h0.z]],true);
+    const[u0,u1]=unitV(-m.x,-m.z);
+    good={x:m.x+u0*1.1,z:m.z+u1*1.1,name:'eine Armlänge vor dem Flügel',res:'goodClose'};
+    spots=mkSpots([good,{x:h0.x,z:h0.z,name:'unter dem Korb bleiben',res:'openShot',note:'Unter dem Korb hast du gewartet, aber der Ball war schon beim Flügel. Der Flügel konnte frei werfen.'},
+      {x:b.x+s*.9,z:b.z+.8,name:'zum Passgeber',res:'passShot',note:'Beim Passgeber stand schon dein Mitspieler. Zu zweit zu ihm laufen heißt Doppeln'+(PROFILE.age==='U14'?'.':', und das ist im Minibasketball verboten.')+' Der Flügel konnte frei werfen.'}]);
+    o={give:{to:'M',t0:T*.55,t1:T*.85},slowRes:'openShot',camFix:{x:s*1.0,z:-11.6,dx:0,dz:1},q:{t:'Wohin ging der Pass?',r:'M'},rel:['B','M','O','dT'],noMark:true,
+      outcome:(c,ok,f)=>{if(c==='spot:'+good.id)later(.25,()=>goTo(dT,[[.9,-s*.3,-1.8]]));defOutcome(c,ok,f);}, // dein Mitspieler rückt unter den Korb nach
+      why:'Drei Angreifer gegen euch zwei. Dein Mitspieler hat vorne den Ball gestoppt, und der Ballführer hat zum Flügel gepasst. Du bist hinten, also nimmst du den ersten Pass: Lauf zum Flügel und stopp eine Armlänge vor ihm. Dein Mitspieler rückt unter den Korb nach.'};}
+  const zb=b.z-7.5;setPath(dB,[[0,b.x-s*.6,zb-6],[T,b.x-s*.5,zb]],true);
+  setPath(C,[[0,s*1.6,zb-8],[T,s*1.5,zb-2]],true);setPath(dC,[[0,s*2.2,zb-9],[T,s*2.1,zb-3]],true);
+  if(K){setPath(K,[[0,-s*1.4,zb-9.5],[T,-s*1.3,zb-3.5]],true);setPath(dK,[[0,-s*1.9,zb-10.5],[T,-s*1.8,zb-4.5]],true);}
+  return defRet(good,spots,Object.assign({ballAt:'B',prompt:'Zu zweit gegen drei! Wo stellst du dich hin?',
+    rule:'Zu zweit gegen drei: Vorne stoppt den Ball, hinten schützt den Korb und nimmt den ersten Pass.'},o));
+}
 function defCheer(){
+  hallReaction('def');
   sfx.crowd();
   players.forEach(p=>{
     const roll=Math.random();
@@ -447,3 +489,133 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   else layup(Hb,bad);}
 
 const POS={pg:{name:'Aufbau (Point Guard)',short:'Aufbau',num:1,at:[30,37]},wing:{name:'Flügel',short:'Flügel',num:3,at:[11,27]},center:{name:'Center',short:'Center',num:5,at:[14.5,12.5]},def:{name:'Verteidigung',short:'Abwehr',num:'V',at:[30,26],red:true},mix:{name:'Trainingsthema',short:'Thema',num:'T',at:[30,26]}};
+
+// Hilfe beim zweiten Durchbruch. Der Startwert bestimmt, wie früh die
+// Verteidiger den Ball sehen. Ob sie helfen können, entscheidet der Laufweg.
+function reactToDrive(sc){
+  const read=sc.driveRead;
+  if(!read||read.done||ball.owner!==Hd||G.t<sc.T*.22)return;
+  const [ux,uz]=unitV(-Hd.x,-Hd.z);
+  if(Hd.vx*ux+Hd.vz*uz<.6)return;
+  read.done=true;
+  const end=pathEnd(Hd),spot=pt(end.x+ux*1.05,end.z+uz*1.05);
+  const time=sc.T-Hd.pt;
+  let best=null;
+  for(const p of players){
+    const D=GUARD[p.role];
+    if(!p.sel||!D||D===role('dH'))continue;
+    const dist=Math.hypot(D.x-spot.x,D.z-spot.z);
+    const turn=Math.max(0,(D.vx*(D.x-spot.x)+D.vz*(D.z-spot.z))/(dist||1));
+    const wait=Math.max(.01,read.look[D.role]-Hd.pt);
+    const need=wait+.15+dist/4.5+turn*.06;
+    if(!best||need<best.need)best={D,need,wait};
+  }
+  if(!best)return;
+  const {D,need,wait}=best;
+  const path=[[0,D.x,D.z],[wait,D.x,D.z]];
+  // Eine knappe Verspätung bleibt im Standbild sichtbar. Bei großem
+  // Rückstand lohnt sich der volle Lauf nicht mehr.
+  if(need<=time+.06){
+    // Wer erst spät ankommt, stoppt seitlich statt in den Ballführer zu laufen.
+    const side=Math.sign((D.x-spot.x)*uz-(D.z-spot.z)*ux);
+    const gap=side*clamp((need-time+.18)*5,0,1.15);
+    path.push([need,spot.x+uz*gap,spot.z-ux*gap]);
+    sc.helper=D.role;
+  }else{
+    // Bei zu wenig Zeit kurz Hilfe antäuschen und die Zuordnung halten.
+    const left=time-wait;
+    if(left<.45)return;
+    const u=Math.min(.35,.38*left/(need-wait));
+    path.push([wait+left*.42,lerp(D.x,spot.x,u),lerp(D.z,spot.z,u)],[time,D.x,D.z]);
+    sc.fake=true;
+  }
+  setPath(D,path,true);
+}
+
+// Im Standbild zählt der tatsächlich geschlossene Weg, auch nach Ausweichen.
+// Breite in Metern quer zur Verbindung vom Ballführer zum Korb.
+function readDrive(sc){
+  const [ux,uz]=unitV(-Hd.x,-Hd.z);
+  const defenders=players.filter(p=>p.team==='def');
+  const lane=D=>{
+    const x=D.x-Hd.x,z=D.z-Hd.z,along=x*ux+z*uz;
+    return along>.12&&along<Math.hypot(Hd.x,Hd.z)?Math.abs(x*uz-z*ux):Infinity;
+  };
+  const width=Math.min(...defenders.map(lane));
+  const targets=players.filter(p=>p.sel&&GUARD[p.role]).map(p=>{
+    const [dx,dz]=unitV(p.x-Hd.x,p.z-Hd.z),length=Math.hypot(p.x-Hd.x,p.z-Hd.z);
+    let room=Infinity,gap=Infinity;
+    for(const D of defenders){
+      room=Math.min(room,Math.hypot(p.x-D.x,p.z-D.z));
+      const x=D.x-Hd.x,z=D.z-Hd.z,t=x*dx+z*dz;
+      if(t>.4&&t<length-.25)gap=Math.min(gap,Math.abs(x*dz-z*dx));
+    }
+    return {p,room,gap,help:lane(GUARD[p.role]),choice:'pass:'+p.role};
+  });
+  const open=targets.filter(t=>t.room>1.65&&t.gap>.42&&t.help<1.35);
+  open.sort((a,b)=>a.help-b.help);
+  const choices=open.map(t=>t.choice);
+  if(width>=.9)choices.push('drive');
+  // Ist der direkte Weg zu und die Hilfe abgesichert, den Angriff außen neu aufbauen.
+  const reset=!choices.length;
+  if(reset){
+    const safety=t=>Math.min(t.gap/.42,t.room/1.65);
+    const best=Math.max(...targets.map(safety));
+    for(const t of targets)if(safety(t)>=best-.05)choices.push(t.choice);
+  }
+  sc.driveRead.choices=choices;
+  sc.driveRead.reset=reset;
+  sc.notes={};
+  for(const t of targets)if(t.gap<=.42)sc.notes[t.choice]='Der Passweg war zugestellt. Schau auch zwischen dich und deinen Mitspieler.';
+  const primary=width>1.05?'drive':choices[0];
+  setFollowAnswer(sc,primary);
+  sc.rule=reset?VOICE.r_ptrail_hold:sc.ans==='drive'?RULE_LAY:RULE_KICK;
+  sc.why=reset?'Die Abwehr ist zurück. Über '+choiceName(sc.ans)+' kannst du neu aufbauen.':
+    sc.ans==='drive'?'Die Hilfe ist nicht rechtzeitig im Weg. Du kannst direkt zum Korb ziehen.':
+    'Die Hilfe schließt den Weg zum Korb. Frei bleibt '+role(sc.ans.slice(5)).name+'.';
+  if(choices.length>1){
+    if(!reset)sc.rule=VOICE.r_backdoor_gap;
+    sc.why='Hier gibt es mehrere gute Lösungen. '+choices.map(choiceName).join(' oder ')+'.';
+  }
+}
+
+// Nach dem Abspiel zählt, ob dein Verteidiger die ersten Schritte zum Korb versperrt.
+function readCut(sc){
+  const D=role('dH'),[ux,uz]=unitV(-Hd.x,-Hd.z);
+  const x=D.x-Hd.x,z=D.z-Hd.z,along=x*ux+z*uz;
+  const gap=along>0&&along<2.8?Math.abs(x*uz-z*ux):Infinity;
+  sc.cutRead.choices=gap<.8?['shot']:gap>1.05?['drive']:['drive','shot'];
+  setFollowAnswer(sc,gap<.95?'shot':'drive');
+  const cut=sc.ans==='drive';
+  sc.why=cut?'Dein Verteidiger lässt dir den Weg zum Korb. Schneide hinter ihm zum Korb und biete dich an.':
+    'Dein Verteidiger bleibt zwischen dir und dem Korb. Zieh ihn nach außen und mach Platz für deinen Mitspieler.';
+  if(sc.cutRead.choices.length>1){
+    sc.why='Dein Verteidiger steht seitlich versetzt. Du kannst an ihm vorbeischneiden oder ihn nach außen ziehen.';
+  }
+}
+
+function setFollowAnswer(sc,choice){
+  const options=sc.driveRead||sc.cutRead;
+  if(!options?.choices.includes(choice))return;
+  sc.ans=choice;
+  if(sc.cutRead){
+    sc.lz=lzOf('give',choice==='drive'?'cut':'stay',choice,true);
+    sc.rule=choice==='drive'?VOICE.r_give_cut:VOICE.r_give_stay;
+  }else{
+    sc.lz=lzOf('dkick',choice==='drive'?'lay':'kickL',choice,false);
+    sc.helper=choice==='drive'||options.reset?null:GUARD[choice.slice(5)].role;
+  }
+}
+
+// Erst Strecke gutmachen, dann vor dem Werfer mit kurzen Schritten abbremsen.
+function closeOut(D,X,delay){
+  const [ux,uz]=unitV(-X.x,-X.z);
+  const end=pt(X.x+ux*1.1,X.z+uz*1.1);
+  const d=Math.hypot(end.x-D.x,end.z-D.z);
+  if(d<.15)return;
+  const steps=[[delay,D.x,D.z]];
+  const run=Math.max(0,d-.95);
+  if(run>.1)steps.push([delay+run/5.2,lerp(D.x,end.x,run/d),lerp(D.z,end.z,run/d)]);
+  steps.push([delay+run/5.2+Math.min(.42,d/2.3),end.x,end.z]);
+  goTo(D,steps,true);
+}
