@@ -44,6 +44,8 @@ Die Spielerkarte (Reiter **Lernziele**) zeigt für jedes Kind, wie oft es welche
 - **Rim Run im Schnellangriff:** Spielzüge „Rim Run“ (Center, ohne Ball: sprinten oder hinten bleiben) und „Rim Run mit Ball“ (Center: Pass im Lauf, dann Korbleger oder Pass zum freien Läufer).
 - **Umschalten ohne Ball:** Spielzug „Ballgewinn: Lauf los!“ (Flügel): Hat der Center den Rebound und ist frei, sofort breit an der Seitenlinie nach vorne sprinten. Wird er eng gedeckt, ihm entgegenkommen und den kurzen Pass holen.
 - **Kein Vorteil im Schnellangriff:** Spielzug „Kein Vorteil vorne“ (Aufbau): Ist die Abwehr zurück, nicht reinzwängen. Kommt der Center als Nachläufer frei hinterher, Pass zu ihm. Ist auch er gedeckt, abbremsen und den Ball sichern. Ist nur ein Verteidiger zurück und bleibt beim Läufer: Korbleger.
+- **Offensiv-Rebound-Regeln:** Spielzug „Wurf! Rebound oder zurück?“ (Flügel, ohne Ball): Wirft ein Mitspieler und du stehst in der Ecke auf der anderen Seite, geh zum Rebound, denn Fehlwürfe springen meist auf die andere Seite. Stehst du oben auf der Ballseite, lauf zurück und sichere. Ab Mittel blockt dich dein Verteidiger manchmal schon aus, dann ist zurücklaufen richtig.
+- **Pass und raus, Spiel über den Center:** Spielzug „Pass zum Center, und dann?“ (Flügel, ohne Ball): Nach dem Pass ans Brett schneiden, wenn der eigene Verteidiger zum Center schaut, sonst weg in die Lücke. Der Center passt, Übergaben aus der Hand gibt es nicht.
 - **Transition-Verteidigung:** „Erste:r zurück sichert den Korb“, alle sprinten hinter den Ball. Spielzug „Zurück in die Abwehr“ (Abwehr): erst den Korb sichern, dann den Ball stoppen, dann den eigenen Gegenspieler finden. Spielzug „Unterzahl 1 gegen 2“ (Abwehr): allein gegen zwei erst den Korb schützen und Zeit gewinnen, bis die anderen zurück sind. Feste Zuordnungen wie in der Zonenverteidigung gibt es für Minis nicht (MMV-Pflicht), deshalb endet der Spielzug beim eigenen Gegenspieler.
 - **Wofür spielen wir?** Korbnahe Abschlüsse, freie Würfe von außen, Freiwürfe: Lernziel „Guter Wurf“.
 - Blöcke, Pick & Roll und Handoffs aus der Spielkonzeption wurden bewusst **nicht** übernommen (Miniregeln).
@@ -74,6 +76,11 @@ Aushelfen nach einem Durchbruch ist auch im Minibasketball erlaubt und gilt nich
 - **Transition** (Kap. 5.3): Pass nach vorne statt Dribbling über das ganze Feld („Langer Pass“, „Rebound“), breite Laufwege („Läufer“), 3 gegen 1 („3 gegen 1“, Aufbau: der Verteidiger steht auf der Seite eines Läufers, also Pass zum anderen), 2 gegen 1 („2 gegen 1“, Aufbau) und 3 gegen 2. In der Verteidigung „erst Korb, dann Ball“ („Zurück in die Abwehr“).
 - **Mann-Mann-Positionen** (Kap. 5.3): ein Pass weg, zwei Pässe weg und „jump to the ball“, also bei jeder Ballbewegung die Position anpassen („Mitgehen beim Pass“). Auch bei jedem Schnitt des Gegenspielers mitgehen und den Ball sehen („Backdoor verteidigen“).
 - **Unterzahl verteidigen** (Kap. 5.3, Transition): im 1 gegen 2 den Korb schützen, zwischen beiden stehen und erst spät zum Ball („Unterzahl 1 gegen 2“).
+- **Cutting off the Post** (Mini Manual) und **Pass, Cut and Replace / Filling Spots** (Coaches Manual): „Pass zum Center, und dann?“ und „Platz auffüllen“ (Flügel, ohne Ball): Schneidet ein Mitspieler zum Korb, füll seinen Platz auf. Ist der Platz schon besetzt (der Center kommt hoch), bleib auf deinem Platz.
+
+**DBB: Leitfaden für das Training mit Kindern und Jugendlichen (2016)**
+- **Rahmentrainingsplan, Über- und Unterzahl:** Nach 1 gegen 2 kommt 2 gegen 3. Spielzug „Unterzahl 2 gegen 3“ (Abwehr): Vorne stoppt den Ball, hinten schützt den Korb und nimmt den ersten Pass. Kein Doppeln.
+- **3 gegen 3: Positionen auffüllen:** Spielzug „Platz auffüllen“ (Flügel).
 - **Keine Zonenverteidigung, kein Doppeln** (Kap. 5.2) wie in den Miniregeln.
 
 ## Fachbegriffe: Deutsch mit gängigen Fachwörtern
@@ -147,6 +154,9 @@ Was das genau heißt:
 | Flügel | Pass zum Center | 3,6 / 3,1 / 2,7 | S, H | – |
 | Flügel | Mitspieler in Not | 3,6 / 3,1 / 2,7 | S; der Aufbau nimmt den Ball später auf | – |
 | Flügel | Ballgewinn: Lauf los! | 3,4 / 3,0 / 2,6 | S | – |
+| Flügel | Wurf! Rebound oder zurück? | 3,6 / 3,1 / 2,7 | S; zusätzliche Variante: dein Verteidiger blockt dich schon aus (dann zurück) | – |
+| Flügel | Pass zum Center, und dann? | 3,6 / 3,1 / 2,7 | S, T (dein Verteidiger schaut erst zum Center und bleibt dann doch bei dir, oder umgekehrt) | – |
+| Flügel | Platz auffüllen | 3,6 / 3,1 / 2,7 | S | – |
 | Center | Ball am Brett | 3,6 / 3,2 / 2,8 | S, H, T | K |
 | Center | Ball an der Freiwurflinie | 3,4 / 3,0 / 2,6 | S, H, T | – |
 | Center | Aufbau zieht zum Korb | 3,4 / 3,0 / 2,6 | S, T | – |
@@ -169,6 +179,7 @@ Was das genau heißt:
 | Abwehr | Dribbling beendet | 3,4 / 3,0 / 2,6 | S (er nimmt den Ball später auf) | M |
 | Abwehr | Gegenspieler läuft zum Ball | 3,4 / 3,0 / 2,6 | S | M |
 | Abwehr | Einwurf verteidigen | 3,4 / 3,0 / 2,6 | S | M |
+| Abwehr | Unterzahl 2 gegen 3 | 3,4 / 3,0 / 2,6 | Der Ballführer ist schon näher an der Freiwurflinie (Profi noch näher), S | – (keine Markierung, es gibt keinen festen Gegenspieler) |
 
 Auf Profi sind die Zeiten kürzer **und** alles aus der Spalte „Ab Mittel“ kommt stärker bzw. öfter.
 
@@ -201,6 +212,7 @@ Hier bist du der Verteidiger im weißen Trikot. Im Entscheidungsmoment tippst du
 | Unterzahl 1 gegen 2 | Allein gegen zwei im Schnellangriff: erst den Korb schützen und zwischen beiden stehen, erst spät dem Ballführer in den Weg |
 | Gegenspieler läuft zum Ball | Du bist Helfer, und dein Gegenspieler läuft zum Ball. Läuft er hoch zur Freiwurflinie: zwischen ihn und den Ball, Hand in den Passweg. Läuft er quer durch die Zone zum Brett: ihm auf der Ballseite in den Weg, bevor er am Brett ist. Nicht in der Zone stehen bleiben und nicht zum Ballführer (Doppeln) |
 | Einwurf verteidigen | Kommt dein Gegenspieler zum Einwurf: zwischen ihn und den Ball. Läuft er backdoor: mitlaufen. Nicht zum Einwerfer, den deckt schon einer (sonst Doppeln) |
+| Unterzahl 2 gegen 3 | Schnellangriff 3 gegen 2, ihr seid zu zweit zurück. Bist du vorne: dem Ballführer vor der Freiwurflinie in den Weg. Bist du hinten und der Ball geht zum Flügel: du nimmst den ersten Pass, dein Mitspieler rückt unter den Korb nach. Nicht beide unter den Korb, nicht zu zweit zum Ball (Doppeln) |
 
 ## Mädchen-Version
 
@@ -253,3 +265,5 @@ Beispiel für die Elterngruppe
 - DBB: Spielkonzeption zur Entwicklung von Nationalspielern & Nationalspielerinnen, Alan Ibrahimagic & Stefan Mienack, Oktober 2022. <https://basketball-bund.de/wp-content/uploads/sites/2/2022/12/SPIELKONZEPTION-ZUR-ENTWICKLUNG-VON-NATIONALSPIELERN-NATIONALSPIELERIN....pdf>
 - DBB: Kriterien bei der Beobachtung der Mann-Mann-Verteidigung (U14/U16). <https://www.basketball-bund.de/wp-content/uploads/sites/2/2021/08/MMV-Kriterien.pdf>
 - FIBA/WABC: Coaching Manual Mini-Basketball. <https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaching-manual-mini-basketball-eng.pdf>
+- FIBA/WABC: Coaches Manual (Pass, Cut and Replace; Filling Spots). <https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf>
+- DBB: Leitfaden für das Training mit Kindern und Jugendlichen, Blümel, Ibrahimagic, Menz, Stein, 2016 (Rahmentrainingsplan, Unterzahl 2-3, 3-3 Positionen auffüllen). <https://basketball-bund.de/wp-content/uploads/sites/2/2021/10/1.10-Leitfaden-fuer-das-Training-mit-Kindern-und-Jugendlichen.pdf>
