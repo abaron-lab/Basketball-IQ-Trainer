@@ -22,11 +22,11 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <ul><li><b>Miniregeln 2024</b>: U10 und U12 spielen 4 gegen 4 (5 gegen 5 nur in der leistungsorientierten U12). Keine Blöcke, keine Übergaben aus der Hand, Doppeln verboten. Deshalb gibt es im Spiel keine Screens, und bei „Ball am Brett“ hilft ein zweiter Verteidiger erst aus, wenn der Center zum Korb zieht.</li>
 <li><b>Lernen durch Ausprobieren</b>: Der Leitfaden empfiehlt, den Kindern keine fertige Lösung vorzugeben, sondern Fragen zu stellen. Nach einer falschen Entscheidung fragt das Spiel deshalb zuerst, z. B. „Wer hat ausgeholfen?“, und erklärt erst danach.</li>
 <li><b>Prinzipien der Nachwuchs-Nationalteams</b> (DBB-Spielkonzeption): schnelle Entscheidung Wurf, Drive oder Pass, Extra-Pass, „1 can’t guard 2“, Attackieren und Platz machen (Pass und raus), Rim Run im Schnellangriff, Offensiv-Rebound (von der anderen Seite zum Korb, von oben zurück), nach Ballverlust zurück: erst den Korb sichern, dann den Ball.</li>
-<li><b>FIBA Coaching Manual Mini-Basketball</b>: spielnah lernen und Fragen stellen statt vorsagen („game-based teaching“). Aus dem 3 gegen 3 und 4 gegen 4: Backdoor-Cut, Pass und geh, Flash-Cut, Ball umkehren, Platz lassen statt zum Ball laufen, Schnellangriff mit Pass nach vorne. In der Verteidigung: ein Pass weg, zwei Pässe weg, bei jedem Pass mitgehen („jump to the ball“), im Umschalten erst Korb, dann Ball.</li>
+<li><b>FIBA Coaching Manual Mini-Basketball</b>: spielnah lernen und Fragen stellen statt vorsagen („game-based teaching“). Aus dem 3 gegen 3 und 4 gegen 4: Backdoor-Cut, Pass und geh, Flash-Cut, Seite wechseln, Platz lassen statt zum Ball laufen, Schnellangriff mit Pass nach vorne. In der Verteidigung: ein Pass weg, zwei Pässe weg, bei jedem Pass mitgehen („jump to the ball“), im Umschalten erst Korb, dann Ball.</li>
 <li><b>Mann-Mann-Kriterien</b> (DBB, U14/U16): am Ball höchstens 1,5 m Abstand zwischen Gegenspieler und Korb, einen Passweg weg höchstens 1,5 m absinken, Helfen nach einem Durchbruch und sofort zurück zum eigenen Gegenspieler. Für Minis gelten die Miniregeln, die Kriterien dienen hier als Orientierung. Aushelfen ist erlaubt, Doppeln nicht.</li></ul>
 <h3>So nutzt ihr es im Verein</h3>
 <ul><li>In der <b>Übersicht</b> könnt ihr ein Team anlegen, Spieler einladen oder ein Trainingsthema direkt spielen.</li>
-<li>Unter <b>Homework</b> wählt ihr Thema, Spielzüge und Frist. Veröffentlicht die Aufgabe im Team oder teilt einen Einzel-Link. Für das Häkchen braucht ihr 4 von 5 oder 7 von 10 richtigen Entscheidungen.</li>
+<li>Unter <b>Homework</b> wählt ihr Thema, Situationen und Frist. Veröffentlicht die Aufgabe im Team oder teilt einen Einzel-Link. Für das Häkchen braucht ihr 4 von 5 oder 7 von 10 richtigen Entscheidungen.</li>
 <li>Im Tab <b>Team</b> sieht das Trainerteam die Spielerliste und die Bestwerte der Teamaufgaben. Die separate Rangliste für Einzel-Links ist öffentlich.</li></ul>
 <h3>Quellen</h3>
 <ul><li><a href="https://basketball-bund.de/wp-content/uploads/sites/2/2024/07/DBB_Jugend_Miniregeln_2024.pdf" target="_blank" rel="noopener">DBB: Spielregeln Minibasketball (2024)</a></li>
@@ -179,7 +179,7 @@ function startTheme(id,task=null){
   const ps=new Set(keys.map(k=>PLAYS[k.split(':')[0]].pos));
   G.pos=ps.size===1?[...ps][0]:'mix';
   G.rounds=task?.r||10;G.level=level;markSel('lvl','l',level);
-  $('coach').classList.add('hidden');newGame();showBanner(t.n,task?'Hausaufgabe':'Trainingsthema');
+  $('coach').classList.add('hidden');newGame();showBanner(t.n,task?'Homework':'Trainingsthema');
 }
 function coachTab(t){document.querySelectorAll('#coachTabs .lvb').forEach(x=>x.classList.toggle('sel',x.dataset.t===t));document.querySelectorAll('.cpane').forEach(p=>p.classList.toggle('on',p.dataset.t===t));
   const pane=document.querySelector('#coach .cpane.on');
@@ -285,7 +285,7 @@ $('pName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'
 $('pName').addEventListener('change',()=>{const n=cleanName($('pName').value);if(n){store.set('pgt_name',n);saveProf();}renderCard();});
 $('cardNum').textContent=PROFILE.num;
 function showUnlock(res){const nb=res.neu;
-  $('ulT').textContent=nb.length>1?'Neue Abzeichen!':nb.length?'Neues Abzeichen!':'Level-Aufstieg!';
+  $('ulT').textContent=nb.length>1?'Neue Abzeichen!':nb.length?'Neues Abzeichen!':'Level up!';
   $('ulList').innerHTML=nb.map((b,i)=>`<div class="ul-it" style="animation-delay:${.15+i*.15}s">${medal(b,true,true)}<b>${b.n}</b><small>${b.d}</small></div>`).join('')+
     (!nb.length&&res.up?`<div class="ul-it">${svgI('star','fill')}</div>`:'');
   $('ulXp').innerHTML=`<b>+${res.xp} XP</b>`+(res.up?` · Neues Level: <b>${res.up}</b>`:'');
@@ -726,7 +726,7 @@ function maybeWelcome(){receiveHomework();startMembership();
   }
   if(incomingTask){
     $('wGo').lastChild.textContent='HAUSAUFGABE';
-    $('welcome').querySelector('.wl-form .note').textContent=taskTitle(incomingTask)+' · '+incomingTask.r+' Spielzüge · '+LVN[incomingTask.l-1];
+    $('welcome').querySelector('.wl-form .note').textContent=taskTitle(incomingTask)+' · '+incomingTask.r+' Runden · '+LVN[incomingTask.l-1];
   }
   $('wName').value=store.get('pgt_name')||'';WEL.pos=G.pos==='mix'?'pg':G.pos;markSel('wPos','v',WEL.pos);welJersey();
   const g=PROFILE.g||GURL;markSel('wG','v',g);if(g&&g!==PROFILE.g)welG(g);$('welcome').classList.remove('hidden');}

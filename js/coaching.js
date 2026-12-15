@@ -181,7 +181,7 @@ function setHomeworkMode(){
   $('singleBox').open=!coaching;
   $('hwIntro').textContent=coaching?'Für „'+coaching.name+'“ · Ergebnisse nur für das Trainerteam.':
     'Einzelaufgabe ohne Konto. Teile den Link oder QR-Code mit den Eltern. Bitte keine Namen in den Text schreiben.';
-  $('hwNew').textContent=coaching?'Weitere Aufgabe mit diesen Einstellungen':'Neuer Link mit diesen Einstellungen';
+  $('hwNew').textContent=coaching?'Weitere Homework mit diesen Einstellungen':'Neuer Link mit diesen Einstellungen';
   $('coachTry').textContent=accOn()?'Einzel-Link erstellen':'Homework ohne Konto erstellen';
   visible('coachTry',!coaching);
   hwLink();
@@ -252,9 +252,9 @@ function renderCoachTeam(){
   visible('dashReport',!!task);visible('dashBar',!!task&&!!t.players.length);
   $('dashBar').max=t.players.length||1;$('dashBar').value=count;
   $('dashReport').onclick=()=>openReport(task.id);
-  $('coachTaskCount').textContent='Aufgaben verwalten ('+t.tasks.length+')';
+  $('coachTaskCount').textContent='Homework verwalten ('+t.tasks.length+')';
   $('coachTasks').replaceChildren();
-  if(!t.tasks.length)$('coachTasks').textContent='Noch keine Aufgaben.';
+  if(!t.tasks.length)$('coachTasks').textContent='Noch keine Homework.';
   for(const x of t.tasks){
     const row=coachLine(['Nr. '+(t.tasks.length-t.tasks.indexOf(x)),taskTitle(x),x.txt,x.due?'bis '+taskDate(x.due):'',x.r+' Runden'].filter(Boolean).join(' · '));
     row.append(coachButton('Entfernen',()=>{

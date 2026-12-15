@@ -93,7 +93,7 @@ function showMembership(){
   $('joinName').value=store.get('pgt_name')||'';
   $('joinForm').classList.toggle('hidden',!!membership);
   for(const id of ['joinLeave','joinRefresh'])$(id).classList.toggle('hidden',!membership);
-  $('joinTitle').textContent=membership?membership.name+' · '+membership.nick+' '+playerTag(membership.uid):'Team-Code für Hausaufgaben';
+  $('joinTitle').textContent=membership?membership.name+' · '+membership.nick+' '+playerTag(membership.uid):'Team-Code für Homework';
   $('joinNote').textContent=membership?membershipNotice||'Dein Trainerteam sieht deinen Spitznamen und deine Bestwerte.':
     'Ohne eigenes Konto. Beim Beitritt sieht dein Trainerteam deinen Spitznamen und danach automatisch deine Bestwerte bei Teamaufgaben. Bitte nur mit Einverständnis deiner Eltern beitreten.';
 }
@@ -212,11 +212,11 @@ async function syncMembership(raw){
       }
       saveMembership(m);
     }
-    membershipNotice=tasks.some(t=>!t.due||t.due>=taskToday())?'':'Team „'+team.name+'“ · Noch keine aktuellen Aufgaben.';
+    membershipNotice=tasks.some(t=>!t.due||t.due>=taskToday())?'':'Team „'+team.name+'“ · Noch keine aktuelle Homework.';
     mergeTeamTasks(team.board,tasks);
     showMembership();
     if(joining){$('joinCode').value='';closeAcct();}
-    else if(!membershipNotice)$('joinNote').textContent='Aufgaben aktualisiert.';
+    else if(!membershipNotice)$('joinNote').textContent='Homework aktualisiert.';
     await flushPrivate(m);
   }catch(e){
     if(!current())return;
@@ -241,7 +241,7 @@ function startMembership(){
   membershipStarted=true;
   syncMembership();
 }
-$('joinCode').oninput=()=>{$('joinTitle').textContent='Team-Code für Hausaufgaben';};
+$('joinCode').oninput=()=>{$('joinTitle').textContent='Team-Code für Homework';};
 $('joinBtn').onclick=()=>syncMembership($('joinCode').value);
 $('joinCode').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('joinBtn').click();};
 $('joinRefresh').onclick=()=>syncMembership();

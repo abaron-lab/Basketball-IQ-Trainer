@@ -91,7 +91,7 @@ const VOICE={
   r_wrun_run:'Ballgewinn? Sofort an der Seitenlinie nach vorne sprinten!',
   r_wrun_outlet:'Wird dein Center eng gedeckt, komm ihm entgegen und hol dir den kurzen Pass.',
   r_ptrail_trail:'Kein Vorteil vorne? Schau nach hinten: Der Nachläufer ist frei!',
-  r_ptrail_hold:'Alle gedeckt? Nicht reinzwängen: Abbremsen und den Ball sichern.',
+  r_ptrail_hold:'Alle gedeckt? Nicht reinzwängen: Tempo raus und den Ball sichern.',
 };
 // VOICE-END
 const VOICE_ID={};for(const k in VOICE)VOICE_ID[VOICE[k]]=k;
