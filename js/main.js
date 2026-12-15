@@ -59,6 +59,21 @@ function update(rdt,raw=rdt){
     }
     if(!guide&&!G.replay)approachSteps.push([rdt,raw]);
   }
+  // Bei identischer Wahl auch nach dem Stopp die ursprünglichen Schritte
+  // verwenden. Damit bleiben Abwurf, Ringkontakt und Rebound synchron.
+  if(G.phase==='outcome'){
+    if(guide?.sameChoice&&guide.index<outcomeSteps.length){
+      guide.budget+=rdt*(guide.practice?1:.5);
+      while(G.phase==='outcome'&&guide.index<outcomeSteps.length){
+        const dt=outcomeSteps[guide.index];
+        if(guide.budget<dt)break;
+        guide.budget-=dt;guide.index++;
+        advanceSimulation(dt,dt);
+      }
+      return;
+    }
+    if(!guide&&!G.replay)outcomeSteps.push(rdt);
+  }
   advanceSimulation(guide&&!guide.practice?rdt*.5:rdt,raw);
 }
 function advanceSimulation(rdt,raw){
@@ -93,10 +108,11 @@ function advanceSimulation(rdt,raw){
   movePlayers(pdt);
   updMarkFollow();
   players.forEach(p=>faceP(p,dt));
-  if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=dt*(G.phase==='feedback'||G.phase==='summary'?0:7.5);
-  updBall(G.phase==='feedback'||G.phase==='summary'?0:dt);
+  const ballDt=G.phase==='feedback'||G.phase==='feedbackDemo'||G.phase==='summary'?0:dt;
+  if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=ballDt*7.5;
+  updBall(ballDt);
   players.forEach(p=>poseP(p,dt));
-  updNet(dt,gclock);
+  updNet(dt,sc.finishPlan?G.t:gclock);
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
   updRing();posMe();

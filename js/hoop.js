@@ -73,13 +73,32 @@ function forecast(s){
   const trial={...s};
   for(let i=0;i<960;i++){
     const result=stepShot(trial,1/240,ringFrame);
-    if(result)return {result,hits:trial.hits,bounced:trial.bouncedUp};
+    if(result)return {result,hits:trial.hits,boards:trial.boards,bounced:trial.bouncedUp};
   }
   return {};
 }
 function chooseShot(f,make,bank){
   const distance=Math.hypot(ball.x,ball.z),ux=distance?-ball.x/distance:0,uz=distance?-ball.z/distance:1;
   const launch=(offset,height=f.h)=>shotLaunch({x:offset*ux,z:offset*uz},f.d,height);
+  // Beim Brettleger den Weg nach dem Glas mit dem Rücksprungfaktor aus
+  // moveAtRim spiegeln. Nur Bahnen übernehmen, die das Brett wirklich berühren.
+  if(f.layup&&bank&&ball.z<0){
+    const glass=.36-BALL_RADIUS,side=Math.sign(ball.x)||1;
+    for(const h of [f.h,.44,.58]){
+      for(const depth of [.9,.78,1.05,.65]){
+        const shot=shotLaunch({x:side*(make?-.025:.24),z:glass*(1+depth/.48)},f.d,h);
+        const trial=forecast(shot);
+        if(trial.boards&&trial.result===(make?'score':'miss')&&(make||trial.hits))return shot;
+      }
+    }
+  }
+  if(!make&&f.spread){
+    for(const offset of [-.25,-.28,-.31,-.34]){
+      const shot=shotLaunch({x:offset*ux+f.spread*uz,z:offset*uz-f.spread*ux},f.d,f.h);
+      const trial=forecast(shot);
+      if(trial.result==='miss'&&trial.hits)return shot;
+    }
+  }
   if(!make){
     for(const offset of [-.29,-.32,-.35,-.38,-.41]){
       const shot=launch(offset),trial=forecast(shot);
