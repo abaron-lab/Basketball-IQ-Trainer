@@ -3,7 +3,9 @@
 // In Mixamo gibt es diese Bewegungen nicht, deshalb sind sie hier von Hand beschrieben.
 //
 // Aufruf (im Ordner mit three@0.149.0 und @gltf-transform/{core,extensions,functions} v3):
-//   node tools/make_clips.mjs player.glb [ausgabe.glb]
+//   node tools/make_clips.mjs referenz.glb ausgabe.glb [blender-modell.glb]
+// Referenz aus der Git-Historie, siehe CLAUDE.md. Das Blender-Modell braucht
+// getrennte Attributpuffer für joinFootwear in js/rig.js.
 //
 // Verfahren: Jede Bewegung ist eine Folge von Schlüsselposen in Figur-Koordinaten (Meter, x = links der
 // Figur, y = oben, z = vorn, Boden bei y = 0). Eine Pose beschreibt Hüfte (Absenken, Neigung), Oberkörper,
@@ -20,12 +22,12 @@ globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.document = { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {} }), createElement: () => ({ style: {} }) };
 const THREE = await import('three');
 const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-const { NodeIO } = await import('@gltf-transform/core');
+const { NodeIO, VertexLayout } = await import('@gltf-transform/core');
 const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
 const { resample, prune } = await import('@gltf-transform/functions');
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const [inGlb, outArg] = process.argv.slice(2);
+const [inGlb, outArg, player] = process.argv.slice(2);
 const outGlb = outArg || inGlb;
 if (!inGlb) { console.error('Aufruf: node tools/make_clips.mjs player.glb [ausgabe.glb]'); process.exit(1); }
 
@@ -64,7 +66,71 @@ function backKeys() {
   }
   return keys;
 }
+// Hände früh in Position bringen, damit der Jubel vor dem Feedback sichtbar ist.
+const flexPose = {
+  LP: [.36, 1.76, .12], RP: [-.36, 1.76, .12], LF: [-.45, .89, 0], RF: [.45, .89, 0],
+  LN: [-.2, -.1, -1], RN: [.2, -.1, -1], LE: [1, -.1, 0], RE: [-1, -.1, 0],
+  Lsh: .12, Rsh: .12, sp: -.08, hy: .03,
+};
+const threePose = {
+  LP: [.47, 1.62, .39], RP: [-.47, 1.62, .39], LF: [.3, .95, 0], RF: [-.3, .95, 0],
+  LN: [-.1, 0, 1], RN: [.1, 0, 1], LE: [1, -.8, 0], RE: [-1, -.8, 0],
+  hy: .02, sp: -.06,
+};
 export const CLIPS = {
+  flex: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .11, hy: .09, LP: [.44, 1.36, .34], RP: [-.44, 1.36, .34], LF: [.1, .9, .45], RF: [-.1, .9, .45] },
+    { t: .28, ...flexPose, sw: -.12 },
+    { t: .54, hy: .08, np: .15, sw: .1, LP: [.33, 1.69, .16], RP: [-.33, 1.69, .16] },
+    { t: .81, ...flexPose, sw: .18, np: 0 },
+    { t: 1.42, sw: -.15 },
+    { t: 1.76, ...STAND, LP: [.42, 1.28, .32], RP: [-.42, 1.28, .32] }, { t: 2.2, ...STAND },
+  ] },
+  threeUp: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .13, RP: [-.44, 1.45, .4], RF: [-.15, .84, .5], LP: [.27, 1.13, .22] },
+    { t: .31, RP: [-.37, 2.03, .17], RF: [-.2, .98, 0], RN: [.1, 0, 1], Rsh: .24, sr: -.08, sw: .12 },
+    { t: .88, RP: [-.48, 1.98, .16], sw: -.17, sr: .05 },
+    { t: 1.45, RP: [-.34, 2.02, .2], sw: .1 },
+    { t: 1.8, ...STAND, RP: [-.5, 1.38, .3], RF: [-.4, .58, .7] }, { t: 2.2, ...STAND },
+  ] },
+  threeWide: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .12, LP: [.27, 1.35, .37], RP: [-.27, 1.35, .37], LF: [.2, .8, .5], RF: [-.2, .8, .5] },
+    { t: .28, ...threePose, sw: .16 },
+    { t: .67, LP: [.59, 1.71, .31], RP: [-.59, 1.71, .31], sw: -.16 },
+    { t: 1.3, ...threePose, sw: .11 },
+    { t: 1.76, ...STAND, LP: [.38, 1.21, .3], RP: [-.38, 1.21, .3] }, { t: 2.2, ...STAND },
+  ] },
+  // Jubel mit ruhigem Stand. Erstes und letztes Bild stimmen überein.
+  pump: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .23, hy: .01, Rsh: .22, RP: [-.32, 1.99, .2], RF: [0, 1, .2], LP: [.3, 1.17, .27], sr: -.06 },
+    { t: .42, hy: .13, Rsh: 0, RP: [-.24, 1.26, .31], RF: [.25, .6, .8], sr: .12, np: .15 },
+    { t: .68, hy: .02, Rsh: .18, RP: [-.34, 1.89, .26], RF: [0, 1, .2], sr: -.04, np: 0 },
+    { t: .89, hy: .11, Rsh: 0, RP: [-.24, 1.27, .33], RF: [.25, .6, .8], sr: .09 },
+    { t: 1.45, ...STAND }, { t: 2.2 },
+  ] },
+  salute: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .24, LP: [.24, 1.46, .32], LF: [-.4, .75, .5], LE: [1, -.7, 0], sw: -.12 },
+    { t: .43, LP: [.18, 1.72, .19], LF: [-.87, .5, 0], LN: [0, -.2, 1], LE: [1, -.3, 0], np: .12 },
+    { t: .68, LP: [.49, 1.96, .31], LF: [.5, .76, .4], LN: [-.4, -.4, 1], Lsh: .17, np: -.05, sw: .17 },
+    { t: 1.1, LP: [.58, 1.83, .25], LF: [.8, .5, .3], sw: .23 },
+    { t: 1.5, LP: [.52, 1.25, .26], LF: [.65, -.55, .4], LN: [-.6, -.8, 0], Lsh: 0 },
+    { t: 2.2, ...STAND },
+  ] },
+  victory: { d: 2.2, keys: [
+    { t: 0 },
+    { t: .17, hy: .1, LP: [.41, 1.4, .32], RP: [-.41, 1.4, .32], LF: [.2, .8, .6], RF: [-.2, .8, .6] },
+    { t: .38, hy: 0, Lsh: .25, Rsh: .25, LP: [.55, 1.99, .13], RP: [-.55, 1.99, .13],
+      LF: [.6, .8, 0], RF: [-.6, .8, 0], LN: [-.5, .3, 1], RN: [.5, .3, 1], np: -.1, sp: -.09 },
+    { t: .78, hx: .05, sr: -.08, sw: .18 },
+    { t: 1.25, hx: -.05, sr: .08, sw: -.18 },
+    { t: 1.65, ...STAND, LP: [.61, 1.36, .12], RP: [-.61, 1.36, .12], LF: [.9, -.2, .3], RF: [-.9, -.2, .3], LN: [0, -1, 0], RN: [0, -1, 0] },
+    { t: 2.2, ...STAND },
+  ] },
   // Abwehrschritt nach links (+x), gespiegelt nach rechts. Je halber Zyklus
   // bewegt sich das Standbein relativ zur Hüfte um 32 cm entgegen der Laufrichtung.
   // Der Schwungfuß hebt gleich am Anfang ab und setzt erst am Ende auf (sonst schleift er über den Boden).
@@ -89,16 +155,15 @@ export const CLIPS = {
     { t: .14, hy: -.05, hp: .02, sp: -.02, Lfp: .55, Rfp: .55, Lf: [.12, .19, -.04], Rf: [-.14, .19, .06], Lt: 1, Rt: 1,
       B: [-.08, 1.6, .25], RN: [.35, .65, .6], RF: [.05, .7, -.6], RE: [-.2, -.5, 1], LN: [-1, 0, .1], LF: [0, .9, .3], LE: [1, -.3, .3], Rsh: .1 },
     { t: .19, Lt: 0, Rt: 0, Lfp: .7, Rfp: .7, Lf: [.11, .14, -.06], Rf: [-.13, .14, .04], np: -.07,
-      B: [-.09, 1.9, .2], RN: [.12, .93, .3], RF: [0, .3, -.95], RE: [-.15, -.6, 1], Rsh: .2 },
-    { t: .24, B: [-.09, 2.1, .28], RN: [.05, .8, .6], RF: [0, .6, -.8], Rsh: .3, Lb: 1 },
-    // Nachführen: Der Arm streckt sich schräg nach oben zum Korb, das Handgelenk klappt in kleinen Schritten
-    // (je höchstens ca. 45°, sonst verdreht sich die Hand beim Überblenden) um etwa 75° ab, die Finger zeigen
-    // leicht nach unten zum Ring und ein wenig nach innen. Danach lockert sich das Handgelenk, solange der Arm sinkt.
-    { t: .27, Rb: 0, Lb: 0, RP: [-.12, 2.1, .36], RN: [0, .1, 1], RF: [0, .99, -.1], LP: [.17, 1.8, .26], LN: [-1, 0, .1], LF: [0, .95, .25] },
-    { t: .29, RP: [-.115, 2.13, .41], RN: [.02, -.6, .8], RF: [.02, .8, .6] },
-    { t: .31, RP: [-.11, 2.14, .44], RN: [.04, -.98, .2], RF: [.05, .2, .98], Rsh: .3 },
-    { t: .34, RN: [.06, -.92, -.38], RF: [.1, -.37, .92], LP: [.2, 1.72, .28], LN: [-.8, 0, .6] },
-    { t: .5, RP: [-.115, 2.1, .46], RN: [.08, -.95, -.3], RF: [.1, -.3, .95] },
+      B: [-.09, 1.9, .2], RN: [.1, .8, .6], RF: [0, .6, -.8], RE: [-.15, -.6, 1], Rsh: .2 },
+    // Schon beim Strecken über die Finger abrollen. Nur Hand und Schulter
+    // verändern, die Ballkurve und die Freigabe bei 0,24 s bleiben erhalten.
+    { t: .22, only: true, RN: [.05, .17, .99], RF: [0, .99, -.17], Rsh: .3 },
+    { t: .24, B: [-.09, 2.1, .28], RN: [.03, -.42, .91], RF: [0, .91, .42], Rsh: .34, Lb: 1 },
+    { t: .27, Rb: 0, Lb: 0, RP: [-.12, 2.08, .27], RN: [.02, -.83, .56], RF: [.02, .56, .83], LP: [.17, 1.8, .26], LN: [-1, 0, .1], LF: [0, .95, .25] },
+    { t: .30, RP: [-.11, 2.13, .36], RN: [.04, -.99, -.14], RF: [.05, -.14, .99] },
+    { t: .34, RP: [-.11, 2.14, .42], RN: [.06, -.78, -.62], RF: [.1, -.62, .78], LP: [.2, 1.72, .28], LN: [-.8, 0, .6] },
+    { t: .5, RP: [-.115, 2.1, .46], RN: [.08, -.82, -.57], RF: [.1, -.57, .82], Rsh: .3 },
     { t: .58, Lf: [.12, .15, -.04], Rf: [-.14, .15, .06], Lfp: .45, Rfp: .45, hy: -.03 },
     { t: .64, Lf: [.14, .104, -.02], Rf: [-.15, .104, .08], Lfp: 0, Rfp: 0, Lt: 1, Rt: 1, hy: .1, hp: .14, np: -.1,
       RP: [-.13, 1.98, .44], RN: [.3, -.95, -.05], RF: [.05, -.05, 1] },
@@ -262,6 +327,30 @@ function handQ(side, N, F) {
 }
 const PALM = .145, FING = .07;   // Handgelenk → Ballmitte: Handfläche liegt am Ball (Radius 0,122 m)
 
+// Faust bzw. Drei mit Daumen, Zeige- und Mittelfinger. Grundgelenke in
+// Handkoordinaten beugen, die beiden Folgegelenke in ihren lokalen Achsen.
+function celebrationHands(name, t) {
+  const w = Math.min(1, t / .22, (2.2 - t) / .5);
+  for (const side of name === 'threeUp' ? ['R'] : ['L', 'R']) {
+    const sign = side === 'R' ? 1 : -1;
+    for (const digit of ['index', 'middle', 'ring', 'pinky']) {
+      const closed = name === 'flex' || digit === 'ring' || digit === 'pinky';
+      for (let j = 1; j <= 3; j++) {
+        const bone = B('f_' + digit + '0' + j + side);
+        const q = restQ.get(bone).clone();
+        if (closed) {
+          if (j === 1) q.premultiply(qE(0, 0, sign * 1.45));
+          else q.multiply(qE(j === 2 ? 1.65 : 1.05, 0, 0));
+        } else if (j === 1) q.premultiply(qE(digit === 'index' ? .19 : -.16, 0, 0));
+        bone.quaternion.slerp(q, w);
+      }
+    }
+    const thumb = B('thumb01' + side);
+    const q = restQ.get(thumb).clone().premultiply(qE(name === 'flex' ? -.75 : .46, 0, name === 'flex' ? sign*.63 : 0));
+    thumb.quaternion.slerp(q, w);
+  }
+}
+
 function solve(P, shootingSide) {
   for (const b of bones) { b.quaternion.copy(restQ.get(b)); b.position.copy(restP.get(b)); }
   fingers.forEach(f => f.quaternion.copy(fingerQ.get(f)));
@@ -295,8 +384,11 @@ function solve(P, shootingSide) {
 
 // ---------------------------------------------------------------- Schreiben
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const doc = await io.readBinary(new Uint8Array(glbBuf));
+const io = new NodeIO().setVertexLayout(VertexLayout.SEPARATE).registerExtensions(ALL_EXTENSIONS);
+// Optionales drittes Argument: aktuelles Blender-Modell mit gleichem Skelett.
+// Nur neue Gesten und den rechten Wurfarm übertragen. Insbesondere die
+// Griffkorrekturen der übrigen Clips und die Bahn von BALL bleiben erhalten.
+const doc = await io.readBinary(new Uint8Array(player ? fs.readFileSync(player) : glbBuf));
 const root = doc.getRoot(), buf = root.listBuffers()[0];
 const san = n => THREE.PropertyBinding.sanitizeNodeName(n);
 const nodeBy = Object.fromEntries(root.listNodes().map(n => [san(n.getName()), n]));
@@ -307,17 +399,28 @@ if (!ballNode) {
 }
 const made = [];
 for (const [name, cfg] of Object.entries(CLIPS)) {
+  if (player && !['shot','pump','salute','victory','flex','threeUp','threeWide'].includes(name)) continue;
   const at = sampler(cfg.keys);
   for (const mirror of cfg.mirror ? [false, true] : [false]) {
     const nm = name + (mirror ? 'M' : '');
-    root.listAnimations().filter(a => a.getName() === nm).forEach(a => a.dispose());
-    const fps = name === 'layup' ? 100 : 30;
+    const shot = player && nm === 'shot';
+    const old = root.listAnimations().find(a => a.getName() === nm);
+    const right = n => /-(shoulder|upper_arm|forearm|hand)R$/.test(san(n));
+    if (shot) {
+      for (const ch of old.listChannels()) if (right(ch.getTargetNode().getName())) {
+        const sampler = ch.getSampler();
+        ch.dispose();
+        if (!old.listChannels().some(other => other.getSampler() === sampler)) sampler.dispose();
+      }
+    } else old?.dispose();
+    const fps = name === 'layup' ? 100 : shot ? 60 : 30;
     const n = Math.round(cfg.d * fps) + 1, times = new Float32Array(n);
     const rot = new Map(bones.map(b => [b, new Float32Array(n * 4)])), hp = new Float32Array(n * 3), bp = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const t = Math.min(cfg.d, i / fps); times[i] = t;
       let P = at(t); if (mirror) P = mirrorPose(P);
       const ball = solve(P, name === 'layup' ? (mirror ? 'L' : 'R') : null);
+      if (['flex','threeUp','threeWide'].includes(name)) celebrationHands(name, t);
       for (const b of bones) {
         const q = b.quaternion.clone().normalize(), arr = rot.get(b);
         if (i && q.dot(_q1.fromArray(arr, (i - 1) * 4)) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
@@ -325,22 +428,23 @@ for (const [name, cfg] of Object.entries(CLIPS)) {
       }
       hips.position.toArray(hp, i * 3); ball.toArray(bp, i * 3);
     }
-    const anim = doc.createAnimation(nm);
+    const anim = shot ? old : doc.createAnimation(nm);
     const inp = doc.createAccessor().setType('SCALAR').setArray(times).setBuffer(buf);
     const add = (node, path, arr, type) => {
       const s = doc.createAnimationSampler().setInput(inp).setOutput(doc.createAccessor().setType(type).setArray(arr).setBuffer(buf)).setInterpolation('LINEAR');
       anim.addSampler(s).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(s));
     };
-    for (const b of bones) if (b.name !== 'root') add(nodeBy[b.name], 'rotation', rot.get(b), 'VEC4');
-    add(nodeBy[hips.name], 'translation', hp, 'VEC3');
-    add(ballNode, 'translation', bp, 'VEC3');
+    for (const b of bones) if (b.name !== 'root' && (!shot || right(b.name))) add(nodeBy[b.name], 'rotation', rot.get(b), 'VEC4');
+    if (!shot) add(nodeBy[hips.name], 'translation', hp, 'VEC3');
+    if (!shot) add(ballNode, 'translation', bp, 'VEC3');
     made.push(nm);
     console.log(nm.padEnd(8), cfg.d.toFixed(2) + ' s', n, 'Bilder');
   }
 }
-await doc.transform(resample({ tolerance: 1e-4 }), prune({ keepLeaves: true }));
+if (!player) await doc.transform(resample({ tolerance: 1e-4 }));
+await doc.transform(prune({ keepLeaves: true }));
 for (const an of root.listAnimations()) {
-  if (!made.includes(an.getName())) continue;
+  if (!made.includes(an.getName()) || (player && an.getName() === 'shot')) continue;
   for (const ch of an.listChannels()) {
     if (ch.getTargetPath() !== 'rotation') continue;
     const acc = ch.getSampler().getOutput(), f = acc.getArray();

@@ -205,7 +205,7 @@ function draw(rdt){
   // Tiefenunschärfe: nur in der Wurfkamera einblenden; Fokus auf dem Werfer, solange der Ball in der Hand ist, dann auf dem Ball
   const cine=!!camMode&&(G.phase==='outcome'||G.phase==='feedback');FX.dof=lerp(FX.dof,cine?1:0,1-Math.exp(-(rdt||.016)*(cine?5:12)));
   const bk=FX.bok;bk.enabled=FX.bokeh&&FX.dof>.02;
-  if(bk.enabled){const S=shooter&&ball.owner===shooter?shooter:null;if(S)_fp.set(S.x,1.5+(S.jy||0),-S.z);else _fp.set(ball.x,ball.y,-ball.z);
+  if(bk.enabled){const S=shooter&&(ball.owner===shooter||camMode?.celebration)?shooter:null;if(S)_fp.set(S.x,1.5+(S.jy||0),-S.z);else _fp.set(ball.x,ball.y,-ball.z);
     const d=cam.position.distanceTo(_fp);bk.uniforms.focus.value=lerp(bk.uniforms.focus.value,d,bk.uniforms.aperture.value>0?.25:1);
     bk.uniforms.aperture.value=FX.ap*FX.dof;bk.uniforms.maxblur.value=FX.mb*FX.dof;}
   // Bloom: kräftiger bei der Lichtshow nach einem Treffer

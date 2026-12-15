@@ -63,7 +63,7 @@ function addFace(M,head,km,em,bm,ze,zb,zn){
 // wippen im Schrittrhythmus und schwingen bei Drehungen zur Seite (gedämpfte Feder).
 const _sq=new T3.Quaternion(),_se=new T3.Euler();
 function swayHair(p,dt){const r=p.rig,H=r.sway;if(!H||!H.length||!r.root.visible)return;const c=r.cur;
-  const a=p.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a),s=p.spd||0;
+  const a=r.root.rotation.y,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a),s=p.spd||0;
   const vf=(p.vx||0)*fx+(p.vz||0)*fz,vl=(p.vx||0)*lx+(p.vz||0)*lz,da=wrapA(a-(c.sa0===undefined?a:c.sa0))/Math.max(dt,1e-3);c.sa0=a;
   const ph=r.glb?r.ph:(p.ph||0)/(Math.PI*2),bob=Math.sin(ph*Math.PI*4)*.1*clamp(s/3,0,1);
   const tX=clamp(vf*.1,-.25,.55)+bob+(p.jy>.05?-.25:0),tZ=clamp(-vl*.07-da*.06,-.5,.5),k=Math.min(1,dt*60);
@@ -161,7 +161,8 @@ window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
 // Zusätzliche Clips aus Mixamo (tools/add_mixamo.mjs): dribble/dribbleM (rechte/linke Hand), ready (Grundstellung),
 // jogBack/runBack (rückwärts), cheer/clap (Jubel), sadWalk. Fehlen sie, laufen die alten Clips weiter.
-const CHEERS=['cheer','clap','cheer'];
+const CHEERS=['cheer','pump','clap','salute','victory'];
+const CHEER_CLIPS=[...CHEERS,'flex','threeUp','threeWide','dance'];
 // Eigene Clips für Aktionen (tools/make_clips.mjs): Sprungwurf, Korbleger (layupM = linke Hand), Pass, Überkopfpass
 // (lange Pässe), Fangen, Block. Der Knoten BALL zeigt, wo der Ball in den Händen liegt; das Spiel setzt den Ball
 // dorthin, solange der Spieler ihn hält (Wurf bis zum Abwurf, Korbleger bis zum Abwurf, Fangen).
@@ -346,7 +347,18 @@ function footIK(p,r,c,dt,s,busy){
   const calm=s<.6&&!busy&&!(p.act&&/pass|catch/.test(p.act.k));
   // Laufrichtung im Körper-Koordinatensystem (Spiel: x, z → three: x, −z), mit der Drehung der Figur
   const ca=Math.cos(r.root.rotation.y),sa=Math.sin(r.root.rotation.y),wx=p.vx||0,wz=-(p.vz||0),bx=ca*wx-sa*wz,bz=sa*wx+ca*wz,bs=Math.hypot(bx,bz);
-  for(let i=0;i<2;i++){const L=r.legs[i],f=F[i],o=F[1-i];
+  // Beide Standpunkte im selben Bild vergleichen. Sonst bekommt bei einer
+  // Drehung immer das zuerst bearbeitete Bein den Ausgleichsschritt.
+  let first=0;
+  if(F[0].m&&F[1].m&&F[0].st<0&&F[1].st<0){
+    for(let i=0;i<2;i++){
+      const leg=r.legs[i],f=F[i];
+      (f.m==='f'?leg.hand:leg.toe).getWorldPosition(_fA);
+      f.error=Math.hypot(f.lx-_fA.x,f.lz-_fA.z);
+    }
+    if(F[1].error>F[0].error)first=1;
+  }
+  for(let j=0;j<2;j++){const i=first^j,L=r.legs[i],f=F[i],o=F[1-i];
     L.hand.getWorldPosition(_fA);L.toe.getWorldPosition(_fT);
     // Schwungbein: Der Clip bewegt den Fuß (relativ zur Figur) in Laufrichtung bzw. im Stand überhaupt merklich
     const lo=r.root.worldToLocal(_fK.copy(_fA));
@@ -356,8 +368,8 @@ function footIK(p,r,c,dt,s,busy){
     const flat=!swing&&_fA.y<FOOT.flat*GLB.s&&_fT.y<FOOT.toe*GLB.s,toe=!swing&&!flat&&_fT.y<FOOT.toe*GLB.s*.8,m=flat?'f':toe?'t':'';
     const P=flat?_fA:_fT;
     if(f.st>=0){ // kleiner Schritt: Abstand weich auf null, Fuß im Bogen
-      // Beim Sprint muss das Bein vor dem nächsten Bodenkontakt wieder frei sein.
-      f.st+=dt/lerp(FOOT.stepT,.105,smooth(clamp((s-1.4)/4,0,1)));const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
+      // Beim Pivot und Sprint muss das Bein vor dem nächsten Bodenkontakt wieder frei sein.
+      f.st+=dt/lerp(FOOT.stepT,.105,smooth(clamp(Math.max((s-1.4)/4,c.turn/6),0,1)));const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
       if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;
         // Nach dem Aufsetzen dürfen weder der alte Bodenpunkt noch ein
         // früherer Schwungversatz in den nächsten Schritt hineinwirken.
@@ -365,7 +377,7 @@ function footIK(p,r,c,dt,s,busy){
     else if(m){
       if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?FOOT.groundF:FOOT.groundT)*GLB.s*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
-      if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
+      if(calm&&d>FOOT.step&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       // Beim Antritt darf das hintere Bein abdrücken, sobald das
       // vordere wieder sinkt. Sonst zieht der Rumpf den Standfuß mit.
       else if(!calm&&d>FOOT.drag&&(o.st<0||(s>1.4&&o.st>=.5))){f.st=0;f.sx=f.ox;f.sz=f.oz;}
@@ -386,6 +398,23 @@ function footIK(p,r,c,dt,s,busy){
     const pole=_fPole.subVectors(_fK,_fH.add(_fA).multiplyScalar(.5)).normalize().multiplyScalar(.6).add(_fK);
     ik2(L,T,pole,1);
     L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
+}
+// Der Wurfclip gibt die Handdrehung vor. Die tatsächliche Handfläche
+// bis zur Freigabe an den Ball legen, auch bei anderer Körpergröße.
+function shotGrip(r,t,a){
+  if(t<=.12||t>=.29)return;
+  const arm=r.arms[0],hand=arm.hand;
+  hand.getWorldQuaternion(_fQ);
+  hand.getWorldPosition(_fA);
+  const finger=arm.palm.getWorldPosition(_fT).sub(_fA);
+  if(finger.lengthSq()<1e-6)return;
+  const normal=_fH.set(Math.cos(a),0,-Math.sin(a)).cross(finger).normalize();
+  const target=r.ballN.getWorldPosition(_fP).addScaledVector(normal,-BALL_RADIUS-.014).sub(finger);
+  arm.lo.getWorldPosition(_fPole);
+  const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));
+  ik2(arm,target,_fPole,w);
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  hand.updateMatrixWorld(true);
 }
 // Sprunghöhe der Aktionen (wie poseP)
 function actJY(p){const A=p.act;if(!A)return 0;const t=A.t;
@@ -426,7 +455,16 @@ function poseGLB(p,dt){
     if(i>=LOCO.length-1)W.sprint=1;else{const u=clamp((s-LOCO[i][1])/(LOCO[i+1][1]-LOCO[i][1]),0,1);W[LOCO[i][0]]=1-u;W[LOCO[i+1][0]]=u;}}
   // Laufrichtung relativ zur Blickrichtung (Verteidiger schauen immer zum Ball): rückwärts → Rückwärts-Clips,
   // seitlich → Hüfte in Laufrichtung drehen, Oberkörper dreht zurück
-  const a=p.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
+  // Beim Pivot darf der Blick den Füßen vorauseilen. Nur die Darstellung
+  // begrenzen, damit Passziele, Ballführung und Entscheidungen gleich bleiben.
+  const prev=c.facing??p.ang;
+  const pivot=!A&&ball.owner!==p&&ball.pass?.receiver!==p&&ball.fl?.receiver!==p;
+  const limit=(6+Math.max(0,s-.6)*6)*dt;
+  const delta=wrapA(p.ang-prev);
+  c.facing=pivot?prev+clamp(delta,-limit,limit):p.ang;
+  c.turn=dt>0?Math.abs(wrapA(c.facing-prev))/dt:0;
+  r.root.rotation.y=c.facing;
+  const a=c.facing,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
   const busy=A&&/shoot|layup|block|cheer|sad/.test(A.k);
   let yawT=0,slideWeight=0;
   const sideways=p.vx*lx+p.vz*lz;
@@ -466,10 +504,14 @@ function poseGLB(p,dt){
   // im Stand der ganze Dribbel-Clip, in Bewegung nur sein Oberkörper (dribbleU)
   const dmv=has('dribbleU')?clamp((s-.25)/.5,0,1):0,dF=drib*(1-dmv),dU=drib*dmv;if(A&&/shoot|layup|block|cheer/.test(A.k))cr=0;
   const air=clamp(jy/.12,0,1),cheer=A&&A.k==='cheer'&&A.t>=(A.dl||0)?1:0;
-  if(cheer&&!c.ck)c.ck=CHEERS.filter(has)[(p.num+(G.round||0))%CHEERS.filter(has).length]||'dance';if(!cheer)c.ck=null;
+  if(cheer&&A!==c.cheerAction){
+    const choices=CHEERS.filter(has);
+    c.ck=A.gesture&&has(A.gesture)?A.gesture:choices[(players.indexOf(p)+(G.match?.count??G.round??0))%choices.length]||'dance';
+    c.cheerAction=A;c.dt2=0;
+  }
   const idleN=has('ready')?'ready':'idle';
   const tw={idle:0,ready:0,walk:W.walk,jog:W.jog,sprint:W.sprint,jogBack:W.jogBack,runBack:W.runBack,sadWalk:W.sadWalk||0,backD:W.backD,
-    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,dribble:0,dribbleM:0};
+    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,pump:0,salute:0,victory:0,flex:0,threeUp:0,threeWide:0,dribble:0,dribbleM:0};
   tw[idleN]=W.idle;if(cheer)tw[c.ck]=1;if(dF)tw[sb>0?'dribbleM':'dribble']=dF;
   const keep=(1-air)*(1-cheer);
   for(const n of['idle','ready','walk','jog','sprint','jogBack','runBack','sadWalk'])tw[n]*=(1-cr)*(1-dF)*keep;
@@ -500,7 +542,7 @@ function poseGLB(p,dt){
   // jump: feste Luftpose aus der Mitte des Clips (die Sprunghöhe kommt aus actJY), keine Schleife unabhängig vom Sprung
   for(const n in tw){const an=r.A[n];if(!an)continue;an.setEffectiveWeight(c['w_'+n]/Math.max(sum,.001)*(1-fa));const D=an.getClip().duration;
     if(n==='slide'||n==='slideM'){an.time=(n==='slide'?phase:1-phase)*D;continue;}
-    an.time=n==='jump'?.42*D:n==='idle'||n==='ready'||n==='crouch'?(c.it+c.off)%D:/dance|cheer|clap/.test(n)?c.dt2%D:/dribble/.test(n)?db*D/3:r.ph*D;}
+    an.time=n==='jump'?.42*D:n==='idle'||n==='ready'||n==='crouch'?(c.it+c.off)%D:CHEER_CLIPS.includes(n)?c.dt2%D:/dribble/.test(n)?db*D/3:r.ph*D;}
   for(const n of ACT_ALL){const an=r.A[n];if(!an)continue;const on=n===c.ac&&c.aw>0;an.setEffectiveWeight(on?(up?ua/(1-ua):fa):0);if(on)an.time=(c.at||0)*an.getClip().duration;}
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
     c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
@@ -594,8 +636,9 @@ function poseGLB(p,dt){
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
+  if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
-  const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-p.ang),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
+  const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
   const sad=A&&A.k==='sad'?1:0;c.sad=lerp(c.sad||0,sad,k);
   if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.35*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.45*c.sad).clone());}

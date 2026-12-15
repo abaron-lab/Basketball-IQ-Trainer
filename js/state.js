@@ -244,7 +244,8 @@ function faceP(p,dt){
   // Empfänger schauen zum Passgeber, außer Angreifer im Sprint (Körper in Laufrichtung, nur der Kopf dreht zum Ball)
   const recv=(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p)&&!(p.team==='off'&&p.spd>2.2);
   if(p.targetLook&&(p.act?.k==='pass'||recv))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
-  p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
+  // Beim Jubel nicht dem abprallenden Ball hinterherdrehen.
+  if(!p.act?.gesture)p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
   r.root.visible=Math.hypot(cam.position.x-p.x,cam.position.z+p.z)>2.6&&!(p.trail&&!p.frameRequired&&Hd&&p.z<Hd.z-2.2);
 }

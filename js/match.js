@@ -171,8 +171,7 @@ function replayMatchAction(){
 function matchBasket(){
   const m=G.match;
   if(m.basket||m.review||m.expired)return;
-  const outside=shooter&&(Math.abs(shooter.x)>TC||Math.hypot(shooter.x,shooter.z)>R3);
-  m.basket=outside?3:2;
+  m.basket=madeThree()?3:2;
   if(m.def)m.them+=m.basket;else m.us+=m.basket;
   matchHud();
 }
