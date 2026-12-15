@@ -400,6 +400,47 @@ function buildDInb(v,T,L,M5){
       :'Dein Gegenspieler kommt zum Ball, um den Einwurf zu fangen. Stell dich zwischen ihn und den Ball, mit einer Hand im Passweg. Den Einwerfer deckt schon dein Mitspieler.',
     rule:cut?'Bei jedem Schnitt mitgehen und den Ball sehen. Hand in den Passweg!':'Ein Pass weg: Ball, du, Gegenspieler. Eine Hand im Passweg, höchstens zwei Schritte weg.'});
 }
+// --------- Abwehr 14: Unterzahl 2 gegen 3 (Issue 106) ---------
+// Schnellangriff 3 gegen 2, du und ein Mitspieler (dT) seid zurück. Kein Doppeln: einer stoppt den Ball, einer schützt den Korb.
+// top: Du bist vorne, dein Mitspieler steht unter dem Korb → dem Ballführer vor der Freiwurflinie in den Weg.
+// back: Du bist hinten, dein Mitspieler hat vorne den Ball gestoppt, der Pass geht zum Flügel → du nimmst den ersten Pass,
+// dein Mitspieler rückt unter den Korb nach. Der Flügel heißt M (für defRun), ist aber nicht markiert (noMark): Es gibt
+// keinen festen Gegenspieler, und die Markierung würde verraten, wohin der Pass geht.
+function buildDThree(v,T,L,M5){
+  const s=R()<.5?-1:1,top=v==='top'; // Flügel M auf Seite s
+  const H=addP('H','def',5),B=addP('B','off',1,{sel:false}),dT=addP('dT','def',6);
+  const Mp=addP(top?'W':'M','off',s<0?3:2,{sel:false}),O=addP('O','off',s<0?2:3,{sel:false});
+  const dB=addP('dB','def',8),C=addP('C','off',5,{sel:false}),dC=addP('dC','def',9);
+  const K=M5===5?addP('K','off',4,{sel:false}):null,dK=M5===5?addP('dK','def',10):null;
+  [dB,C,dC,K,dK].forEach(p=>p&&(p.trail=true));
+  const nb=L===3?.8:L===2?.4:0; // ab Mittel ist der Ballführer schon etwas näher an der Freiwurflinie
+  let b,m,good,spots,o;
+  if(top){b=pt(-s*rand(.2,.5),rand(-9.0,-8.6)+nb);m=pt(s*rand(4.7,5.1),rand(-7.6,-7.0));
+    setPath(B,[[0,-s*.2,-21],[T,b.x,b.z]],true);setPath(Mp,[[0,s*4.4,-20.5],[T,m.x,m.z]],true);setPath(O,[[0,-s*4.4,-20.2],[T,-m.x,m.z+rand(-.3,.3)]],true);
+    setPath(H,[[0,s*1.2,-12.5],[T,s*1.1,-6.2]],true);setPath(dT,[[0,-s*1.0,-10.5],[T*.8,-s*.3,-1.9],[T,-s*.3,-1.7]],true);
+    const[v0,v1]=unitV(-b.x,-b.z);
+    good={x:b.x+v0*1.3,z:b.z+v1*1.3,name:'dem Ballführer in den Weg',res:'stopDrive'};
+    spots=mkSpots([good,{x:s*.6,z:-2.2,name:'zurück unter den Korb',res:'pullB',note:'Unter dem Korb stand schon dein Mitspieler. Ihr wart beide hinten, und der Ballführer konnte bis zur Freiwurflinie dribbeln und frei werfen.'},
+      {x:m.x-s*.7,z:m.z+1.0,name:'zum Flügel',res:'pullB',note:'Du bist zum Flügel gelaufen. Vor dem Ballführer stand keiner, und er konnte bis zur Freiwurflinie dribbeln und frei werfen.'}]);
+    o={slowRes:'pullB',camFix:{x:s*1.0,z:-13.2,dx:0,dz:1},q:{t:'Wo war der Ballführer?',r:'B'},rel:['B','W','O','dT'],
+      why:'Drei Angreifer gegen euch zwei. Dein Mitspieler schützt schon den Korb. Du bist vorne: Stell dich dem Ballführer vor der Freiwurflinie in den Weg, damit er nicht frei werfen oder zum Korb ziehen kann. Das ist kein Doppeln, denn du bist der Einzige am Ball.'};}
+  else{b=pt(-s*rand(.2,.5),rand(-7.6,-7.2));m=pt(s*rand(4.8,5.2),rand(-5.0,-4.4));
+    setPath(B,[[0,-s*.3,-18.5],[T*.5,b.x,b.z]],true);setPath(Mp,[[0,s*4.5,-18],[T*.7,m.x,m.z]],true);setPath(O,[[0,-s*4.5,-17.6],[T*.75,-s*rand(4.8,5.2),rand(-5.2,-4.6)]],true);
+    const[v0,v1]=unitV(-b.x,-b.z);setPath(dT,[[0,-s*.4,-11.5],[T*.5,b.x+v0*1.2,b.z+v1*1.2]],true);
+    const h0=pt(s*rand(.2,.5),rand(-2.2,-1.8));setPath(H,[[0,s*.8,-9.5],[T*.55,h0.x,h0.z]],true);
+    const[u0,u1]=unitV(-m.x,-m.z);
+    good={x:m.x+u0*1.1,z:m.z+u1*1.1,name:'eine Armlänge vor dem Flügel',res:'goodClose'};
+    spots=mkSpots([good,{x:h0.x,z:h0.z,name:'unter dem Korb bleiben',res:'openShot',note:'Unter dem Korb hast du gewartet, aber der Ball war schon beim Flügel. Der Flügel konnte frei werfen.'},
+      {x:b.x+s*.9,z:b.z+.8,name:'zum Passgeber',res:'passShot',note:'Beim Passgeber stand schon dein Mitspieler. Zu zweit zu ihm laufen heißt Doppeln'+(PROFILE.age==='U14'?'.':', und das ist im Minibasketball verboten.')+' Der Flügel konnte frei werfen.'}]);
+    o={give:{to:'M',t0:T*.55,t1:T*.85},slowRes:'openShot',camFix:{x:s*1.0,z:-11.6,dx:0,dz:1},q:{t:'Wohin ging der Pass?',r:'M'},rel:['B','M','O','dT'],noMark:true,
+      outcome:(c,ok,f)=>{if(c==='spot:'+good.id)later(.25,()=>goTo(dT,[[.9,-s*.3,-1.8]]));defOutcome(c,ok,f);}, // dein Mitspieler rückt unter den Korb nach
+      why:'Drei Angreifer gegen euch zwei. Dein Mitspieler hat vorne den Ball gestoppt, und der Ballführer hat zum Flügel gepasst. Du bist hinten, also nimmst du den ersten Pass: Lauf zum Flügel und stopp eine Armlänge vor ihm. Dein Mitspieler rückt unter den Korb nach.'};}
+  const zb=b.z-7.5;setPath(dB,[[0,b.x-s*.6,zb-6],[T,b.x-s*.5,zb]],true);
+  setPath(C,[[0,s*1.6,zb-8],[T,s*1.5,zb-2]],true);setPath(dC,[[0,s*2.2,zb-9],[T,s*2.1,zb-3]],true);
+  if(K){setPath(K,[[0,-s*1.4,zb-9.5],[T,-s*1.3,zb-3.5]],true);setPath(dK,[[0,-s*1.9,zb-10.5],[T,-s*1.8,zb-4.5]],true);}
+  return defRet(good,spots,Object.assign({ballAt:'B',prompt:'Zu zweit gegen drei! Wo stellst du dich hin?',
+    rule:'Zu zweit gegen drei: Vorne stoppt den Ball, hinten schützt den Korb und nimmt den ersten Pass.'},o));
+}
 function defCheer(){sfx.crowd();players.forEach(p=>{if(p.team==='def')act(p,'cheer',2.2,{dl:Math.random()*.3});else if(Math.random()<.6)act(p,'sad',2.2);});}
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
   const du=goTo(Hd,[[.45,sp.x,sp.z]]);later(du,()=>defRun(sp.res,finish));}

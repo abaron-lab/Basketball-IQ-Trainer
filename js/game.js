@@ -124,7 +124,7 @@ function beginApproach(){
   buildButtons();computeFit();camDir=startDir();updCam(0,true); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   $('kickSwitch').classList.add('hidden');
-  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
+  markFollow=G.sc.spots&&!G.sc.noMark&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();
 }
 // Profi in der Abwehr: Der Gegenspieler ist nur in der ersten Hälfte des Anlaufs markiert, danach musst du ihn im Blick behalten.
@@ -172,7 +172,7 @@ function continueApproach(){
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
   buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
-  markFollow=G.sc.spots&&HARD[G.level-1]?.mark?role('M'):null;
+  markFollow=G.sc.spots&&!G.sc.noMark&&HARD[G.level-1]?.mark?role('M'):null;
   updateHud();}
 function nearestDef(x,z,excl){let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def'||p===excl)return;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;b=p;}});return b;}
 function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.helper);

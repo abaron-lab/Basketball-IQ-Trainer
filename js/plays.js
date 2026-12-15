@@ -1191,3 +1191,157 @@ function buildPTrail(v,T,L,M){
       'pass:W':'Dein Flügel war gedeckt: Sein Verteidiger stand zwischen ihm und dem Korb.',
       'pass:C':lay?'Dein Center war noch weit hinten. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.':'Dein Center war gedeckt: Sein Verteidiger war schon zurück.'}};
 }
+
+// --------- Flügel 12: Wurf! Rebound oder zurück? (ohne Ball, Issue 105) ---------
+// Ein Mitspieler wirft (shotUp), im Entscheidungsmoment fliegt der Ball. DBB-Spielkonzeption (Offensiv-Rebound-Regeln):
+// crash: Du stehst in der Ecke auf der anderen Seite, dein Verteidiger schaut nur zum Ball → zum Rebound (Fehlwürfe springen
+// meist auf die andere Seite). back: Du stehst oben auf der Ballseite → zurücklaufen und sichern, sonst kommt der Schnellangriff
+// der anderen. boxed (ab Mittel): Ecke gegenüber, aber dein Verteidiger blockt dich schon aus → zurück.
+function buildWReb(v,T,L,M){
+  const s=R()<.5?-1:1,back=v==='back',boxed=v==='boxed'; // s: deine Seite
+  const sS=back?s:-s; // Seite des Werfers
+  const H=addP('H','off',s<0?3:2,{finish:'layup'}),S=addP('S','off',sS<0?3:2,{sel:false}),dS=addP('dS','def',6),dH=addP('dH','def',4);
+  GUARD={};
+  const sp=pt(sS*rand(5.1,5.4),rand(-5.0,-4.5));setPath(S,[[0,sS*5.6,-6.6],[T*.35,sp.x,sp.z]]);
+  const[c0,c1]=unitV(-sp.x,-sp.z);setPath(dS,[[0,sS*4.6,-5.6],[T*.35,sp.x+c0*1.3,sp.z+c1*1.3],[T*.6,sp.x+c0*.8,sp.z+c1*.8]]); // läuft zum Werfer, Hände hoch
+  let hD,rb;
+  if(back){hD=pt(s*rand(1.5,1.9),rand(-8.3,-7.8));setPath(H,[[0,s*.8,-9.4],[T*.45,hD.x,hD.z]]);
+    const hh=homeOf(hD,1.1,sp);setPath(dH,[[0,s*.6,-8.4],[T*.45,hh.x,hh.z]]);rb=pt(-s*rand(1.7,2.1),rand(-.9,-.5));}
+  else{hD=pt(s*rand(6.4,6.6),rand(.1,.4));setPath(H,[[0,s*6.2,-1.6],[T*.4,hD.x,hD.z]]);
+    const help=pt(s*rand(3.0,3.4),rand(-2.2,-1.8));
+    if(boxed){const box=pt(hD.x-s*.8,hD.z-.25);setPath(dH,[[0,help.x,help.z-.6],[T*.4,help.x,help.z],[T*.75,help.x,help.z],[T,box.x,box.z]]);rb=pt(s*rand(2.9,3.2),rand(-.5,-.2));}
+    else{setPath(dH,[[0,help.x,help.z-.6],[T*.4,help.x,help.z]]);rb=pt(s*rand(1.7,2.0),rand(-.9,-.5));}}
+  // Die anderen: Aufbau oben, Center am Brett; bei back statt des Aufbaus ein Flügel gegenüber, bei 5 gegen 5 eine Ecke bzw. ein zweiter Flügel
+  const list=back?[['OW',s<0?2:3,8,-s*rand(5.2,5.6),rand(-5.6,-5.0)],['C',5,9,-s*rand(2.2,2.5),rand(-.9,-.5)]]
+    :[['PG',1,8,-s*rand(1.8,2.2),rand(-7.9,-7.4)],['C',5,9,-s*rand(2.2,2.5),rand(-.9,-.5)]];
+  if(M===5)list.push(back?['K',7,10,-s*rand(6.4,6.7),rand(.1,.4)]:['W',4,10,s*rand(5.1,5.5),rand(-5.8,-5.2)]);
+  for(const[r,num,dn,x,z]of list){const o=addP(r,'off',num,{sel:false}),d=addP('d'+r,'def',dn),h=homeOf(pt(x,z),r==='C'?.7:1.4,sp);
+    setPath(o,[[0,x,z-1.2],[T*.45,x,z]]);setPath(d,[[0,h.x,h.z-1.0],[T*.5,h.x,h.z]]);}
+  const t0=Math.max(T*.45,T-1.25); // Wurf: der Ball fliegt noch, wenn du entscheidest
+  const runBack=back?pt(s*1.2,-12.8):pt(s*3.6,-11.4);
+  // Rebound holen: P läuft zu rb (ist vor dem Ball dort), der Ball springt vom Ring zu ihm
+  const grab=(P,arrive,then)=>{const sc=G.sc,start=G.t,go=()=>later(Math.max(0,start+arrive-.55-G.t),()=>{later(.3,()=>{P.armsUp=1;act(P,'block',.62);});
+      fly({x:rb.x,y:2.05,z:rb.z},.65,.7,()=>{ball.owner=P;ball.hold=true;sfx.catch(P);then();},{receiver:P});});
+    if(sc.rimDone)go();else sc.reb=go;};
+  const fastBreak=R0=>{const run=back?dH:role('dPG')||dH,to=pt(run.x*.4+s*.6,-17.5);goTo(run,[[1.3,to.x,to.z]],true);
+    later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen','#ff7b72');finish0(1.1);}));};
+  let finish0=null;
+  const outcome=(choice,ok,finish)=>{finish0=finish;
+    if(choice==='drive'){
+      if(!back&&!boxed){const tA=goTo(H,[[.5,rb.x,rb.z]],true);goTo(dH,[[.9,lerp(dH.x,rb.x,.6),lerp(dH.z,rb.z,.6)-.5]]);
+        grab(H,tA,()=>later(.15,()=>layShot(H,()=>{flash('Rebound und Korb!','#7ff0ad');sfx.good();finish(.8);})));}
+      else{const R0=back?role('dC'):dH,ra=goTo(R0,[[.45,rb.x,rb.z]]);
+        goTo(H,back?[[.6,s*1.0,-1.9]]:[[.45,hD.x-s*.55,hD.z-.1]],true); // back: zu spät am Korb; boxed: läuft in den Verteidiger
+        grab(R0,ra,()=>fastBreak(R0));}}
+    else{goTo(H,[[.6,runBack.x,runBack.z]],true);
+      const R0=back?role('dC'):dH,ra=goTo(R0,[[.45,rb.x,rb.z]]);
+      grab(R0,ra,()=>{if(ok){goTo(R0,[[.5,lerp(rb.x,runBack.x,.12),rb.z-1.0]]);later(.4,()=>{G.slowT=.35;flash('Gut gesichert!','#7ff0ad');sfx.good();finish(1.0);});}
+        else later(.35,()=>{flash('Rebound für die anderen','#ff7b72');sfx.bad();finish(.9);});});}};
+  return{ans:back||boxed?'shot':'drive',helper:null,fake:false,outcome,ballAt:'S',shotUp:{t0,by:'dS'},driveTo:rb,shotTo:runBack,rel:['S','dS'],camSide:-s,
+    camFix:back?{x:-s*1.0,z:-13.0,dx:s*.2,dz:.98}:{x:s*.8,z:-11.0,dx:0,dz:1}, // back: schräg, damit dein Verteidiger nicht hinter dir verschwindet
+    labels:{drive:['↗','Zum Rebound'],shot:['↩','Zurück sichern']},prompt:'Dein Mitspieler wirft! Was machst du?',
+    why:back?'Du standest oben, nah bei deinem Mitspieler mit dem Ball. Von dort ist der Weg zum Korb weit, und der Ball springt selten zu dir. Lauf zurück und sichere, dann bekommen die anderen keinen Schnellangriff.'
+      :boxed?'Dein Verteidiger hat dich schon ausgeblockt: Er stand zwischen dir und dem Korb. Da kommst du nicht mehr an den Ball. Lauf lieber zurück und sichere, damit kein Schnellangriff kommt.'
+      :'Dein Mitspieler hat vom Flügel gegenüber geworfen. Fehlwürfe springen meist auf die andere Seite, also zu dir. Dein Verteidiger hat nur zum Ball geschaut: Lauf an ihm vorbei zum Korb und hol den Rebound!',
+    rule:boxed?'Blockt dich dein Verteidiger schon aus, lauf zurück und sichere.':'Wirft ein Mitspieler: Von der anderen Seite gehst du zum Rebound. Von oben läufst du zurück.',
+    notes:{drive:back?'Du standest oben, nah bei deinem Mitspieler mit dem Ball. Am Korb warst du zu spät, und hinten war keiner mehr. Die anderen haben den Rebound geholt und sind frei nach vorne gelaufen.'
+        :'Dein Verteidiger stand schon zwischen dir und dem Korb. Da kamst du nicht vorbei, und hinten fehlte einer. Die anderen sind frei nach vorne gelaufen.',
+      shot:'Du warst in der Ecke auf der anderen Seite, und dein Verteidiger hat nur zum Ball geschaut. Fehlwürfe springen meist auf diese Seite. Der Rebound wäre deiner gewesen.'},
+    q:back?{t:'Wer hatte den Ball?',r:'S'}:{t:'Wo stand dein Verteidiger?',r:'dH'}};
+}
+
+// --------- Flügel 13: Pass zum Center, und dann? (ohne Ball, Issue 107) ---------
+// Du passt vom Flügel zum Center am Brett (give) und liest danach deinen Verteidiger (FIBA: Cutting off the Post).
+// cut: Er schaut zum Center und geht einen Schritt zu ihm → hinter seinem Rücken zum Korb schneiden, der Center passt zurück.
+// away: Er bleibt bei dir → weg in die Lücke. Hilft er später beim Center aus, passt der Center zu dir raus.
+// Keine Übergabe aus der Hand (Miniregeln): Der Center passt.
+function buildWPass(v,T,L,M){
+  const s=R()<.5?-1:1,cut=v==='cut';
+  const H=addP('H','off',s<0?3:2),C=addP('C','off',5,{sel:false}),PG=addP('PG','off',1,{sel:false}),OW=addP('OW','off',s<0?2:3,{sel:false});
+  const K=M===5?addP('K','off',7,{sel:false}):null;
+  const dH=addP('dH','def',4),dC=addP('dC','def',9),dP=addP('dPG','def',6),dO=addP('dOW','def',8),dK=M===5?addP('dK','def',10):null;
+  GUARD={};
+  const hD=pt(s*rand(5.1,5.4),rand(-4.8,-4.4));setPath(H,[[0,s*5.7,-6.2],[T*.3,hD.x,hD.z],[T,hD.x+s*.1,hD.z-.1]]);
+  const cE=pt(s*rand(2.4,2.7),rand(-1.4,-1.0));setPath(C,[[0,s*1.2,-2.8],[T*.35,cE.x,cE.z]]);
+  const[q0,q1]=unitV(hD.x-cE.x,hD.z-cE.z);setPath(dC,[[0,s*.8,-2.2],[T*.4,cE.x-q0*.75,cE.z-q1*.75]]); // hinter dem Center: Pass rein geht
+  const[u0,u1]=unitV(-hD.x,-hD.z),close=pt(hD.x+u0*1.0,hD.z+u1*1.0),look=pt(lerp(hD.x,cE.x,.42),lerp(hD.z,cE.z,.42));
+  const fin=cut?look:close,oth=cut?close:look;let fake=false;
+  if(L>=2&&R()<(L===3?.7:.45)){fake=true;setPath(dH,[[0,s*5.0,-5.6],[T*.3,close.x,close.z],[T*.55,close.x,close.z],[T*.72,lerp(close.x,oth.x,.7),lerp(close.z,oth.z,.7)],[T*.97,fin.x,fin.z]]);}
+  else setPath(dH,[[0,s*5.0,-5.6],[T*.3,close.x,close.z],[T*.5,close.x,close.z],[T*.8,fin.x,fin.z]]);
+  const pD=pt(-s*rand(1.6,2.0),rand(-7.8,-7.4));setPath(PG,[[0,-s*.8,-9.2],[T*.5,pD.x,pD.z]]);const hp=homeOf(pD,1.4,cE);setPath(dP,[[0,-s*.1,-8.8],[T*.5,hp.x,hp.z]]);
+  const oD=pt(-s*rand(5.3,5.7),rand(-5.2,-4.6));setPath(OW,[[0,-s*5.6,-6.6],[T*.6,oD.x,oD.z]]);const ho=homeOf(oD,1.9,cE);setPath(dO,[[0,-s*5.0,-6.0],[T*.7,ho.x,ho.z]]);
+  if(K){const kD=pt(-s*rand(6.5,6.8),rand(.1,.5));setPath(K,[[0,-s*6.2,-1.6],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,1.6,cE);setPath(dK,[[0,-s*5.4,-1.4],[T*.7,hK.x,hK.z]]);}
+  const top=pt(s*3.3,-4.7),rim=pt(s*1.0,-1.7),gap=pt(s*rand(4.3,4.6),rand(-7.6,-7.2));
+  const outcome=(choice,ok,finish)=>{
+    if(choice==='drive'){goTo(H,[[.45,top.x,top.z],[.95,rim.x,rim.z]],true);
+      if(ok){H.finish='layup';goTo(dH,[[1.2,lerp(look.x,rim.x,.6),lerp(look.z,rim.z,.6)-.4]]);later(.45,()=>passOk(H,finish));}
+      else{goTo(dH,[[1.0,rim.x+s*.5,rim.z-.9]]);later(.55,()=>passBad(H,finish,dH));}}
+    else{goTo(H,[[.8,gap.x,gap.z]]);
+      if(ok){H.finish='shot';goTo(dH,[[.8,lerp(close.x,cE.x,.5),lerp(close.z,cE.z,.5)]]);later(.85,()=>passOk(H,finish));} // dein Verteidiger hilft beim Center aus
+      else{goTo(dH,[[1.0,lerp(gap.x,cE.x,.25),lerp(gap.z,cE.z,.25)]]);goTo(dC,[[.5,cE.x-q0*.3,cE.z-q1*.3]]);
+        later(.7,()=>{dC.armsUp=1.2;act(dC,'block',.8);shootFrom(C,false,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.6);});});}}};
+  return{ans:cut?'drive':'shot',helper:null,fake,outcome,give:{to:'C',t0:T*.32,t1:T*.52},driveTo:rim,shotTo:gap,rel:['C','dC'],camSide:s,
+    camFix:{x:s*2.4,z:-10.4,dx:s*.14,dz:.99}, // von oben wie „Pass zum Center“: du, dein Verteidiger und der Center nebeneinander
+    labels:{drive:['↩','Zum Korb schneiden'],shot:['↗','In die Lücke']},prompt:'Du hast zum Center gepasst. Wohin läufst du jetzt?',
+    why:cut?'Nach deinem Pass hat dein Verteidiger zum Center geschaut und ist einen Schritt zu ihm gegangen. Hinter seinem Rücken war der Weg frei: Schneide zum Korb, und der Center spielt dir den Ball zurück.'
+      :'Dein Verteidiger ist bei dir geblieben, zwischen dir und dem Korb. Am Brett wäre es nur eng geworden. Geh weg in die Lücke: Hilft dein Verteidiger später beim Center aus, spielt der Center dich frei an.',
+    rule:'Nach dem Pass zum Center: Schaut dein Verteidiger zum Ball, schneide zum Korb. Sonst geh in die Lücke.',
+    notes:{drive:'Dein Verteidiger ist bei dir geblieben. Am Brett standet ihr dann zu zweit, die Zone war zu, und der Pass zu dir wurde abgefangen.',
+      shot:'Dein Verteidiger hat zum Center geschaut. Hinter seinem Rücken war der Weg zum Korb frei, und der Center hätte dir den Ball zurückgespielt.'},
+    q:{t:'Wo stand dein Verteidiger?',r:'dH'}};
+}
+
+// --------- Flügel 14: Freien Platz auffüllen (ohne Ball, Issue 108) ---------
+// Ein Mitspieler passt und schneidet zum Korb (Pass und geh). FIBA: Pass, Cut and Replace; DBB-Leitfaden 3-3: Positionen auffüllen.
+// top: Der Aufbau passt zum Flügel gegenüber und schneidet → hoch auf seinen Platz. wing: Du stehst in der Ecke, der Flügel
+// auf deiner Seite passt nach oben und schneidet → aus der Ecke hoch auf den Flügel. filled: Wie top, aber dein Center kommt
+// schon hoch auf den freien Platz → bleib auf deinem Platz.
+function buildWFill(v,T,L,M){
+  const s=R()<.5?-1:1,wing=v==='wing',filled=v==='filled';
+  const cutR=wing?'W':'PG';
+  const H=addP('H','off',wing?7:(s<0?3:2)),X=addP(cutR,'off',wing?(s<0?3:2):1,{sel:false}),dH=addP('dH','def',4),dX=addP('d'+cutR,'def',6);
+  // wing: Ball geht vom Flügel zum Aufbau oben. top/filled: vom Aufbau zum Flügel gegenüber.
+  const Rc=wing?addP('PG','off',1,{sel:false}):addP('OW','off',s<0?2:3,{sel:false}),dR=addP(wing?'dPG':'dOW','def',8);
+  const C=addP('C','off',5,{sel:false}),dC=addP('dC','def',9);
+  const E=M===5?addP(wing?'OW':'K','off',wing?(s<0?2:3):7,{sel:false}):null,dE=M===5?addP(wing?'dOW':'dK','def',10):null;
+  GUARD={};
+  const spot=wing?pt(s*rand(5.1,5.4),rand(-5.4,-5.0)):pt(s*rand(.3,.7),rand(-8.4,-8.0)); // Platz, der frei wird
+  const hD=wing?pt(s*rand(6.4,6.6),rand(.1,.4)):pt(s*rand(5.2,5.5),rand(-5.2,-4.7));
+  setPath(H,[[0,hD.x,hD.z-.8],[T*.4,hD.x,hD.z]]);
+  const rD=wing?pt(-s*rand(.3,.7),rand(-8.4,-8.0)):pt(-s*rand(5.2,5.5),rand(-5.2,-4.7));setPath(Rc,[[0,rD.x,rD.z-.8],[T*.3,rD.x,rD.z]]);
+  const hR=homeOf(rD,1.0,rD);setPath(dR,[[0,hR.x,hR.z-.8],[T*.3,hR.x,hR.z],[T*.6,lerp(hR.x,rD.x,.3),lerp(hR.z,rD.z,.3)]]);
+  // Schneidender: Pass bei tP, dann zum Korb; sein Verteidiger bleibt zwischen ihm und dem Ball
+  const tP=T*.34,cE=wing?pt(s*rand(.9,1.2),rand(-1.6,-1.2)):pt(-s*rand(.9,1.2),rand(-1.6,-1.2));
+  setPath(X,[[0,spot.x,spot.z-.8],[T*.25,spot.x,spot.z],[tP+.25,spot.x,spot.z],[T,cE.x,cE.z]],true);
+  const[x0,x1]=unitV(-spot.x,-spot.z);setPath(dX,[[0,spot.x+x0*.9,spot.z+x1*.9-.8],[T*.25,spot.x+x0*.9,spot.z+x1*.9],[tP+.3,spot.x+x0*.9,spot.z+x1*.9],[T,cE.x+(rD.x-cE.x)*.12,cE.z-.7]],true);
+  // Dein Verteidiger rückt zum Schneidenden hin in die Zone (Hilfe), daher bist du nach dem Auffüllen frei
+  const hh=homeOf(hD,1.2,spot),help=pt(lerp(hh.x,cE.x,.45),lerp(hh.z,cE.z,.45));setPath(dH,[[0,hh.x,hh.z-.8],[T*.4,hh.x,hh.z],[tP+.3,hh.x,hh.z],[T,help.x,help.z]]);
+  // Center: am Brett auf deiner Seite (top/wing) bzw. kommt hoch auf den freien Platz (filled)
+  let cS,cT;
+  if(filled){cS=pt(s*rand(1.8,2.1),rand(-3.4,-3.0));cT=pt(spot.x-s*.2,spot.z+.5);setPath(C,[[0,cS.x,cS.z-.4],[T*.4,cS.x,cS.z],[T,cT.x,cT.z]]);
+    setPath(dC,[[0,cS.x-s*.5,cS.z+.6],[T*.4,cS.x-s*.5,cS.z+.6],[T,cT.x-s*.3,cT.z+1.5]]);}
+  else{cS=wing?pt(-s*rand(2.3,2.6),rand(-.9,-.5)):pt(s*rand(2.3,2.6),rand(-.9,-.5));cT=cS;setPath(C,[[0,cS.x,cS.z-.8],[T*.4,cS.x,cS.z]]);
+    setPath(dC,[[0,cS.x-Math.sign(cS.x)*.5,cS.z-.4],[T*.4,cS.x-Math.sign(cS.x)*.6,cS.z+.2]]);}
+  if(E){const eD=wing?pt(-s*rand(5.2,5.5),rand(-5.2,-4.7)):pt(-s*rand(6.4,6.7),rand(.1,.4));setPath(E,[[0,eD.x,eD.z-.8],[T*.4,eD.x,eD.z]]);
+    const he=homeOf(eD,1.5,rD);setPath(dE,[[0,he.x,he.z-.8],[T*.5,he.x,he.z]]);}
+  const fill=pt(lerp(spot.x,hD.x,wing?.0:.15),spot.z+(wing?.2:.1));
+  const outcome=(choice,ok,finish)=>{
+    if(choice==='drive'){goTo(H,[[.9,fill.x,fill.z]]);
+      if(ok){H.finish='shot';goTo(dH,[[1.3,lerp(help.x,fill.x,.55),lerp(help.z,fill.z,.55)]]);later(.75,()=>passOk(H,finish));}
+      else{goTo(dH,[[1.0,lerp(fill.x,Rc.x,.35),lerp(fill.z,Rc.z,.35)]]);later(.7,()=>passBad(C,finish,dH));}}
+    else{goTo(H,[[.3,hD.x,hD.z]]);
+      if(ok){C.finish='shot';later(.2,()=>passOk(C,finish));}
+      else{goTo(dH,[[.9,lerp(hD.x,cS.x,.3),lerp(hD.z,cS.z,.3)]]);goTo(dR,[[.5,lerp(dR.x,Rc.x,.6),lerp(dR.z,Rc.z,.6)]]);later(.7,()=>passBad(H,finish,dH));}}};
+  return{ans:filled?'shot':'drive',helper:null,fake:false,outcome,ballAt:cutR,give:{from:cutR,to:wing?'PG':'OW',t0:tP-.1,t1:tP+.35},driveTo:fill,shotDir:'stay',
+    rel:[cutR,'C',wing?'PG':'OW'],camSide:-s,
+    camFix:wing?{x:s*3.0,z:-10.6,dx:s*.18,dz:.984}:{x:s*1.4,z:-12.4,dx:s*.08,dz:.997},
+    labels:{drive:['↗','Auffüllen'],shot:['✋','Stehen bleiben']},prompt:'Ein Mitspieler schneidet zum Korb. Was machst du?',
+    why:filled?'Dein Aufbau ist zum Korb geschnitten, aber dein Center kam schon hoch auf den freien Platz. Bleib auf deinem Platz: So steht ihr weit auseinander, und der Pass zum Center ist frei.'
+      :wing?'Dein Flügel hat gepasst und ist zum Korb geschnitten. Der Platz auf dem Flügel war frei. Komm aus der Ecke hoch und füll den Platz auf: Dann hat dein Aufbau wieder einen Passweg, und du bekommst den Ball.'
+      :'Dein Aufbau hat gepasst und ist zum Korb geschnitten. Oben war der Platz frei, und dein Mitspieler mit dem Ball brauchte wieder einen Passweg. Füll den Platz auf, dann bekommst du den Pass.',
+    rule:filled?'Ist der freie Platz schon besetzt, bleib auf deinem Platz.':'Schneidet ein Mitspieler zum Korb, füll seinen Platz auf.',
+    notes:{drive:'Dein Center war schon oben auf dem freien Platz. Du bist auch hingelaufen und hast deinen Verteidiger mitgebracht. Er hat den Pass zum Center abgefangen.',
+      shot:wing?'Der Platz auf dem Flügel blieb leer. Dein Aufbau hatte keinen kurzen Pass, und der weite Pass in die Ecke wurde abgefangen.'
+        :'Der Platz oben blieb leer. Dein Mitspieler mit dem Ball hatte keinen kurzen Pass, und der weite Pass zu dir wurde abgefangen.'},
+    q:filled?{t:'Wer war frei?',r:'C'}:{t:'Wer ist zum Korb geschnitten?',r:cutR}};
+}

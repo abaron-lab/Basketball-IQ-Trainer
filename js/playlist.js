@@ -53,20 +53,24 @@ const PLAYS={
   wrun:{th:['ohneball','umschalten'],pos:'wing',name:'Ballgewinn: Lauf los!',desc:'Ohne Ball: Dein Center hat den Rebound. Sprinten oder entgegenkommen?',T:[3.4,3.0,2.6],vars:()=>['run','outlet'],build:buildWRun},
   ptrail:{th:['schnell','umschalten'],pos:'pg',name:'Kein Vorteil vorne',desc:'Schnellangriff, aber die Abwehr ist zurück. Was jetzt?',T:[3.6,3.1,2.7],vars:()=>['trail','lay','hold'],build:buildPTrail},
   dflash:{th:['abwehr'],pos:'def',name:'Gegenspieler läuft zum Ball',desc:'Du bist Helfer, und dein Gegenspieler läuft los. Wohin?',T:[3.4,3.0,2.6],vars:()=>['high','mid'],build:buildDFlash},
-  dinb:{th:['backdoor','abwehr'],pos:'def',name:'Einwurf verteidigen',desc:'Die anderen werfen ein. Wo stellst du dich hin?',T:[3.4,3.0,2.6],vars:()=>['come','cut'],build:buildDInb}
+  dinb:{th:['backdoor','abwehr'],pos:'def',name:'Einwurf verteidigen',desc:'Die anderen werfen ein. Wo stellst du dich hin?',T:[3.4,3.0,2.6],vars:()=>['come','cut'],build:buildDInb},
+  wreb:{th:['ohneball','umschalten'],pos:'wing',name:'Wurf! Rebound oder zurück?',desc:'Ohne Ball: Dein Mitspieler wirft. Zum Korb oder zurück?',T:[3.6,3.1,2.7],vars:(M,L)=>L>=2?['crash','back','boxed']:['crash','back'],build:buildWReb},
+  dthree:{th:['umschalten','abwehr'],pos:'def',name:'Unterzahl 2 gegen 3',desc:'Schnellangriff gegen euch zwei. Wer macht was?',T:[3.4,3.0,2.6],vars:()=>['top','back'],build:buildDThree},
+  wpass:{th:['ohneball','ballbewegen'],pos:'wing',name:'Pass zum Center, und dann?',desc:'Ohne Ball: Schneiden oder in die Lücke?',T:[3.6,3.1,2.7],vars:()=>['cut','away'],build:buildWPass},
+  wfill:{th:['ohneball','platz','ballbewegen'],pos:'wing',name:'Platz auffüllen',desc:'Ohne Ball: Ein Mitspieler schneidet zum Korb. Und du?',T:[3.6,3.1,2.7],vars:()=>['top','wing','filled'],build:buildWFill}
 };
 const THEMES=[
  {id:'hilfe',n:'Wer hilft, lässt jemanden frei',d:'Hilfe erkennen, freien Mitspieler finden',i:'pass'},
  {id:'ecke',n:'Ecke besetzen',d:'Mach das Feld breit und finde den freien Mitspieler in der Ecke.',i:'pass'},
  {id:'platz',n:'Platz machen',d:'Ein Mitspieler zieht zum Korb. Wo kannst du ihm Platz machen?',i:'cut'},
  {id:'einseins',n:'Eins gegen eins',d:'Lies deinen Verteidiger: Wo ist er nicht?',i:'spin'},
- {id:'ohneball',n:'Ohne Ball',d:'Backdoor, Flash-Cut, Pass und geh, Platz machen, entgegenkommen',i:'cut'},
+ {id:'ohneball',n:'Ohne Ball',d:'Backdoor, Flash-Cut, Pass und geh, Platz machen, auffüllen, entgegenkommen, Rebound',i:'cut'},
  {id:'ballbewegen',n:'Ball bewegen',d:'Den Ball dorthin spielen, wo die Abwehr nicht ist',i:'pass'},
  {id:'schnell',n:'Schnellangriff',d:'Überzahl nutzen, langer Pass, Rim Run',i:'bolt'},
  {id:'umschalten',n:'Umschalten',d:'Nach Ballgewinn nach vorne, nach Ballverlust zurück',i:'bolt'},
  {id:'wurf',n:'Guter Wurf',d:'Wann werfen, wann ziehen, wann passen?',i:'ball'},
  {id:'backdoor',n:'Backdoor',d:'Steht der Verteidiger im Passweg: hinten rum!',i:'cut'},
- {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, aushelfen, Close-out, mitgehen, zurück, ausblocken, Einwurf',i:'shield'}];
+ {id:'abwehr',n:'Mann-Mann-Verteidigung',d:'Am Ball, Dribbling beendet, ein Pass weg, aushelfen, Close-out, mitgehen, zurück, Unterzahl, ausblocken, Einwurf',i:'shield'}];
 
 // th gilt für den ganzen Spielzug. variants ergänzt Themen für einzelne Entscheidungen.
 function themePlays(id){
@@ -91,7 +95,7 @@ function playLabel(key){
 }
 const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 // Kurznamen für die Auswahl im Menü (passt auf kleinen Handys in zwei Zeilen)
-const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Close-out',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf'};
+const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Close-out',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf',wreb:'Rebound oder zurück',dthree:'2 gegen 3',wpass:'Nach dem Pass',wfill:'Auffüllen'};
 
 // ================= Schwierigkeit: Mittel und Profi =================
 // Die Stufen unterscheiden sich nicht nur in der Zeit. Ab Mittel werden die Situationen selbst schwerer zu lesen
