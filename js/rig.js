@@ -358,12 +358,17 @@ function footIK(p,r,c,dt,s,busy){
     if(f.st>=0){ // kleiner Schritt: Abstand weich auf null, Fuß im Bogen
       // Beim Sprint muss das Bein vor dem nächsten Bodenkontakt wieder frei sein.
       f.st+=dt/lerp(FOOT.stepT,.105,smooth(clamp((s-1.4)/4,0,1)));const u=Math.min(1,f.st),e=1-u*u*(3-2*u);f.ox=f.sx*e;f.oz=f.sz*e;
-      if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;}}
+      if(u>=1){f.st=-1;f.m=m;f.lx=P.x;f.lz=P.z;f.ox=f.oz=0;
+        // Nach dem Aufsetzen dürfen weder der alte Bodenpunkt noch ein
+        // früherer Schwungversatz in den nächsten Schritt hineinwirken.
+        f.rt=undefined;f.groundY=Math.min(P.y,(flat?FOOT.groundF:FOOT.groundT)*GLB.s*r.root.scale.y);}}
     else if(m){
       if(m!==f.m){f.lx=P.x+f.ox;f.lz=P.z+f.oz;f.groundY=Math.min(P.y,(flat?FOOT.groundF:FOOT.groundT)*GLB.s*r.root.scale.y);f.m=m;}
       f.ox=f.lx-P.x;f.oz=f.lz-P.z;const d=Math.hypot(f.ox,f.oz);
       if(calm&&d>FOOT.step&&o.st<0&&(d>=Math.hypot(o.ox,o.oz)||!o.m)){f.st=0;f.sx=f.ox;f.sz=f.oz;}
-      else if(!calm&&d>FOOT.drag&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
+      // Beim Antritt darf das hintere Bein abdrücken, sobald das
+      // vordere wieder sinkt. Sonst zieht der Rumpf den Standfuß mit.
+      else if(!calm&&d>FOOT.drag&&(o.st<0||(s>1.4&&o.st>=.5))){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       // Kann gerade kein Schritt starten (anderes Bein im Schritt), rutscht der Punkt ab FOOT.cap mit, statt das Bein zu überstrecken
       else if(d>FOOT.cap){const q=FOOT.cap/d;f.ox*=q;f.oz*=q;f.lx=P.x+f.ox;f.lz=P.z+f.oz;}}
     else{ // abgehoben: Abstand in einer weichen S-Kurve abbauen (sonst springt das Knie im ersten Bild nach vorn)

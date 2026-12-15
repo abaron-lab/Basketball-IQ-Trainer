@@ -37,9 +37,14 @@ function beginPossession(){
   Object.assign(m,{steps:[],review:false,basket:0,released:false,expired:false,paused:false});
   $('feedback').classList.add('hidden');
   G.quiz=null;G.replay=false;G.pos=m.def?'def':'pg';
-  G.sc=m.def?buildScenario(seed,'dpass','wing'):buildScenario(seed,'top',seed%2?'helpR':'helpL');
+  // Die Startzahl legt auch den Auftakt fest. Clutch (12) beginnt
+  // weiterhin mit demselben Angriff durch die Mitte.
+  const [play,variant]=m.def?['dpass','wing']:[
+    ['top',seed%2?'helpR':'helpL'],['wing','helpTop'],['swing','swing']
+  ][seed%3];
+  G.sc=buildScenario(seed,play,variant);
   beginApproach();
-  showBanner(MATCH_NAMES[m.format],m.def?'Abwehr · Bleib bei deinem Gegenspieler':'Angriff · Finde den freien Flügel');
+  showBanner(MATCH_NAMES[m.format],m.def?'Abwehr · Bleib bei deinem Gegenspieler':'Angriff · '+PLAYS[play].name);
 }
 function matchScore(){return G.match.us+' : '+G.match.them;}
 function matchStatus(){
@@ -116,7 +121,11 @@ FOLLOW_BUILD.returnPass=(base,T)=>{
   const info=FOLLOW_BUILD.kick(base,T);
   ball.owner=X;ball.hold=true;
   const x=side*(cut?.7:2.9),z=cut?-2.9:-3.6;
-  goTo(Hd,[[T*.38,cut?Hd.x:side*2.7,cut?-5.5:-7],[T,x,z]],true);
+  // Am Flügel außen Platz schaffen oder diagonal hinter dH schneiden.
+  // Beim Seitenwechsel den Ball erst auf die Gegenseite bringen.
+  const via=base.play==='wing'?[side*(cut?3.4:5.7),cut?-4.1:-4.8]:
+    [cut?Hd.x:side*2.7,cut?-5.5:-7];
+  goTo(Hd,[[T*.38,...via],[T,x,z]],true);
   goTo(D,[[T*.45,D.x,D.z],[T,x-side*.9,z-1.1]],true);
   info.feed={from:X.role,t0:0,t1:T*.49};
   info.prompt='Du bekommst den Ball zurück. Wer hat den Weg zum Korb frei?';
