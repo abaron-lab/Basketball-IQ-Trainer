@@ -1,13 +1,14 @@
 // App installieren: Taste im Menü und Hinweis im Browser (Android über beforeinstallprompt, iPhone/iPad mit Anleitung).
 // Der Hinweis erscheint nur, solange die Seite im Browser läuft und nicht vom Home-Bildschirm gestartet wurde.
-// Weggeklickt merkt sich das Gerät in pgt_install_hint (für alle Spieler); die Taste unten im Menü bleibt.
+// Weggeklickt merkt sich das Gerät den Zeitpunkt in pgt_install_hint (für alle Spieler); nach HINT_PAUSE (etwa
+// einmal am Tag) kommt er beim nächsten Start wieder. Bis dahin steht unten im Menü die Taste „App installieren“.
 (()=>{
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const android=navigator.userAgentData?.platform==='Android'||/Android/.test(navigator.userAgent);
   if(!apple&&!android)return;
 
-  const HINT_KEY='pgt_install_hint';
+  const HINT_KEY='pgt_install_hint',HINT_PAUSE=20*3600e3;
   const button=document.getElementById('installBtn');
   const help=document.getElementById('installHelp');
   const hint=document.getElementById('installHint');
@@ -15,7 +16,10 @@
   const hintText=document.getElementById('installHintTxt');
   const displayMode=matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)');
   let installPrompt=null,installed=false,hintClosed=false;
-  try{hintClosed=!!localStorage.getItem(HINT_KEY);}catch{}
+  try{
+    const closedAt=+localStorage.getItem(HINT_KEY);
+    hintClosed=closedAt>0&&Date.now()-closedAt<HINT_PAUSE;
+  }catch{}
   // Im iframe (claude.ai-Artifact) lässt sich nichts installieren.
   let framed=false;
   try{framed=window.top!==window;}catch{framed=true;}
@@ -63,7 +67,7 @@
   hintGo.addEventListener('click',()=>install(hintGo));
   document.getElementById('installHintX').addEventListener('click',()=>{
     hintClosed=true;
-    try{localStorage.setItem(HINT_KEY,'1');}catch{}
+    try{localStorage.setItem(HINT_KEY,String(Date.now()));}catch{}
     reflectInstalled();
   });
 })();
