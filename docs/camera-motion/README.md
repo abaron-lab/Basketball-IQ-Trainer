@@ -4,16 +4,23 @@
 
 Ausgangspunkt ist der [Audit #116](../audit-116/README.md) auf Branchstand `2201b3a`. Die Coach Cam bleibt voreingestellt. Der Bildausschnitt berücksichtigt auch zurückliegende Passziele, Ballführer und ausdrücklich für den Spielzug markierte Verteidiger. Der Nachläufer und sein Verteidiger bleiben beim Entscheidungsstopp sichtbar.
 
+## Geführte Wiederholung · #119
+
+[Video mit Auflösung und Übungsversuch](Wiederholung.mp4)
+
+„Nochmal“ öffnet die letzte Entscheidung auch bei offener Quizfrage. Der Anlauf beginnt rund 1,25 Spielsekunden vor dem Stopp. Am Stopp lässt sich die Kamera drehen. „Zurück“ neben dem Regler stellt die Ansicht wieder her. Erst „Auflösen“ zeigt bei einem Pass den Helfer in Gold und das Ziel mit Passweg in Grün. „Vormachen“ spielt die Lösung in Zeitlupe. „Selbst spielen“ wiederholt die Entscheidung ohne Zeitdruck und Wertung. Beim Verlassen bleibt die ursprüngliche Auswertung mit ihrem Quiz erhalten.
+
+`python3 tools/guide_test.py --gpu` vergleicht die Spielerpositionen, Ballbesitz, Dribbling und Spielzeit bei unterschiedlichen Bildraten. Die Tests umfassen einen geblockten Durchbruch, eine Abwehrentscheidung und drei zweite Entscheidungen. Dazu kommen Pause, Überspringen, Auswertung, Homework-Bestwert und lokaler Speicher.
+
 ## Perspektiven ausprobieren
 
-Die Parameter an die lokale Spieladresse anhängen. Ohne Parameter laufen die Wiederholungen automatisch wie bisher.
+Die Parameter an die lokale Spieladresse anhängen. Die geführte Wiederholung ist über „Nochmal“ ohne Parameter verfügbar.
 
 | Parameter | Verhalten |
 |---|---|
 | `?cam=broadcast` | Seitlicher Blick von oben |
 | `?cam=player` | Tiefe Schulterkamera nach #85. Bei weit zurückliegenden Zielen weicht sie für mehr Übersicht zurück. |
 | `?cam=still` | Fester Blick auf die Laufwege, kein Schnitt zur Wurfkamera. Auch bei reduzierter Bewegung im Betriebssystem aktiv. |
-| `?orbit` | In der Wiederholung beim Stopp drehen, mit „Zurück“ die Ausgangsansicht herstellen, mit „Weiter“ den Ausgang ansehen. Kombinierbar etwa als `?cam=player&orbit`. |
 
 Die zusätzlichen Perspektiven sind Prototypen. Geprüft wurden Aufbau, Hilfe, Nachläufer und Rim Run in 5 gegen 5 mit vier Drehwinkeln und Rückkehr. Bei extremen Winkeln können sich Figuren verdecken.
 

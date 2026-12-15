@@ -43,9 +43,27 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   return Math.max(0,start+TAPE_STOP*u*(1-u/2)-G.t);
 }
 function update(rdt,raw=rdt){
+  if(guide?.paused)return;
   updBed(rdt);
   if(hallShotPaused)return;
+  if(G.phase==='approach'){
+    if(guide&&approachSteps.length){
+      guide.budget+=rdt*(guide.practice?1:.5);
+      while(G.phase==='approach'&&guide.index<approachSteps.length){
+        const step=approachSteps[guide.index];
+        if(guide.budget<step[0])break;
+        guide.budget-=step[0];guide.index++;
+        advanceSimulation(...step);
+      }
+      return;
+    }
+    if(!guide&&!G.replay)approachSteps.push([rdt,raw]);
+  }
+  advanceSimulation(guide&&!guide.practice?rdt*.5:rdt,raw);
+}
+function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
+    if(guide)return;
     const elapsed=(performance.now()-G.dStart)/1000;
     if(G.replay){if(!orbitTest&&elapsed>=1.8)resolve(G.sc.ans);}
     else if(!G.noLimit){

@@ -321,7 +321,7 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .lnk{cursor:pointer;background:none;border:0;color:#8fb4ff;font:900 12.5px Nunito,system-ui,sans-serif;text-decoration:underline;padding:4px;flex:0 0 auto}
 .quiz #mini{cursor:pointer}.quiz .swap,.quiz .more,.quiz .rule,.quiz .legend .lnl{visibility:hidden}
 /* Frage muss erst beantwortet werden: Weiter/Nochmal sehen gesperrt aus, Antippen rüttelt an der Frage */
-.quiz #nextBtn,.quiz #replayBtn{opacity:.4;filter:saturate(.3)}.quiz .mapbox{box-shadow:0 0 0 2px rgba(111,165,255,.55);border-radius:12px}
+.quiz #nextBtn{opacity:.4;filter:saturate(.3)}.quiz .mapbox{box-shadow:0 0 0 2px rgba(111,165,255,.55);border-radius:12px}
 .fbq.nudge{animation:nudge .45s;border-color:#ffd23d;background:rgba(255,210,61,.16)}@keyframes nudge{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 .rule{display:flex;gap:10px;align-items:flex-start;background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.25);border-radius:13px;padding:10px 13px;margin:6px 0 2px;font-weight:800;font-size:16.5px;line-height:1.3;color:#ffe39a}
 .rule .i{color:var(--gold);width:22px;height:22px;margin-top:1px;flex:0 0 auto}.rule small{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#d9b34a;font-weight:900;margin-bottom:1px}
@@ -771,8 +771,17 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #acct.invited #joinCode{text-align:center;letter-spacing:1px}
 #acct.invited #joinBtn{padding:14px}
 
-/* Replay-Prototyp (?orbit) verwendet die Fläche der Entscheidungstasten. */
+/* Geführte Wiederholung verwendet die Fläche der Entscheidungstasten. */
 #orbitControls{position:absolute;inset:0;display:flex;align-items:center;gap:8px;
   padding:10px;background:#101932;pointer-events:auto;z-index:5}
 #orbitControls input{min-width:0;flex:1;accent-color:#ffc434}
-#orbitControls button{padding:10px;border-radius:12px;background:white;color:#101932;font-weight:800}
+#orbitControls button{border:0;min-height:44px;padding:10px;border-radius:12px;background:white;color:#101932;font-weight:800}
+
+#guideBar:not([hidden]){position:fixed;z-index:12;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;width:min(100%,600px);
+  background:#101932;color:#ffc434;border-radius:14px;font-weight:800;font-size:clamp(12px,3.6vw,16px)}
+#guideLabel{flex:1;text-align:center;line-height:1.15}
+#guideBar button{border:0;background:#304368;color:white;border-radius:10px;padding:8px;min-height:42px;font-weight:800;font-size:inherit}
+#guideBar #guideRetry,#orbitControls button:last-child{background:#ffc434;color:#101932}
+#guidePath{position:absolute;inset:0;filter:drop-shadow(0 1px 3px #101932)}
+body:has(#guideBar:not([hidden])) #hud{visibility:hidden}

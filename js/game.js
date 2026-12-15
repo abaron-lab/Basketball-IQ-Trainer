@@ -23,7 +23,7 @@ function inspectReplay(){
       cam.position.copy(V(...start.p));cam.lookAt(V(...start.l));
       camDir={...G.sc.dir};
     }
-    cam.updateMatrixWorld();posMe();posBubbles(true);
+    cam.updateMatrixWorld();posMe();posBubbles(true);drawGuide();
   }
   slider.oninput=rotate;
   reset.onclick=()=>{slider.value=0;rotate();};
@@ -32,6 +32,94 @@ function inspectReplay(){
 function endInspection(){
   replayAngle=0;
   $('orbitControls')?.remove();
+}
+// Nur den aktuellen Anlauf aufzeichnen. Die Schrittweite beeinflusst Ausweichwege
+// und Ballübergaben. Beim Abspielen bleiben die Simulationsschritte unverändert.
+let guide=null,approachSteps=[];
+function playGuide(practice=false){
+  hush();
+  const {sc,snap,choice,quiz}=G;
+  const original=guide?.original||{sc,snap,choice,quiz};
+  guide={original,practice,index:0,budget:0,paused:false};
+  $('feedback').classList.add('hidden');
+  $('banner').classList.remove('show');
+  $('flash').classList.remove('go');
+  $('ptsPop').classList.remove('go');
+  G.quiz=null;
+  G.sc=sc.chainOf?replayFollow(sc):buildScenario(sc.seed,sc.play,sc.variant);
+  G.replay=!practice;
+  beginApproach();
+  guidePlayback();
+  // Den letzten Teil des Anlaufs zeigen. Vorlauf ohne zusätzliche Renderframes.
+  const wasMuted=muted;
+  try{
+    muted=true;
+    while(G.phase==='approach'&&G.t<G.sc.T-1.25&&guide.index<approachSteps.length)
+      advanceSimulation(...approachSteps[guide.index++]);
+  }finally{muted=wasMuted;}
+}
+function guidePlayback(){
+  $('guideSkip').textContent='Überspringen';
+  const bar=$('guideBar');
+  bar.hidden=false;
+  $('guideLabel').textContent=guide.practice?'Übung · ohne Punkte':'Zeitlupe';
+  $('guidePause').hidden=false;
+  $('guidePause').textContent='Pause';
+  $('guideRetry').hidden=true;
+}
+function exitGuide(){
+  const original=guide.original;
+  guide=null;
+  endInspection();endCam();clearBubbles();tape(false);quietCourt(.7);
+  Object.assign(G,original,{phase:'feedback',replay:false,timers:[],ts:1,slowT:0});
+  $('guideBar').hidden=true;
+  $('flash').classList.remove('go');
+  opponentMark.visible=false;
+  markFollow=null;
+  $('vig').classList.remove('on');
+  $('prompt').classList.remove('on');
+  $('timer').classList.remove('on');
+  setControls(false);
+  $('feedback').classList.remove('hidden');
+}
+function guideQuestion(){
+  const sc=G.sc,helper=role(sc.helper);
+  const target=sc.ans.startsWith('pass:')&&role(sc.ans.slice(5));
+  const question=target&&helper&&GUARD[target.role]===helper?
+    'Wen lässt die '+helper.num+' gerade frei?':sc.def?'Wo musst du jetzt hin?':
+    target?'Wer ist jetzt frei?':'Was machst du jetzt?';
+  $('guidePause').hidden=true;
+  $('guideLabel').textContent=question;
+  inspectReplay();
+  const next=$('orbitControls').lastElementChild;
+  next.textContent='Auflösen';
+  const play=next.onclick;
+  next.onclick=()=>{
+    guide.revealed=true;
+    $('guideLabel').textContent=choiceName(sc.ans);
+    $('guideRetry').hidden=false;
+    if(sc.spots||target)makeBubbles();
+    drawGuide();
+    next.textContent='Vormachen';
+    next.onclick=play;
+  };
+}
+function drawGuide(){
+  if(!guide?.revealed||G.phase!=='decide')return;
+  const sc=G.sc,helper=role(sc.helper);
+  if(!sc.ans.startsWith('pass:'))return;
+  const target=role(sc.ans.slice(5));
+  const project=p=>{
+    const v=V(p.x,1.1,p.z).project(cam);
+    return [(1+v.x)*W/2,(1-v.y)*H/2];
+  };
+  const [x,y]=project(ball.owner||Hd),[tx,ty]=project(target);
+  const ring=(x,y,color)=>`<circle cx="${x}" cy="${y}" r="22" stroke="${color}" fill="none"/>`;
+  $('guidePath')?.remove();
+  tagsEl.insertAdjacentHTML('afterbegin',`<svg id="guidePath" width="100%" height="100%" stroke-width="4" aria-hidden="true">
+    <line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}" stroke="#71ffbc" stroke-dasharray="9 6"/>
+    ${ring(tx,ty,'#71ffbc')}${helper?ring(...project(helper),'#ffbd40'):''}</svg>`);
+  tagsEl.querySelector('.tag[data-r="'+target.role+'"]')?.classList.add('hint');
 }
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
 // Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
@@ -164,6 +252,7 @@ function startRound(){hush();
   beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
 }
 function beginApproach(){
+  if(!guide)approachSteps=[];
   endInspection();
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
@@ -181,8 +270,12 @@ function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='app
 function startDecide(){markFollow=null;
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
+  if(guide&&!guide.practice){
+    cam.updateMatrixWorld();updRing();posMe();guideQuestion();return;
+  }
+  if(guide)$('guidePause').hidden=true;
   setControls(true);$('prompt').classList.add('on');$('vig').classList.add('on');
-  $('timer').classList.toggle('on',!G.noLimit&&!G.replay);$('timerFill').style.transform='scaleX(1)';
+  $('timer').classList.toggle('on',!G.noLimit&&!G.replay&&!guide);$('timerFill').style.transform='scaleX(1)';
   showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
   if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
@@ -195,6 +288,11 @@ document.addEventListener('visibilitychange',()=>{const now=performance.now();
   if(G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
 function resolve(choice){
   if(G.phase!=='decide')return;
+  if(guide){
+    if(!guide.practice&&(!guide.revealed||choice!==G.sc.ans))return;
+    G.replay=true; // Auch der eigene Übungsversuch bleibt ohne Wertung.
+    guidePlayback();
+  }
   endInspection();
   const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
@@ -217,6 +315,7 @@ function startFollow(kind,rt){
   const base=G.sc;G.sc=makeFollow(base,kind,(base.seed*7+13)>>>0);G.sc.rt1=rt;
   continueApproach();showBanner('Weiter geht\'s!','Noch eine Entscheidung');}
 function continueApproach(){
+  approachSteps=[];
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
   buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -340,6 +439,15 @@ function wrongNote(sc,c){
   if(c.startsWith('pass:')){const p=role(c.slice(5));return`${p&&p.name?p.name:'Dieser Mitspieler'}: noch gedeckt, sein Verteidiger stand direkt bei ihm.`;}
   return'';}
 function showFeedback(){
+  if(guide){
+    guide.paused=true;
+    G.phase='feedbackDemo';quietCourt(.7);
+    $('guideLabel').textContent=guide.practice?(G.choice===G.sc.ans?'Richtig!':'Versuch es noch mal'):'Jetzt du!';
+    $('guidePause').hidden=true;
+    $('guideRetry').hidden=false;
+    $('guideSkip').textContent='Zurück';
+    return;
+  }
   G.phase='feedback';quietCourt(.7);const sc=G.sc,ch=G.choice,ok=ch===sc.ans;
   const r=G.results[G.results.length-1],kind=ok?'ok':ch===null?'slow':'bad';
   $('fbHead').className='fbhead '+kind;$('fbIco').innerHTML=`<use href="#i-${ok?'check':ch===null?'clock':'eye'}"/>`;
@@ -391,7 +499,7 @@ function quizReveal(hit){const q=G.quiz;if(!q)return;G.quiz=null;
   // Danach der Merksatz: das, was vom Spielzug hängen bleiben soll (Sprachdatei über VOICE, sonst still)
   say((hit===true?['Richtig erkannt!']:hit===false?['Guter Versuch! Schau auf den Ring.']:['Hier ist die Lösung:']).concat(G.sc.rule||[]),hit===true?.25:0);}
 // Erst antworten, dann weiter: Kinder sollen die Frage nicht wegdrücken (DBB-Leitfaden: Fragen statt Lösungen).
-// Weiter/Nochmal bleiben gesperrt, bis auf der Karte ein Spieler angetippt wurde; ein falscher Tipp zeigt auch die Lösung.
+// Weiter bleibt gesperrt, bis auf der Karte ein Spieler angetippt wurde; ein falscher Tipp zeigt auch die Lösung.
 function quizNudge(t){const f=$('fbQ');t=t||'Erst die Frage beantworten: Tippe auf der Karte auf einen Spieler.';$('fbQs').textContent=t;say([t],.1);
   f.classList.remove('nudge');void f.offsetWidth;f.classList.add('nudge');}
 $('mini').addEventListener('pointerdown',e=>{const q=G.quiz;if(!q||G.phase!=='feedback')return;const m=$('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height);

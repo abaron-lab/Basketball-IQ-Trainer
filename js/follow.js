@@ -33,10 +33,14 @@ function followKind(sc){
 function makeFollow(base,kind,seed){
   R=mulberry(seed);
   const T=FOLLOW_T[G.level-1]||FOLLOW_T[2];
-  const start=players.map(p=>({r:p.role,x:p.x,z:p.z})),startOwner=ball.owner&&ball.owner.role;
+  const start=players.map(p=>({
+    r:p.role,x:p.x,z:p.z,ang:p.ang,vx:p.vx,vz:p.vz,spd:p.spd,ph:p.ph,drib:p.drib,
+    dside:p.dside,crossBeat:p.crossBeat,avoidRole:p.avoid?.role,avoidSide:p.avoidSide
+  }));
+  const startOwner=ball.owner?.role,startBall={x:ball.x,y:ball.y,z:ball.z,hold:ball.hold};
   players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;});
   const info=FOLLOW_BUILD[kind](base,T);
-  Object.assign(info,{chainOf:true,kind,start,startOwner,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant}});
+  Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant}});
   const owner=role(startOwner)||Hd;
   const sc=frameScenario(info,T,base.seed,base.play,base.variant,owner);
   return sc;}
@@ -44,8 +48,12 @@ function makeFollow(base,kind,seed){
 // „Nochmal ansehen“ der zweiten Entscheidung: erste Aufstellung bauen, Spieler an die Stelle der zweiten setzen, Folge neu bauen
 function replayFollow(sc){
   const base=buildScenario(sc.base.seed,sc.base.play,sc.base.variant);
-  sc.start.forEach(s=>{const p=role(s.r);if(p){p.x=s.x;p.z=s.z;setPath(p,[[0,s.x,s.z]]);p.ang=angTo(-p.x,-p.z);}});
-  const o=role(sc.startOwner)||Hd;ball.pass=null;ball.fl=null;ball.owner=o;ball.hold=false;o.drib=0;
+  for(const {r,avoidRole,...motion} of sc.start){
+    const p=role(r);
+    Object.assign(p,motion,{avoid:role(avoidRole)});
+    setPath(p,[[0,p.x,p.z]]);
+  }
+  const o=role(sc.startOwner)||Hd;ball.pass=null;ball.fl=null;ball.owner=o;Object.assign(ball,sc.startBall);
   return makeFollow(base,sc.kind,sc.fseed);}
 
 const FOLLOW_BUILD={
