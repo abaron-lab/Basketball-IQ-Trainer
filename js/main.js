@@ -43,13 +43,15 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   return Math.max(0,start+TAPE_STOP*u*(1-u/2)-G.t);
 }
 function update(rdt,raw=rdt){
-  if(guide?.paused)return;
+  if(guide?.paused||G.match?.paused)return;
+  if(G.match&&!guide&&tickMatch(rdt))return;
   updBed(rdt);
   if(hallShotPaused)return;
   if(G.phase==='approach'){
-    if(guide&&approachSteps.length){
+    const steps=guide?.continuation?.approachSteps||approachSteps;
+    if(guide&&steps.length){
       guide.budget+=rdt*(guide.practice?1:.5);
-      while(G.phase==='approach'&&guide.index<approachSteps.length){
+      while(G.phase==='approach'&&guide.index<steps.length){
         const step=approachSteps[guide.index];
         if(guide.budget<step[0])break;
         guide.budget-=step[0];guide.index++;

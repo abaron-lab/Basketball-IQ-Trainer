@@ -80,6 +80,7 @@
     <button type="button" class="pill hidden" id="kickSwitch"></button>
     <button type="button" class="pill hidden" id="hallContinue">Weiter</button>
     <div id="hudActions">
+      <button class="ibtn hidden" id="matchPause" aria-label="Spiel pausieren">Ⅱ</button>
       <button class="ibtn" id="voiceBtn" title="Sprache an/aus" aria-label="Sprache an/aus"><svg class="i"><use href="#i-voice"/></svg></button>
       <button class="ibtn" id="muteBtn" title="Ton an/aus" aria-label="Ton an/aus"><svg class="i"><use href="#i-sound"/></svg></button>
       <button class="ibtn" id="quitBtn" title="Hauptmenü" aria-label="Hauptmenü"><svg class="i"><use href="#i-home"/></svg></button>
@@ -165,12 +166,42 @@
     </div>
     <div class="foot mfoot">
       <button class="btn big" id="startBtn"><svg class="i fill"><use href="#i-play"/></svg>SPIELEN</button>
+      <button type="button" class="btn sec" id="matchOpen">Ballbesitz &amp; Match</button>
       <div class="best" id="bestTxt"></div>
       <button type="button" class="btn sec hidden" id="installBtn" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-device"/></svg>App installieren</button>
     </div>
   </div>
 </div>
 
+<dialog class="card possession" id="matchSetup" aria-labelledby="matchTitle">
+  <div class="body">
+    <h2 id="matchTitle">Ballbesitz &amp; Match</h2>
+    <p>Triff mehrere Entscheidungen am Stück. Danach kannst du jede einzeln ansehen.</p>
+    <label><input id="startDefense" type="checkbox"> In der Abwehr starten</label>
+    <button class="btn sec" data-format="training">Training · mit Tipps</button>
+    <button class="btn sec" data-format="challenge">Challenge · auf Zeit</button>
+    <button class="btn" data-format="match">Match · 60 Sekunden</button>
+    <button class="btn" data-format="clutch">Clutch Time · 0 : 2 · 12 s</button>
+    <p>Clutch Time beginnt immer mit demselben Angriff.</p>
+    <button class="btn sec" id="matchBack">Zurück</button>
+  </div>
+</dialog>
+<dialog class="card possession" id="matchEnd" aria-label="Spielende">
+  <div class="body">
+    <h2>Spielzeit vorbei</h2>
+    <p id="matchEndText"></p>
+    <button class="btn" id="matchAgain">Neu starten</button>
+    <button class="btn sec" id="matchExit">Hauptmenü</button>
+  </div>
+</dialog>
+<dialog class="card possession" id="matchBreak" aria-label="Spielpause">
+  <div class="body">
+    <h2>Pause</h2>
+    <button class="btn" id="matchResume">Weiterspielen</button>
+    <button class="btn sec" id="matchRestart">Neu starten</button>
+    <button class="btn sec" id="matchQuit">Hauptmenü</button>
+  </div>
+</dialog>
 <dialog class="card" id="kickCompare" aria-labelledby="kickTitle">
   <div class="body info">
     <div class="bhead"><h2 id="kickTitle">Durchbruch &amp; Kick-out</h2><form method="dialog"><button class="rbtn" aria-label="Schließen">×</button></form></div>
@@ -295,6 +326,7 @@
       <div class="pts" id="fbPts"></div>
     </div>
     <div class="body">
+      <div id="matchReview" class="hidden"><strong id="matchResult"></strong><div id="matchSteps"></div></div>
       <div id="fbAns" class="swap"></div>
       <div class="fbgrid">
         <div class="mapbox"><canvas id="mini" width="640" height="480"></canvas></div>
@@ -698,6 +730,7 @@
 <script src="js/playlist.js"></script>
 <script src="js/follow.js"></script>
 <script src="js/game.js"></script>
+<script src="js/match.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/homework.js"></script>
 <script src="js/account.js"></script>

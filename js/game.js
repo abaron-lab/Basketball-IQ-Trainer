@@ -38,8 +38,8 @@ function endInspection(){
 let guide=null,approachSteps=[],outcomeSteps=[];
 function playGuide(practice=false){
   hush();
-  const {sc,snap,choice,quiz}=G;
-  const original=guide?.original||{sc,snap,choice,quiz};
+  const {sc,snap,choice,quiz}=guide?.original||G;
+  const original={sc,snap,choice,quiz};
   guide={original,practice,index:0,budget:0,paused:false};
   $('feedback').classList.add('hidden');
   $('banner').classList.remove('show');
@@ -273,6 +273,13 @@ let markFollow=null;
 function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='approach'&&G.t<G.sc.T*.5;opponentMark.visible=on;
   if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
 function startDecide(){markFollow=null;
+  if(guide?.continuation){
+    tape(false);
+    G.choice=guide.original.choice;
+    showFeedback();
+    if(guide.practice)$('guideLabel').textContent='Richtig!';
+    return;
+  }
   if(G.sc.driveRead)readDrive(G.sc);
   if(G.sc.cutRead)readCut(G.sc);
   if(guide&&!guide.practice)setFollowAnswer(G.sc,guide.original.choice);
@@ -286,6 +293,7 @@ function startDecide(){markFollow=null;
   $('timer').classList.toggle('on',!G.noLimit&&!G.replay&&!guide);$('timerFill').style.transform='scaleX(1)';
   showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
+  if(G.match&&!guide)matchHint();
   if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
     if(a.startsWith('pass:')){const t=document.querySelector(`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
   }
@@ -293,9 +301,10 @@ function startDecide(){markFollow=null;
 // Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.
 document.addEventListener('visibilitychange',()=>{const now=performance.now();
   if(document.hidden){G.hidAt=now;return;}
-  if(G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
+  if(!G.match&&G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
 function resolve(choice){
-  if(G.phase!=='decide')return;
+  if(G.phase!=='decide'||G.match?.paused)return;
+  if(G.match&&!guide&&matchLate())choice=null;
   if(guide){
     if(!guide.practice&&(!guide.revealed||choice!==G.sc.ans))return;
     G.replay=true; // Auch der eigene Übungsversuch bleibt ohne Wertung.
@@ -311,6 +320,8 @@ function resolve(choice){
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
+  if(G.match&&!guide)return matchChoice(choice,ok,rt);
+  if(G.match&&guide?.sameChoice&&ok&&replayMatchAction())return;
   // Richtig, und es geht weiter: zweite Entscheidung ohne Auswertung dazwischen. Gezählt wird erst am Ende.
   const kind=ok&&!G.replay&&sc.chainWanted?followKind(sc):null;
   if(kind){vib(25);ptsPop('Richtig!');startFollow(kind,rt);return;}
@@ -328,7 +339,7 @@ function startFollow(kind,rt){
   const base=G.sc;G.sc=makeFollow(base,kind,(base.seed*7+13)>>>0);G.sc.rt1=rt;
   continueApproach();showBanner('Weiter geht\'s!','Noch eine Entscheidung');}
 function continueApproach(){
-  approachSteps=[];
+  if(!guide)approachSteps=[];
   tape(false);G.stopElapsed=null;G.phase='approach';G.t=0;G.timers=[];G.choice=null;G.ts=1;G.slowT=0;
   buildButtons();computeFit(); // erst Tasten und Fragetext, dann deren Höhe messen
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
@@ -339,7 +350,9 @@ function blocker(){const sc=G.sc;if(sc.helper&&role(sc.helper))return role(sc.he
   let b=null,bd=1e9;players.forEach(p=>{if(p.team!=='def')return;const ax=-Hd.x,az=-Hd.z,L=Math.hypot(ax,az),t=((p.x-Hd.x)*ax+(p.z-Hd.z)*az)/(L*L);if(t<.05||t>1)return;const qx=Hd.x+ax*t,qz=Hd.z+az*t,d=Math.hypot(p.x-qx,p.z-qz);if(d<bd){bd=d;b=p;}});return b||nearestDef(Hd.x,Hd.z);}
 function act(p,k,d,o){if(p)p.act=Object.assign({k,t:0,d},o||{});if(p&&k==='catch')sfx.catch(p);if(p&&k==='pass'&&!o?.soundAtRelease)sfx.pass(p);}
 let shooter=null;
-function score(after,legacy=!cordNet){hallReaction('off');sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
+function score(after,legacy=!cordNet){
+  if(G.match&&!guide)matchBasket();
+  hallReaction('off');sfx.swish();if(legacy)netKick(ball.x*3,ball.z*3);G.excite=1;G.slowT=Math.max(G.slowT,.5);sfx.crowd();camFlash();
   if(G.phase==='outcome'&&!G.replay&&G.streak>=3)G.wave=gclock;
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t):0;
@@ -531,8 +544,9 @@ function showFeedback(){
     $('guideSkip').textContent='Zurück';
     return;
   }
+  if(G.match&&!G.match.review)return finishPossession();
   G.phase='feedback';quietCourt(.7);const sc=G.sc,ch=G.choice,ok=ch===sc.ans;
-  const r=G.results[G.results.length-1],kind=ok?'ok':ch===null?'slow':'bad';
+  const r=G.match?null:G.results[G.results.length-1],kind=ok?'ok':ch===null?'slow':'bad';
   $('fbHead').className='fbhead '+kind;$('fbIco').innerHTML=`<use href="#i-${ok?'check':ch===null?'clock':'eye'}"/>`;
   // Kindgerecht (DBB-Leitfaden: Lernen durch Ausprobieren, Fragen statt Lösungen): kein Urteil „falsch“, kein Rot,
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
@@ -560,15 +574,15 @@ function showFeedback(){
   mo.classList.toggle('hidden',!mp.childNodes.length);
   const note=sc.finishPlan&&(ok&&!sc.finishPlan.make?'Auch ein guter Abschluss kann daneben gehen. Deine Entscheidung zählt. ':
     !ok&&sc.finishPlan.make?'Der Treffer allein gibt keine Punkte. ':'');
-  $('fbFinish').textContent=note||'';
+  $('fbFinish').textContent=G.match?'':note||'';
   $('fbRule').textContent=sc.rule;
   // Legende nur in den ersten Spielen offen, danach auf Antippen
   const lg=PROFILE.games<3;$('lgd').classList.toggle('hidden',!lg);$('lgBtn').classList.toggle('hidden',lg);
   $('fbQi').innerHTML='<use href="#i-help"/>';
-  if(ok&&!G.replay)setTimeout(()=>confetti(40),150);
+  if(ok&&!G.replay&&!G.match)setTimeout(()=>confetti(40),150);
   $('nextBtn').innerHTML=(G.round>=G.rounds?(kickComparison?'Zum Vergleich':'Ergebnis'):'Weiter')+svgI('play','fill');
   // Fragen statt fertiger Lösungen (DBB-Leitfaden Minibasketball: Trainer helfen mit Fragen). Erst suchen lassen, dann erklären.
-  const q=!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
+  const q=!G.match&&!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
   $('feedback').querySelector('.card').classList.toggle('quiz',!!q);
   if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte auf den richtigen Punkt.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
     say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.v||q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
