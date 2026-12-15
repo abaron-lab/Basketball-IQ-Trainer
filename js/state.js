@@ -87,7 +87,7 @@ function addP(r,team,num,o={}){
   }
   p.num=num;
   p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);ROLE[r]=p;return p;}
-function clearPlayers(){players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
+function clearPlayers(){hallEvent=null;fanTime=-Infinity;players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
 function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 // Höchsttempo einer Figur in m/s (Spitze, nicht Durchschnitt). goTo streckt zu kurze Abschnitte, damit niemand schneller
 // läuft (sonst wirbeln die Beine und die Figur rutscht über das Parkett). Mit Glättung (lin=false) liegt die Spitze beim
@@ -314,6 +314,7 @@ function passTo(receiver,after,flightTime,hold=true,catchTime=.25,aim=receiver){
     Math.sign((aim.x-from.x)*Math.cos(from.ang)+(aim.z-from.z)*Math.sin(from.ang))||1:0;
   const tip=aim!==receiver&&length>3&&receiver.rig.glb&&!receiver.armsUp;
   const d=flightTime??(bounce?.12+length/11:passT(length));
+  if(direct&&length>3)sfx.call(receiver);
   act(from,'pass',.4,{soundAtRelease:true,overhead:length>9,side,bounce});
   from.targetLook=aim;receiver.targetLook=from;
   ball.hold=true;
@@ -542,7 +543,7 @@ function updBall(dt){
         ball.x=lerp(o.x+hand.x,ball.x,u);ball.y=lerp(hand.y,ball.y,u);ball.z=lerp(o.z+hand.z,ball.z,u);
         if(u===1)o.drop=null;
       }
-      if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(o);o.lastCos=c;}}
+      if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(ball);o.lastCos=c;}}
   else if(ball.free&&!ball.free.inNet){
     const f=ball.free;bounceBall(f,dt);
     if(f.flight&&f.afterScore){
