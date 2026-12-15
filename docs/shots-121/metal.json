@@ -1,0 +1,150 @@
+{
+  "vorher": [
+    {
+      "gpuRatio": 2,
+      "loadMs": 459.1,
+      "heapBytes": 47721464,
+      "webgl": {
+        "geometries": 151,
+        "textures": 55
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 239,
+        "meanMs": 17.433891213389124,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 1
+      },
+      "cinema": {
+        "frames": 222,
+        "meanMs": 16.666216216216213,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 0
+      }
+    },
+    {
+      "gpuRatio": 2,
+      "loadMs": 365.2,
+      "heapBytes": 53870988,
+      "webgl": {
+        "geometries": 152,
+        "textures": 55
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 240,
+        "meanMs": 16.736250000000002,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 17,
+        "over25": 1
+      },
+      "cinema": {
+        "frames": 221,
+        "meanMs": 16.66651583710407,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 0
+      }
+    },
+    {
+      "gpuRatio": 2,
+      "loadMs": 326.1,
+      "heapBytes": 45622874,
+      "webgl": {
+        "geometries": 155,
+        "textures": 54
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 240,
+        "meanMs": 16.735833333333332,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 17.599999999999454,
+        "over25": 1
+      },
+      "cinema": {
+        "frames": 222,
+        "meanMs": 16.671171171171174,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 17.69999999999891,
+        "over25": 0
+      }
+    }
+  ],
+  "nachher": [
+    {
+      "gpuRatio": 2,
+      "loadMs": 362.6,
+      "heapBytes": 47969521,
+      "webgl": {
+        "geometries": 151,
+        "textures": 54
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 239,
+        "meanMs": 16.805857740585775,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 2
+      },
+      "cinema": {
+        "frames": 277,
+        "meanMs": 16.666787003610107,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 0
+      }
+    },
+    {
+      "gpuRatio": 2,
+      "loadMs": 336.4,
+      "heapBytes": 51735602,
+      "webgl": {
+        "geometries": 155,
+        "textures": 54
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 239,
+        "meanMs": 16.806276150627614,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.799999999999955,
+        "over25": 2
+      },
+      "cinema": {
+        "frames": 223,
+        "meanMs": 16.666367713004487,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 16.800000000000182,
+        "over25": 0
+      }
+    },
+    {
+      "gpuRatio": 2,
+      "loadMs": 342.5,
+      "heapBytes": 42920973,
+      "webgl": {
+        "geometries": 156,
+        "textures": 53
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+      "approach": {
+        "frames": 239,
+        "meanMs": 16.876150627615065,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 17.699999999999818,
+        "over25": 1
+      },
+      "cinema": {
+        "frames": 273,
+        "meanMs": 16.666666666666668,
+        "medianMs": 16.699999999999818,
+        "p95Ms": 17.600000000000364,
+        "over25": 0
+      }
+    }
+  ]
+}

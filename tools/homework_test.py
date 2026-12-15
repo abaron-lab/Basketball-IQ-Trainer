@@ -10,6 +10,7 @@ import threading
 from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 from browser import launch_kw
+from smoke_test import Server
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -170,7 +171,7 @@ def test(browser, base):
 
 
 if __name__ == "__main__":
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as server:
+    with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with sync_playwright() as pw:
             test(pw.chromium.launch(**launch_kw(os.environ.get("CHROME"))),

@@ -35,7 +35,7 @@ function endInspection(){
 }
 // Nur den aktuellen Anlauf aufzeichnen. Die Schrittweite beeinflusst Ausweichwege
 // und Ballübergaben. Beim Abspielen bleiben die Simulationsschritte unverändert.
-let guide=null,approachSteps=[];
+let guide=null,approachSteps=[],outcomeSteps=[];
 function playGuide(practice=false){
   hush();
   const {sc,snap,choice,quiz}=G;
@@ -169,6 +169,11 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
   const sc=G.sc;if(!sc)return;
+  // Die drei Spieler auf der Korbachse beim zweiten Durchbruch trennen.
+  if(sc.driveRead&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
+    CP.side=3.6;
+    CP.h=Math.max(CP.h,5.1);
+  }
   if(cameraChoice==='player')Object.assign(CP,{h:2.22,back:3.3,side:.72});
   if(cameraChoice==='broadcast'||replayAngle)Object.assign(CP,{h:5.2,back:9});
   // Genug Tiefe für Nachläufer lassen, auch auf schmalen Bildschirmen.
@@ -190,7 +195,7 @@ function computeFit(){
   // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
   // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
   const{mnx,mxx,mny,mxy,f}=m;
-  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*(sc.featured?.06:.42);
+  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*((sc.featured||sc.driveRead)?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
   fit={f,px,py};if(!camMode)applyFit();
@@ -252,7 +257,7 @@ function startRound(){hush();
   beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
 }
 function beginApproach(){
-  if(!guide)approachSteps=[];
+  if(!guide){approachSteps=[];outcomeSteps=[];}
   endInspection();
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
@@ -268,6 +273,9 @@ let markFollow=null;
 function updMarkFollow(){const M=markFollow;if(!M)return;const on=G.phase==='approach'&&G.t<G.sc.T*.5;opponentMark.visible=on;
   if(on){opponentMark.position.copy(V(M.x,.014,M.z));opponentMark.rotation.y=Math.atan2(cam.position.x-M.x,cam.position.z+M.z);}}
 function startDecide(){markFollow=null;
+  if(G.sc.driveRead)readDrive(G.sc);
+  if(G.sc.cutRead)readCut(G.sc);
+  if(guide&&!guide.practice)setFollowAnswer(G.sc,guide.original.choice);
   G.phase='decide';quietCourt();G.dStart=performance.now();G.t=0;
   G.snap=players.map(p=>({role:p.role,team:p.team,x:p.x,z:p.z,num:p.num,sel:p.sel,ball:ball.owner===p}));
   if(guide&&!guide.practice){
@@ -291,10 +299,15 @@ function resolve(choice){
   if(guide){
     if(!guide.practice&&(!guide.revealed||choice!==G.sc.ans))return;
     G.replay=true; // Auch der eigene Übungsversuch bleibt ohne Wertung.
+    guide.sameChoice=choice===guide.original.choice;
+    guide.index=0;guide.budget=0;
     guidePlayback();
   }
   endInspection();
-  const sc=G.sc,ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
+  const sc=G.sc;
+  // Eine gleichwertige Wahl auch auf dem Taktikbrett als Lösung zeigen.
+  setFollowAnswer(sc,choice);
+  const ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
@@ -334,24 +347,86 @@ function score(after,legacy=!cordNet){sfx.swish();if(legacy)netKick(ball.x*3,bal
     else if(Math.random()<.7)act(p,'sad',2.4);});
   if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
-function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32){
+// Erst nach der Wertung den Abschluss bestimmen, ohne den Zufallsgenerator
+// des Spielzugs zu verändern. Bei gleicher Aktion auch die Abwurfpose erhalten.
+function finishPlan(sc,S,layup=false){
+  if(guide?.sameChoice&&guide.original.sc.finishPlan)return guide.original.sc.finishPlan;
+  const random=mulberry((sc.fseed??sc.seed)^(layup?0x31a62:0x7421a5));
+  const D=nearestDef(S.x,S.z);
+  const space=D?Math.hypot(D.x-S.x,D.z-S.z):3;
+  const pressure=clamp((2.3-space)/1.6,0,1);
+  const distance=Math.hypot(S.x,S.z);
+  const chance=layup?.89-.22*pressure:clamp(.85-.045*distance-.32*pressure,.14,.8);
+  const make=random()<chance;
+  const bank=layup?random()<.72:make&&random()<.32;
+  return {make,bank,layup,bounceX:random()*5-2.5,spread:(random()-.5)*.28};
+}
+function finishAttack(S,layup,finish){
+  const plan=G.sc.finishPlan=finishPlan(G.sc,S,layup);
+  const done=made=>{
+    flash(made?(layup?'Korbleger!':'Treffer!'):'Knapp vorbei',made?'#7ff0ad':'#ffce74');
+    sfx.good();finish(.7);
+  };
+  if(layup)layShot(S,done,plan);
+  else shootFrom(S,plan.make,done,plan.bank,plan);
+}
+function jumpShot(ok,finish){
+  const sc=G.sc;
+  const plan=sc.finishPlan=finishPlan(sc,Hd);
+  if(!ok){
+    const N=nearestDef(Hd.x*.8,Hd.z*.8),d=Math.hypot(Hd.x,Hd.z)||1;
+    if(N){
+      goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
+      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});
+    }
+  }
+  shootFrom(Hd,plan.make,made=>{
+    flash(made?'Treffer!':'Daneben',made?'#7ff0ad':'#ffce74');
+    if(ok)sfx.good();else if(!made)sfx.bad();
+    finish(.7);
+  },plan.bank,plan);
+}
+function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
   S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;
-  later(.24,()=>{const d=Math.hypot(S.x,S.z);rimCam(S);
+  later(.24,()=>{
+    // Bei anderer Bildrate fällt die Freigabe auf eine andere Handpose.
+    if(plan){
+      plan.release??={x:ball.x,y:ball.y,z:ball.z};
+      Object.assign(ball,plan.release);
+    }
+    const d=plan?(plan.distance??=Math.hypot(S.x,S.z)):Math.hypot(S.x,S.z);rimCam(S);
     if(!cordNet){
       fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
         if(make)score(()=>after?.(true),true);
-        else{sfx.rim();rimHit();G.slowT=.35;fly({x:rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
+        else{sfx.rim();rimHit();G.slowT=.35;fly({x:plan?.bounceX??rand(-2.5,2.5),y:.13,z:-2.6},.75,1.6,()=>after?.(false));}
       },{shot:true,legacy:true});return;
     }
-    fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank});});
+    fly({x:0,y:rimHeight(),z:0},.75+d*.04,1.1+d*.13,after,{shot:true,make,bank,spread:plan?.spread});});
 }
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
-function layShot(S,after){S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
-  // mit eigenem Korbleger-Clip: Ball bleibt bis zum Abwurf (0,28 s) in der Hand
-  const end=cordNet?after:()=>score(after,true),options={shot:true,make:true,legacy:!cordNet};
-  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,()=>fly({x:0,y:rimHeight(),z:0},.3,.28,end,options));}
-  else{ball.owner=null;fly({x:0,y:rimHeight(),z:0},.46,.5,end,options);}}
+function layShot(S,after,plan=null){
+  S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;rimCam(S);
+  const make=plan?.make??true;
+  const release=()=>{
+    if(plan){
+      plan.release??={x:ball.x,y:ball.y,z:ball.z};
+      Object.assign(ball,plan.release);
+    }
+    const end=cordNet?after:()=>{
+      if(make)score(()=>after?.(true),true);
+      else{
+        sfx.rim();rimHit();
+        fly({x:plan.bounceX,y:BALL_RADIUS,z:-1.6},.68,.54,()=>after?.(false));
+      }
+    };
+    const d=plan?.51:S.rig.glb?.3:.46,h=plan?BALLF.g*d*d/8:S.rig.glb?.28:.5;
+    fly({x:0,y:rimHeight(),z:!cordNet&&!make?-.225:0},d,h,end,
+      {shot:true,make,layup:true,bank:plan?.bank,spread:plan?.spread,legacy:!cordNet});
+  };
+  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,release);}
+  else{ball.owner=null;release();}
+}
 function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
   const t=goTo(S,[[du,tx,tz]],true);if(ball.owner===S)ball.hold=false; // zum Korb dribbeln, nicht mit dem Ball in den Händen laufen
   later(t,()=>layShot(S,after));}
@@ -378,10 +453,15 @@ function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.
   else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
 function passOk(Wp,finish){
+  if(G.sc.driveRead?.reset){
+    passTo(Wp,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();finish(.8);});
+    closeOut(GUARD[Wp.role],Wp,PASS_SET+.08);
+    return;
+  }
   if(Wp.finish==='layup'){
     const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
     const t=goTo(Wp,[[du,tx,tz]],true);
-    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>layShot(Wp,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);})),undefined,false);
+    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>finishAttack(Wp,true,finish)),undefined,false);
   }else{
     const gather=!oldKickPresentation();
     passTo(Wp,()=>{
@@ -390,10 +470,17 @@ function passOk(Wp,finish){
         goTo(Wp,[[.14,Wp.x*.987,Wp.z*.987],[.32,Wp.x*.964,Wp.z*.964]],true);
         later(.14,()=>sfx.step(Wp,.15));later(.32,()=>sfx.step(Wp,.24));
       }
-      later(gather?.46:.18,()=>shootFrom(Wp,true,()=>{flash('Treffer!','#7ff0ad');sfx.good();finish(.7);}));
+      later(gather?.46:.18,()=>finishAttack(Wp,false,finish));
     },undefined,true,gather?.46:.25);
   }
-  const D=GUARD[Wp.role];if(D)goTo(D,[[1.3,lerp(D.x,Wp.x,.75),lerp(D.z,Wp.z,.75)]]);}
+  const D=GUARD[Wp.role];
+  if(!D)return;
+  if(Wp.finish!=='layup')closeOut(D,Wp,PASS_SET+.08);
+  else{
+    const end=pathEnd(Wp);
+    goTo(D,[[.12,D.x,D.z],[.95,end.x+Math.sign(D.x-end.x)*.65,end.z-.6]],true);
+  }
+}
 function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
@@ -415,14 +502,10 @@ function animateOutcome(choice,ok){
   if(choice==='drive'){
     if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(Hd.x-tx,Hd.z-tz)/6.3);
       const t=goTo(Hd,[[du,tx,tz]],true);const D=role('dH');goTo(D,[[t+.15,tx-sx*.7,tz-1.1]]);
-      later(t,()=>layShot(Hd,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+      later(t,()=>finishAttack(Hd,true,finish));}
     else blocked(Hd,blocker(),finish);
     return;}
-  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);
-    if(ok)shootFrom(Hd,true,(made,hits)=>{flash(made?(hits?'Treffer!':'Swish!'):'Daneben','#7ff0ad');sfx.good();finish(.7);});
-    else{const N=nearestDef(Hd.x-Hd.x*.2,Hd.z-Hd.z*.2);const d=Math.hypot(Hd.x,Hd.z);goTo(N,[[.4,Hd.x-Hd.x/d*.8,Hd.z-Hd.z/d*.8]]);
-      later(.2,()=>{N.armsUp=1.2;act(N,'block',.8);});shootFrom(Hd,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}
-  }
+  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
 }
 
 // ================= Feedback =================
@@ -454,6 +537,10 @@ function showFeedback(){
   // Kindgerecht (DBB-Leitfaden: Lernen durch Ausprobieren, Fragen statt Lösungen): kein Urteil „falsch“, kein Rot,
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
   $('fbTitle').textContent=ok?'Richtig!':ch===null?'Die Zeit ist um':'Schau noch mal hin';
+  if(sc.finishPlan){
+    $('fbTitle').textContent=ok?(sc.finishPlan.make?'Gute Wahl und Treffer!':'Gute Wahl, knapp vorbei!')
+      :(sc.finishPlan.make?'Treffer! Was ging noch besser?':'Schau noch mal hin');
+  }
   // Reaktionszeit nur bei richtiger Wahl: Nach einer falschen Wahl hilft sie nicht und verleitet eher zum schnellen Raten.
   $('fbPlay').textContent=PLAYS[sc.play].name+(sc.chainOf?' · 2. Entscheidung':'')+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
   const pts=!G.replay&&r&&r.pts;$('fbPts').textContent=pts?'+'+r.pts:'';$('fbPts').classList.toggle('hidden',!pts);
@@ -471,6 +558,9 @@ function showFeedback(){
   const para=(h,t)=>{if(!t)return;const e=document.createElement('p');if(h){const b=document.createElement('b');b.textContent=h;e.append(b);}e.append(t);mp.append(e);};
   para('',sc.why);if(!ok)para(ch===null?'Warum zählt die Zeit?':`Warum nicht „${choiceName(ch)}“?`,wn);
   mo.classList.toggle('hidden',!mp.childNodes.length);
+  const note=sc.finishPlan&&(ok&&!sc.finishPlan.make?'Auch ein guter Abschluss kann daneben gehen. Deine Entscheidung zählt. ':
+    !ok&&sc.finishPlan.make?'Der Treffer allein gibt keine Punkte. ':'');
+  $('fbFinish').textContent=note||'';
   $('fbRule').textContent=sc.rule;
   // Legende nur in den ersten Spielen offen, danach auf Antippen
   const lg=PROFILE.games<3;$('lgd').classList.toggle('hidden',!lg);$('lgBtn').classList.toggle('hidden',lg);

@@ -320,7 +320,13 @@ const NR=6,NS=20,netGeo=new T3.BufferGeometry();
   netGeo.setAttribute('position',new T3.BufferAttribute(pos,3));netGeo.setAttribute('uv',new T3.BufferAttribute(uv,2));netGeo.setIndex(idx);}
 const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0};
 function netKick(vx,vz){if(cordNet){cordNet.kick(vx,-vz,.11);return;}NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
-function rimHit(){NET.rim=1;if(cordNet){cordNet.kick(rand(-.55,.55),rand(-.4,.4),.15);return;}NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
+function rimHit(){NET.rim=1;if(cordNet){
+    // Die Richtung des Abprallers bestimmt die Bewegung des Netzes im Replay.
+    const v=ball.fl?.motion||ball.free;
+    if(v)cordNet.kick(clamp(v.vx*.12,-.55,.55),clamp(-v.vz*.12,-.4,.4),.15);
+    else cordNet.kick(0,0,.15);
+    return;
+  }NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
 function updNet(dt,t){const N=NET;
   if(cordNet){
     N.rim=Math.max(0,N.rim-dt*2.2);

@@ -524,8 +524,20 @@ function poseGLB(p,dt){
   else if(A&&A.k==='shoot'){if(ball.owner===p){track=true;T[sb>0?1:0]=[ball.x-fx*.08,ball.y-.1,ball.z-fz*.08];T[sb>0?0:1]=onBall(-sb);}
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
   else if(A&&A.k==='layup'){T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
+  else if(A?.k==='pass'&&(A.side||A.bounce)){
+    const u=smooth(clamp(A.t/PASS_SET,0,1));
+    track=true;
+    for(const sd of [-1,1]){
+      const push=!A.side||sd===A.side;
+      T[sd>0?1:0]=push?loc(sd*(A.side?.26:.14),lerp(1.2,A.bounce?.94:1.29,u),.22+.42*u):
+        loc(sd*.32,1.05,.14);
+    }
+  }
   else if(A&&A.k==='pass'&&ball.owner!==p){T[0]=loc(-.16,1.3,.62);T[1]=loc(.16,1.3,.62);}
-  else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){track=true;T[0]=loc(-.15,1.22,.43);T[1]=loc(.15,1.22,.43);}
+  else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){
+    const pass=ball.pass||ball.fl.pass,y=pass.bounce?1.05:1.22;
+    track=true;T[0]=loc(-.15,y,.43);T[1]=pass.tip?loc(.35,1.42,.58):loc(.15,y,.43);
+  }
   else if(A&&A.k==='catch'){if(ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
     else{T[0]=loc(-.15,1.22,.45);T[1]=loc(.15,1.22,.45);}}
   else if(A&&(A.k==='cheer'||A.k==='sad')){}
@@ -556,7 +568,8 @@ function poseGLB(p,dt){
         bone.quaternion.slerp(c.layupStart[i][j],1-blend));
       continue;
     }
-    const iw=c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    const passIK=A?.k==='pass'&&(A.side||A.bounce);
+    const iw=passIK?c[wk]:c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}

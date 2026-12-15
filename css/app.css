@@ -325,6 +325,17 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .fbq.nudge{animation:nudge .45s;border-color:#ffd23d;background:rgba(255,210,61,.16)}@keyframes nudge{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 .rule{display:flex;gap:10px;align-items:flex-start;background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.25);border-radius:13px;padding:10px 13px;margin:6px 0 2px;font-weight:800;font-size:16.5px;line-height:1.3;color:#ffe39a}
 .rule .i{color:var(--gold);width:22px;height:22px;margin-top:1px;flex:0 0 auto}.rule small{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#d9b34a;font-weight:900;margin-bottom:1px}
+/* Auf kleinen Handys auch bei zweizeiligem Wurfergebnis Platz für die Karte lassen. */
+@media (max-height:680px) and (orientation:portrait){
+  .card.fb .fbhead{gap:8px;padding:10px 14px 6px}
+  .card.fb #fbTitle{font-size:clamp(23px,7vw,28px);letter-spacing:1px}
+  .card.fb .badge{width:36px;height:36px;flex-basis:36px}
+  .card.fb .pts{font-size:24px;padding:4px 8px 1px}
+  .card.fb .rule{font-size:14.5px;line-height:1.24;gap:6px;padding:7px 9px;margin:2px 0}
+  .card.fb .fbgrid{gap:4px;margin-top:5px}
+  .card.fb .legend{font-size:11px;gap:3px 6px}
+  .card.fb .fbq.ok,.card.fb .fbq.no{padding:1px 5px 1px 9px}
+}
 @media (max-width:560px) and (orientation:portrait){
   /* Platz für die Karte, solange die Frage auf einen Tipp wartet. */
   .quiz .swap,.quiz .more,.quiz .rule,.quiz .legend .lnl{display:none}
