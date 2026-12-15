@@ -114,8 +114,8 @@
         <button class="rbtn lbl prof" id="profBtn" title="Profil: Spieler und Konto" aria-label="Profil: Spieler und Konto"><span class="pav"><svg class="i"><use href="#i-user"/></svg><i class="pdot"><svg class="i"><use href="#i-check"/></svg></i></span><small>Profil</small></button>
         </nav>
       </div>
-      <section id="homework" class="hidden" aria-label="Hausaufgaben">
-        <div class="sec-t">Hausaufgaben</div>
+      <section id="homework" class="hidden" aria-label="Homework">
+        <div class="sec-t">Homework</div>
         <div id="taskList"></div>
         <div id="taskNotice" class="cnote" role="status"></div>
       </section>
@@ -152,7 +152,7 @@
         <button class="lvb" data-l="2"><b><i class="dot l2"></i>Mittel</b><span>2,5 s · Tricks</span></button>
         <button class="lvb" data-l="3"><b><i class="dot l3"></i>Profi</b><span>1,8 s · Tricks</span></button>
       </div>
-      <button class="pltog" id="playsTog" aria-expanded="false" aria-controls="plays"><span>Spielzüge <small id="playsSum">· alle</small></span><svg class="i"><use href="#i-down"/></svg></button>
+      <button class="pltog" id="playsTog" aria-expanded="false" aria-controls="plays"><span>Situationen <small id="playsSum">· alle</small></span><svg class="i"><use href="#i-down"/></svg></button>
       <div class="chips hidden" id="plays"></div>
       <label class="tog"><span>Lernmodus <small>· ohne Zeitlimit</small></span><input type="checkbox" id="noLimit"></label>
       </div></div>
@@ -267,7 +267,7 @@
           <div class="gl"><b>Help <small>Aushelfen</small></b><p>Zieht ein Angreifer zum Korb, stellt sich ein zweiter Verteidiger in den Weg. Die Helpside ist die Seite ohne Ball.</p></div>
           <div class="gl"><b>Kick-out <small>Pass nach außen</small></b><p>Hilft ein Verteidiger beim Durchbruch aus, passt du raus. Wer hilft, lässt jemanden frei.</p></div>
           <div class="gl"><b>Outlet-Pass <small>erster Pass</small></b><p>Der kurze Pass nach dem Rebound, meist zum Aufbau.</p></div>
-          <div class="gl"><b>Rebound <small>Abpraller</small></b><p>Den Ball holen, wenn ein Wurf danebengeht.</p></div>
+          <div class="gl"><b>Rebound <small>auch auf Deutsch so</small></b><p>Den Ball holen, wenn ein Wurf danebengeht.</p></div>
           <div class="gl"><b>Rim Run <small>Sprint zum Korb</small></b><p>Nach dem Ballgewinn auf dem kürzesten Weg zum Korb laufen.</p></div>
           <div class="gl"><b>Spacing <small>Platz machen</small></b><p>Abstand halten, damit Platz für Pässe und Durchbrüche bleibt.</p></div>
           <div class="gl"><b>Trailer <small>Nachläufer</small></b><p>Kommt im Schnellangriff hinterher und ist oft frei.</p></div>
@@ -328,7 +328,7 @@
       <div id="nameRow" class="namerow"><input id="nameIn" maxlength="14" placeholder="Vorname oder Spitzname" autocomplete="off" enterkeyhint="done"><button class="btn" id="saveBtn">Eintragen</button></div>
       <p class="nhint" id="nameHint">Dein Name ist danach für dein Team sichtbar. Nimm deinen Vornamen oder einen Spitznamen. <a href="datenschutz.html#rangliste" target="_blank" rel="noopener">Datenschutz</a></p>
       <div id="sBoard" class="lbwrap"></div>
-      <details class="more"><summary>Details: Lernziele und Spielzüge ▾</summary><div id="sBreak"></div></details>
+      <details class="more"><summary>Details: Lernziele und Situationen ▾</summary><div id="sBreak"></div></details>
     </div>
     <div class="foot">
       <button class="btn sec" id="menuBtn" aria-label="Hauptmenü"><svg class="i"><use href="#i-home"/></svg>Hauptmenü</button>
@@ -420,7 +420,7 @@
           <button class="lvb" data-v="center"><i class="pico" data-pos="center"></i><b>Center</b></button>
           <button class="lvb" data-v="def"><i class="pico" data-pos="def"></i><b>Abwehr</b></button>
         </div>
-        <p class="note">Das erste Training hat 5 Spielzüge und kein Zeitlimit. Du kannst alles später ändern.</p>
+        <p class="note">Das erste Training hat 5 Runden und kein Zeitlimit. Du kannst alles später ändern.</p>
       </div></div>
     </div>
     <div class="foot mfoot">
@@ -451,7 +451,7 @@
         <div class="wphint hidden" id="acSwipe">Zum Entfernen nach links wischen</div>
         <button class="wp new" id="acNew"><span class="ps-num plus"><svg class="i"><use href="#i-plus"/></svg></span><span><b class="nm">Neuer Spieler</b><small>Für Geschwister, Freunde oder das Team-Tablet</small></span></button>
         <section id="joinBox" class="cform teamBox hidden">
-          <div id="joinTitle">Team-Code für Hausaufgaben</div>
+          <div id="joinTitle">Team-Code für Homework</div>
           <label for="joinName" id="joinNameLabel">Dein Spitzname</label>
           <input id="joinName" placeholder="Dein Spitzname" aria-label="Dein Spitzname im Team" maxlength="14" autocomplete="off">
           <div class="cnote" id="joinNote" role="status"></div>
@@ -459,7 +459,7 @@
             <input id="joinCode" aria-label="Team-Code" placeholder="ABCD-EFGH-JKMN" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" enterkeyhint="go">
             <button class="btn" id="joinBtn">Beitreten</button>
           </div>
-          <button class="lnk hidden" id="joinRefresh">Aufgaben laden</button>
+          <button class="lnk hidden" id="joinRefresh">Homework laden</button>
           <button class="lnk del hidden" id="joinLeave">Team verlassen</button>
         </section>
         <div id="acKonto">
@@ -581,7 +581,7 @@
         <button id="coachTry" class="btn sec">Homework ohne Konto erstellen</button>
         <button id="coachThemes" class="btn sec">Trainingsthemen spielen</button>
       </div>
-      <div class="cpane" data-t="th"><div class="cnote">Tippe auf ein Thema, um passende Spielzüge aus allen Positionen zu üben.</div><div id="thList" style="display:flex;flex-direction:column;gap:8px"></div></div>
+      <div class="cpane" data-t="th"><div class="cnote">Tippe auf ein Thema, um passende Situationen aus allen Positionen zu üben.</div><div id="thList" style="display:flex;flex-direction:column;gap:8px"></div></div>
       <div class="cpane cform" data-t="hw">
         <div class="cnote" id="hwIntro"></div>
         <label for="hwTheme">Thema</label><select id="hwTheme"></select>
@@ -596,7 +596,7 @@
         <label>Schwierigkeit und Runden</label>
         <div class="seg" id="hwLvl"><button class="lvb sel" data-l="1"><b>Anfänger</b></button><button class="lvb" data-l="2"><b>Mittel</b></button><button class="lvb" data-l="3"><b>Profi</b></button></div>
         <div class="seg" id="hwRounds" style="margin-top:6px"><button class="lvb" data-r="5"><b>5 Runden</b></button><button class="lvb sel" data-r="10"><b>10 Runden</b></button></div>
-        <button class="btn sec" id="hwNew">Neue Aufgabe mit diesen Einstellungen</button>
+        <button class="btn sec" id="hwNew">Neue Homework mit diesen Einstellungen</button>
         <details id="singleBox" class="teamBox" open>
           <summary>Einzel-Link teilen</summary>
           <div class="coachBlock">
@@ -644,7 +644,7 @@
             </div>
           </details>
           <details id="coachPublished" class="teamBox">
-            <summary id="coachTaskCount">Aufgaben verwalten</summary>
+            <summary id="coachTaskCount">Homework verwalten</summary>
             <div id="coachTasks"></div>
           </details>
         </div>

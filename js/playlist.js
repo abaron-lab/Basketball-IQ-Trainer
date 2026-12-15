@@ -17,7 +17,7 @@ const PLAYS={
   wcut:{th:['ohneball','backdoor'],pos:'wing',name:'Ohne Ball: Backdoor?',desc:'Wo steht dein Verteidiger?',T:[3.4,3.0,2.6],vars:()=>['deny','sag','dribble'],build:buildWCut},
   wbreak:{th:['schnell'],pos:'wing',name:'Schnellangriff als Läufer',desc:'Lauf die Seitenlinie entlang nach vorne',T:[3.4,3.0,2.6],vars:()=>['drive','stopPG','stopOR'],build:buildWBreak},
   xpass:{th:['ballbewegen','wurf'],pos:'wing',name:'Extra-Pass',desc:'Der Aufbau zieht und passt zu dir',T:[3.6,3.1,2.7],vars:()=>['open','close','fly'],build:buildXPass},
-  two:{th:['schnell'],pos:'wing',name:'Einer gegen zwei',desc:'Ein Verteidiger für zwei Angreifer',T:[3.4,3.0,2.6],vars:()=>['toYou','stayK','middle'],build:buildTwo},
+  two:{th:['schnell'],pos:'wing',name:'2 gegen 1 vom Flügel',desc:'Ein Verteidiger für zwei Angreifer',T:[3.4,3.0,2.6],vars:()=>['toYou','stayK','middle'],build:buildTwo},
   cpost:{th:['hilfe'],pos:'center',name:'Ball am Brett',desc:'Dreh dich zur Mitte und lies die Hilfe',T:[3.6,3.2,2.8],vars:(M)=>M===5?['drive','helpW','helpT','helpK']:['drive','helpW','helpT'],build:buildCPost},
   chigh:{th:['einseins','wurf','backdoor'],pos:'center',name:'Ball an der Freiwurflinie',desc:'Komm hoch und fordere den Ball',T:[3.4,3.0,2.6],vars:()=>['shot','drive','backdoor'],build:buildCHigh},
   cdive:{th:['ohneball','platz'],pos:'center',name:'Aufbau zieht zum Korb',desc:'Du hast keinen Ball. Was machst du?',T:[3.4,3.0,2.6],vars:()=>['help','stay','helpW'],build:buildCDive},
@@ -39,7 +39,7 @@ const PLAYS={
   plong:{th:['schnell','umschalten'],pos:'pg',name:'Ballgewinn: langer Pass?',desc:'Schau sofort nach vorne!',T:[3.2,2.8,2.4],vars:()=>['longL','longR','drive'],build:(v,T,L,M)=>buildLong(v,T,L,M,'pg')},
   wdrive:{th:['hilfe'],variants:{kickK:['ecke']},pos:'wing',name:'Durchbruch vom Flügel',desc:'Zieh zum Korb und lies die Hilfe',T:[3.4,3.0,2.6],vars:(M)=>M===5?['lay','kickTop','kickOW','dump','kickK']:['lay','kickTop','dump','kickOW'],build:(v,T,L,M)=>buildDKick(v,T,L,M,'wing')},
   clong:{th:['schnell','umschalten'],pos:'center',name:'Rebound & langer Pass',desc:'Du hast den Rebound. Wer ist vorne frei?',T:[3.2,2.8,2.4],vars:()=>['longL','longR','outlet'],build:(v,T,L,M)=>buildLong(v,T,L,M,'center')},
-  swing:{th:['ballbewegen'],pos:'pg',name:'Ball umkehren',desc:'Die Abwehr steht auf einer Seite. Wohin mit dem Ball?',T:[3.6,3.1,2.7],vars:()=>['swing','gap','drive'],build:buildSwing},
+  swing:{th:['ballbewegen'],pos:'pg',name:'Seite wechseln',desc:'Die Abwehr steht auf einer Seite. Wohin mit dem Ball?',T:[3.6,3.1,2.7],vars:()=>['swing','gap','drive'],build:buildSwing},
   cflash:{th:['ohneball','ballbewegen'],pos:'center',name:'Flash-Cut',desc:'Dein Flügel braucht Hilfe. Zum Ball laufen oder unten bleiben?',T:[3.4,3.0,2.6],vars:()=>['flash','busy'],build:buildCFlash},
   creb:{th:['hilfe','wurf'],variants:{kickK:['ecke']},pos:'center',name:'Offensiv-Rebound',desc:'Dein Flügel wirft daneben. Du holst den Ball. Und jetzt?',T:[3.6,3.1,2.7],vars:(M)=>M===5?['put','kickO','kickP','kickK']:['put','kickO','kickP'],build:buildCReb},
   crun:{th:['schnell'],pos:'center',name:'Rim Run mit Ball',desc:'Du sprintest zum Korb und bekommst den Ball im Lauf',T:[3.6,3.1,2.7],vars:()=>['lay','helpW','helpO'],build:buildCRun},
@@ -95,7 +95,7 @@ function playLabel(key){
 }
 const playsOf=pos=>Object.keys(PLAYS).filter(k=>PLAYS[k].pos===pos);
 // Kurznamen für die Auswahl im Menü (passt auf kleinen Handys in zwei Zeilen)
-const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Close-out',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Umkehren',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf',wreb:'Rebound oder zurück',dthree:'2 gegen 3',wpass:'Nach dem Pass',wfill:'Auffüllen'};
+const SHORT={top:'Über die Mitte',wing:'Über den Flügel',wcatch:'Fangen & lesen',wcut:'Backdoor?',wbreak:'Läufer',cpost:'Ball am Brett',chigh:'Freiwurflinie',cdive:'Ohne Ball',dball:'Am Ball',dpass:'Ein Pass weg',dhelp:'Zwei Pässe weg',drot:'Aushelfen',dclose:'Close-out',dkick:'Durchbruch',plong:'Langer Pass',wdrive:'Durchbruch',clong:'Rebound',swing:'Seitenwechsel',cflash:'Flash-Cut',djump:'Mitgehen',dback:'Zurück',p2on1:'2 gegen 1',pback:'Rückpass',wspace:'Platz machen',wcorner:'Ecke',dcut:'Backdoor',dtwo:'1 gegen 2',creb:'Rebound vorne',crun:'Rim Run mit Ball',inb:'Einwurf',dbox:'Ausblocken',wpost:'Zum Center',dpick:'Dribbling aus',whelp:'In Not',p3on1:'3 gegen 1',cturn:'Drehen',wrun:'Lauf los',ptrail:'Nachläufer',dflash:'Zum Ball',dinb:'Einwurf',wreb:'Rebound oder zurück',dthree:'2 gegen 3',wpass:'Nach dem Pass',wfill:'Auffüllen'};
 
 // ================= Schwierigkeit: Mittel und Profi =================
 // Die Stufen unterscheiden sich nicht nur in der Zeit. Ab Mittel werden die Situationen selbst schwerer zu lesen

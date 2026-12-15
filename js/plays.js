@@ -532,7 +532,7 @@ function buildXPass(v,T,L,M){
     notes:{shot:v==='open'?null:'Dein Verteidiger war schon bei dir. Der Wurf wäre gestört worden.',pass:v==='open'?'Du warst selbst frei. Ein freier Wurf ist hier die beste Lösung.':null},
     q:v==='close'?{t:'Wer war frei?',r:'K'}:null};
 }
-// --------- Flügel 5: Einer gegen zwei (1 can't guard 2) ---------
+// --------- Flügel 5: 2 gegen 1 vom Flügel (1 can't guard 2) ---------
 function buildTwo(v,T,L,M){
   const s=R()<.5?-1:1;
   const H=addP('H','off',s<0?3:2),K=addP('K','off',4,{name:'Ecke'}),PG=addP('PG','off',1,{sel:false}),C=addP('C','off',5,{sel:false}),OW=M===5?addP('OW','off',s<0?2:3,{sel:false}):null;
@@ -586,8 +586,8 @@ function buildRimRun(v,T,L,M){
     notes:{drive:'Dein Verteidiger stand schon in der Zone und hat den Pass abgefangen.',shot:'Dein Verteidiger war hinter dir. Als du stehen geblieben bist, hat er dich eingeholt.'}};
 }
 
-// ================= BALL BEWEGEN (FIBA Mini-Basketball: Ball umkehren, Flash-Cut, Space and Movement) =================
-// --------- Aufbau 8: Ball umkehren ---------
+// ================= BALL BEWEGEN (FIBA Mini-Basketball: Seite wechseln, Flash-Cut, Space and Movement) =================
+// --------- Aufbau 8: Seite wechseln ---------
 // Der Ball kommt vom Flügel zurück zu dir nach oben. Die Abwehr steht noch auf der Seite, wo der Ball war.
 function buildSwing(v,T,L,M){
   const s=R()<.5?-1:1; // Ball kommt von Seite s, umgekehrt wird zur Seite -s
@@ -612,7 +612,7 @@ function buildSwing(v,T,L,M){
   if(K){const kD=pt(s*rand(6.6,6.9),rand(.2,.6));setPath(K,[[0,s*6.2,-1.6],[T*.6,kD.x,kD.z]]);const hK=homeOf(kD,.9,wD);setPath(dK,[[0,s*5.4,-1.4],[T*.6,hK.x,hK.z]]);}
   const ans={swing:'pass:OW',gap:'pass:C',drive:'drive'}[v];
   return{ans,helper:v==='drive'?null:'dH',fake:false,camSide:s,feed:{from:'W1',t0:T*.3,t1:T*.62},
-    why:{swing:'Der Ball kam von der einen Seite, und die Verteidigung stand noch dort. Der Verteidiger von der anderen Seite war in der Zone. Ball umkehren: schnell auf die andere Seite, dort war dein Mitspieler frei!',
+    why:{swing:'Der Ball kam von der einen Seite, und die Verteidigung stand noch dort. Der Verteidiger von der anderen Seite war in der Zone. Seite wechseln: schnell auf die andere Seite, dort war dein Mitspieler frei!',
       gap:'Der Verteidiger von der anderen Seite war zurück bei seinem Mitspieler. Dafür ist dein Center zur Freiwurflinie gelaufen, genau in die Lücke zwischen den Verteidigern. Pass in die Lücke!',
       drive:'Dein Verteidiger ist zur Seite gesprungen, um den Pass auf die andere Seite zu stoppen. Er stand neben dir statt vor dir: Zieh an ihm vorbei zum Korb!'}[v],
     rule:{swing:'Steht die Abwehr auf einer Seite, spiel den Ball schnell auf die andere Seite!',gap:'Läuft ein Mitspieler in die Lücke zwischen zwei Verteidigern, spiel ihm den Ball!',drive:'Steht dein Verteidiger neben dir statt vor dir? Ab zum Korb!'}[v],
@@ -653,7 +653,7 @@ function buildCFlash(v,T,L,M){
   const n=Math.hypot(.16,1);
   return{ans:v==='flash'?'drive':'shot',helper:null,fake,outcome,ballAt:'W',driveTo:elbow,shotDir:'stay',rel:['W','dW','OW','dOW'],camSide:-s,
     camFix:{x:-s*.9,z:-5.6,dx:s*.16/n,dz:1/n},
-    labels:{drive:['↗','Flash zum Ball'],shot:['✋','Unten bleiben']},prompt:'Dein Flügel wird bedrängt. Was machst du?',
+    labels:{drive:['↗','Flash-Cut'],shot:['✋','Unten bleiben']},prompt:'Dein Flügel wird bedrängt. Was machst du?',
     why:v==='flash'?'Dein Verteidiger stand unten und hat auf den Ball geschaut. An der Freiwurflinie war alles frei: Flash-Cut zum Ball! Dort bekommst du den Pass und kannst werfen.'
       :'An der Freiwurflinie stand schon ein Helfer. Wärst du dorthin gelaufen, hätte er den Pass abgefangen. Also unten bleiben und Platz lassen: Der Helfer hat seinen Flügel allein gelassen, und der Pass geht zu ihm.',
     rule:v==='flash'?'Ist der Platz zwischen dir und dem Ball frei, lauf ihm entgegen: Flash-Cut!':'Steht dort schon jemand, lauf nicht auch noch hin. Bleib unten und lass Platz.',
@@ -1143,7 +1143,7 @@ function buildWRun(v,T,L,M){
 // Du dribbelst nach vorne, dein Läufer ist außen, dein Center kommt hinterher (Nachläufer).
 // trail: Zwei Verteidiger sind zurück, einer beim Läufer, einer kommt dir entgegen. Der Nachläufer ist frei → Pass zu ihm.
 // lay: Nur einer ist zurück und bleibt beim Läufer → Korbleger. hold: Alle sind gedeckt, auch der Nachläufer → nicht
-// reinzwängen, abbremsen und den Ball sichern, bis alle da sind.
+// reinzwängen, Tempo raus und den Ball sichern, bis alle da sind.
 function buildPTrail(v,T,L,M){
   const s=R()<.5?-1:1,trail=v==='trail',lay=v==='lay',hold=v==='hold'; // s: Seite des Läufers
   const H=addP('H','off',1),W=addP('W','off',s<0?3:2,{name:sideName('Flügel',s),finish:'layup'}),C=addP('C','off',5,{name:'Nachläufer',finish:'layup'});
@@ -1182,12 +1182,12 @@ function buildPTrail(v,T,L,M){
     hold:'Alle waren gedeckt: der Flügel, du, und auch dein Center hatte einen Verteidiger bei sich. Dann bringt Reinzwängen nichts. Bremse ab, sichere den Ball und warte, bis alle da sind.'};
   const RULE={trail:'Kein Vorteil vorne? Schau nach hinten: Der Nachläufer ist frei!',
     lay:'Im Schnellangriff: Stoppt dich keiner, mach den Korbleger. Stoppt dich einer, pass zum freien Läufer.',
-    hold:'Alle gedeckt? Nicht reinzwängen: Abbremsen und den Ball sichern.'};
+    hold:'Alle gedeckt? Nicht reinzwängen: Tempo raus und den Ball sichern.'};
   return{ans:trail?'pass:C':lay?'drive':'shot',helper:lay?null:'dH',fake:false,onBall:true,noShot:true,outcome,rel:['C','dC','W','dW'],camSide:-s,
-    labels:{drive:['▲','Korbleger'],shot:['✋','Abbremsen']},prompt:'Schnellangriff! Was machst du?',why:WHY[v],rule:RULE[v],
+    labels:{drive:['▲','Korbleger'],shot:['✋','Tempo raus']},prompt:'Schnellangriff! Was machst du?',why:WHY[v],rule:RULE[v],
     q:trail?{t:'Wer war frei?',r:'C'}:lay?{t:'Wo stand der Verteidiger?',r:'dW'}:{t:'Wo stand der Verteidiger?',r:'dC'},
     driveNote:'Ein Verteidiger stand vor dir an der Freiwurflinie. Da wärst du direkt hineingelaufen.',
-    notes:{shot:trail?'Abbremsen war nicht nötig: Dein Center kam hinterher und war frei.':'Vor dir war der Weg frei. Beim Abbremsen ist die Abwehr zurückgekommen.',
+    notes:{shot:trail?'Tempo raus war nicht nötig: Dein Center kam hinterher und war frei.':'Vor dir war der Weg frei. Als du das Tempo rausgenommen hast, ist die Abwehr zurückgekommen.',
       'pass:W':'Dein Flügel war gedeckt: Sein Verteidiger stand zwischen ihm und dem Korb.',
       'pass:C':lay?'Dein Center war noch weit hinten. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.':'Dein Center war gedeckt: Sein Verteidiger war schon zurück.'}};
 }

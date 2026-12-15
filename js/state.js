@@ -21,7 +21,7 @@ const LZ_OVR={'break':'ueberzahl',wbreak:'ueberzahl',two:'ueberzahl','backdoor:c
 function lzOf(play,variant,ans,off){if(PLAYS[play]&&PLAYS[play].pos==='def')return'vert';const o=LZ_OVR[play+':'+variant]||LZ_OVR[play];if(o)return o;
   if(off)return'anbieten';if(ans.startsWith('pass:'))return'zusammen';return ans==='drive'?'luecke':'wurf';}
 // Falscher Wurf (mit Ball): zählt zusätzlich als Fehlversuch bei „Guter Wurf“
-// noShot: Die orange Taste ist hier kein Wurf (z. B. „Grundlinie“, „Abbremsen“)
+// noShot: Die orange Taste ist hier kein Wurf (z. B. „Grundlinie“, „Tempo raus“)
 function lz2Of(sc,choice,lz,off){return choice==='shot'&&sc.ans!=='shot'&&!off&&!sc.def&&!sc.noShot&&lz!=='wurf'?'wurf':null;}
 const lzKeys=r=>r.lz2?[r.lz,r.lz2]:[r.lz];
 // ================= Spielerprofil =================
@@ -36,16 +36,16 @@ function saveProf(){PROFILE.mt=Date.now();store.set(PK,JSON.stringify(PROFILE));
 const GURL=(/[?&]g=([wm])(?![a-z])/.exec(location.search)||[])[1]||'';
 setGirl(PROFILE.g==='w');
 function myLook(){return{skin:PROFILE.skin,hair:PROFILE.hair,hairC:PROFILE.hairC,wrist:true};}
-const LEVELS=[[0,'Rookie'],[300,'Talent'],[900,'Starter'],[2000,'Teamstütze'],[4000,'Allstar'],[7000,'Legende']];
+const LEVELS=[[0,'Rookie'],[300,'Talent'],[900,'Starter'],[2000,'Stammspieler'],[4000,'All-Star'],[7000,'Legende']];
 function lvlOf(xp){let i=0;while(i<LEVELS.length-1&&xp>=LEVELS[i+1][0])i++;const a=LEVELS[i][0],b=LEVELS[i+1]?LEVELS[i+1][0]:null;return{i,name:LEVELS[i][1],a,b,f:b?(xp-a)/(b-a):1};}
 const TIERS=['bronze','bronze','silver','silver','gold','diamond'],TIERN={bronze:'BRONZE',silver:'SILBER',gold:'GOLD',diamond:'DIAMANT'};
 function ratings(){const P=PROFILE,acc=a=>(a[0]+1.5)/(a[1]+3),r=a=>Math.round(clamp(30+69*acc(a),30,99));
   const rt=P.rtN?P.rtS/P.rtN:2.4,tempo=Math.round(clamp(99-(rt-.7)*24,30,99));
-  const it=[['LESEN',r([P.correct,P.rounds])],['TEMPO',tempo],['PASS',r(P.cat.pass)],['KORB',r(P.cat.drive)],['WURF',r(P.cat.shot)],['OHNE BALL',r(P.cat.off)]];
+  const it=[['LESEN',r([P.correct,P.rounds])],['TEMPO',tempo],['PASS',r(P.cat.pass)],['DRIVE',r(P.cat.drive)],['WURF',r(P.cat.shot)],['OHNE BALL',r(P.cat.off)]];
   return{ovr:Math.round(it[0][1]*.4+it[1][1]*.2+(it[2][1]+it[3][1]+it[4][1]+it[5][1])*.1),it};}
 const BADGES=[
  {id:'first',n:'Erstes Spiel',d:'Spiele dein erstes Spiel.',i:'play',c:'#4a86ff',t:P=>P.games>=1},
- {id:'perfect',n:'Perfekt',d:'Alle Spielzüge eines Spiels richtig.',i:'star',c:'#f5b800',t:(P,g)=>g&&g.n>=5&&g.ok===g.n},
+ {id:'perfect',n:'Perfekt',d:'Alle Situationen eines Spiels richtig.',i:'star',c:'#f5b800',t:(P,g)=>g&&g.n>=5&&g.ok===g.n},
  {id:'streak5',n:'Heiße Hand',d:'5 richtige Entscheidungen hintereinander.',i:'flame',c:'#ff8a3d',t:P=>P.best>=5,p:P=>[P.best,5]},
  {id:'streak10',n:'Unaufhaltsam',d:'10 richtige Entscheidungen hintereinander.',i:'flame',c:'#ff4d4d',t:P=>P.best>=10,p:P=>[P.best,10]},
  {id:'fast',n:'Blitzschnell',d:'Richtig entschieden in unter 1 Sekunde.',i:'bolt',c:'#e8c400',t:(P,g)=>g&&g.fast},
@@ -54,9 +54,9 @@ const BADGES=[
  {id:'allpos',n:'Allrounder',d:'Spiele auf allen vier Positionen.',i:'tri',c:'#2ecc71',t:P=>['pg','wing','center','def'].every(k=>P.pos[k]),p:P=>[['pg','wing','center','def'].filter(k=>P.pos[k]).length,4]},
  {id:'pro',n:'Profi',d:'3 Sterne auf dem Level Profi.',i:'trophy',c:'#ffa000',t:(P,g)=>g&&g.level===3&&g.stars===3},
  {id:'u12',n:'Großes Feld',d:'3 Sterne im 5 gegen 5.',i:'shield',c:'#3f8cff',t:(P,g)=>g&&g.mode===5&&g.stars===3},
- {id:'games10',n:'Trainingsfleiß',d:'10 Spiele gespielt.',i:'medal',c:'#9aa6bd',t:P=>P.games>=10,p:P=>[P.games,10]},
+ {id:'games10',n:'Immer dabei',d:'10 Spiele gespielt.',i:'medal',c:'#9aa6bd',t:P=>P.games>=10,p:P=>[P.games,10]},
  {id:'record',n:'Rekordjäger',d:'Deinen eigenen Rekord verbessert.',i:'target',c:'#ff5a8a',t:(P,g)=>g&&g.record},
- {id:'homework',n:'Fleißig',d:'Erledige 5 verschiedene Hausaufgaben.',i:'coach',c:'#1fb5a3',t:()=>completedTasks()>=5,p:()=>[completedTasks(),5]}];
+ {id:'homework',n:'Fleißig',d:'Erledige 5 verschiedene Homework-Aufgaben.',i:'coach',c:'#1fb5a3',t:()=>completedTasks()>=5,p:()=>[completedTasks(),5]}];
 function lzRows(z){return Object.keys(LZ).map(k=>{const a=z[k]||[0,0],q=a[1]?a[0]/a[1]:0;
   return`<div class="lzr"><span class="ic">${svgI(LZ[k].i)}</span><span>${LZ[k].n}</span><small>${a[1]?Math.round(q*100)+' % · '+a[0]+'/'+a[1]:'noch nicht geübt'}</small><i><em style="width:${Math.round(q*100)}%"></em></i></div>`;}).join('');}
 function bProg(b){if(!b.p)return null;const[c,g]=b.p(PROFILE);return{c:Math.min(c,g),g,f:clamp(c/g,0,1)};}
