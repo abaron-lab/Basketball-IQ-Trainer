@@ -9,7 +9,7 @@ Grundlage sind die DBB-Miniregeln 2024 (4 gegen 4 in U10/U12, **kein Doppeln**, 
 
 ## Aufbau
 - Kein Build: `index.html` (HTML, SVG-Symbole, Skript-Tags), CSS in `css/app.css`, JavaScript in normalen Skripten unter `js/` (keine ES-Module). Die Skripte teilen sich den globalen Bereich: Was oben in einer Datei mit `const`/`let`/`function` steht, sehen alle anderen. Die Reihenfolge der Skript-Tags zählt: Code, der beim Laden sofort läuft, darf nur Funktionen aus derselben oder einer früheren Datei aufrufen (`function` wird nur innerhalb einer Datei vorgezogen). Neue Namen dürfen nicht mit Eigenschaften von `window` kollidieren (z. B. `name`, `top`, `status`, `open`). Dateien in Ladereihenfolge:
-  - `js/install.js`: Taste „App installieren“.
+  - `js/install.js`: Taste „App installieren“ und Hinweis `#installHint` im Menü (nur auf Handy/Tablet im Browser, nicht vom Home-Bildschirm und nicht im iframe; Android mit Taste „Installieren“ über `beforeinstallprompt`, sonst „So geht’s“ mit Anleitung; weggeklickt bleibt er weg, gerätebezogen in `pgt_install_hint`; solange er da ist, ist die Taste ausgeblendet).
   - `js/core.js`: Hilfsfunktionen, `store` (mehrere Spieler), Mädchen-Version der Texte (`fem`, `PH`, `KEEP`), `V()`.
   - `js/scene.js`: Renderer, Licht, Spielfeld, Halle, Korb und Netz.
   - `js/hoop.js`: Blender-Modelle am Korb laden, Schnüre simulieren und an den Ball anlegen.

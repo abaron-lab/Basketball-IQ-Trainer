@@ -249,6 +249,16 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
   #menu .tog{margin-top:7px}
 }
 #installBtn{align-self:center;flex:none;padding:10px 14px;font-size:14px}
+.ihint{display:flex;align-items:center;gap:10px;width:100%;padding:4px 4px 4px 12px;border-radius:14px;background:rgba(255,200,60,.1);border:1px solid rgba(255,200,60,.35);text-align:left}
+.ihint.hidden{display:none}
+.ihint .ihi{width:24px;height:24px;flex:none;color:var(--gold)}
+.ihint p{margin:0;flex:1;min-width:0;font-size:13px;line-height:1.3;color:#cfd8ee}
+.ihint p b{color:#fff}
+.ihint p .i{width:15px;height:15px;vertical-align:-2px}
+.ihint .btn{flex:none;padding:8px 12px;font-size:14px;min-height:44px}
+.ihint .rbtn{width:36px;height:44px;margin-left:-4px;background:none;border:0}
+.ihint .rbtn .i{width:18px;height:18px}
+@media (max-width:400px),(max-width:760px) and (max-height:500px) and (orientation:landscape){.ihint .ihi{display:none}.ihint{gap:8px}.ihint p{font-size:12.5px}}
 #installHelp,#kickCompare{position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 32px);padding:0;color:#fff;border-radius:20px}
 #installHelp:not([open]),#kickCompare:not([open]){display:none}
 #installHelp::backdrop,#kickCompare::backdrop{background:rgba(3,5,12,.75)}
@@ -605,6 +615,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   #menu .card>.foot{padding:6px 16px 10px;flex-direction:row;align-items:center}
   #menu .card>.foot .btn.big{padding:8px 16px 6px;font-size:26px}
   #menu .best{display:none}
+  #menu .ihint{flex:1 1 0;min-width:0}#menu .ihint~.btn,#menu .ihint:not(.hidden)~*{flex:none}#menu .foot:has(.ihint:not(.hidden))>.btn{flex:none;width:auto;white-space:nowrap}
   #menu .pltog,#menu .tog{margin-top:6px;padding-top:5px;padding-bottom:5px}#menu .seg .lvb{padding:6px 4px}
   #menu .ageseg .lvb span{display:inline;font-size:10px;white-space:nowrap}#menu .ageseg .lvb span+span::before{content:' · '}
 }
