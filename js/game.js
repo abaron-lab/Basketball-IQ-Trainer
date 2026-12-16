@@ -61,6 +61,7 @@ function playGuide(practice=false){
 function guidePlayback(){
   $('guideSkip').textContent='Überspringen';
   const bar=$('guideBar');
+  bar.classList.remove('finished');
   bar.hidden=false;
   $('guideLabel').textContent=guide.practice?'Übung · ohne Punkte':'Zeitlupe';
   $('guidePause').hidden=false;
@@ -81,6 +82,8 @@ function exitGuide(){
   $('timer').classList.remove('on');
   setControls(false);
   $('feedback').classList.remove('hidden');
+  // Nach der Zeitlupe direkt zur Lösung. Die Kartenfrage sperrt sonst „Weiter“ erneut.
+  if(G.quiz)quizReveal();
 }
 function guideQuestion(){
   const sc=G.sc,helper=role(sc.helper);
@@ -387,7 +390,7 @@ function score(after,legacy=!cordNet){
 }
 // Erst nach der Wertung den Abschluss bestimmen, ohne den Zufallsgenerator
 // des Spielzugs zu verändern. Bei gleicher Aktion auch die Abwurfpose erhalten.
-function finishPlan(sc,S,layup=false){
+function finishPlan(sc,S,ok,layup=false){
   if(guide?.sameChoice&&guide.original.sc.finishPlan)return guide.original.sc.finishPlan;
   const random=mulberry((sc.fseed??sc.seed)^(layup?0x31a62:0x7421a5));
   const D=nearestDef(S.x,S.z);
@@ -395,12 +398,12 @@ function finishPlan(sc,S,layup=false){
   const pressure=clamp((2.3-space)/1.6,0,1);
   const distance=Math.hypot(S.x,S.z);
   const chance=layup?.89-.22*pressure:clamp(.85-.045*distance-.32*pressure,.14,.8);
-  const make=random()<chance;
+  const make=ok&&random()<chance;
   const bank=layup?random()<.72:make&&random()<.32;
   return {make,bank,layup,bounceX:random()*5-2.5,spread:(random()-.5)*.28};
 }
 function finishAttack(S,layup,finish){
-  const plan=G.sc.finishPlan=finishPlan(G.sc,S,layup);
+  const plan=G.sc.finishPlan=finishPlan(G.sc,S,true,layup);
   const done=made=>{
     flash(made?(layup?'Korbleger!':'Treffer!'):'Knapp vorbei',made?'#7ff0ad':'#ffce74');
     sfx.good();finish(.7);
@@ -410,7 +413,7 @@ function finishAttack(S,layup,finish){
 }
 function jumpShot(ok,finish){
   const sc=G.sc;
-  const plan=sc.finishPlan=finishPlan(sc,Hd);
+  const plan=sc.finishPlan=finishPlan(sc,Hd,ok);
   if(!ok){
     const N=nearestDef(Hd.x*.8,Hd.z*.8),d=Math.hypot(Hd.x,Hd.z)||1;
     if(N){
@@ -420,7 +423,7 @@ function jumpShot(ok,finish){
   }
   shootFrom(Hd,plan.make,made=>{
     flash(made?'Treffer!':'Daneben',made?'#7ff0ad':'#ffce74');
-    if(ok)sfx.good();else if(!made)sfx.bad();
+    if(ok)sfx.good();else sfx.bad();
     finish(.7);
   },plan.bank,plan);
 }
@@ -566,7 +569,8 @@ function showFeedback(){
     $('guideLabel').textContent=guide.practice?(G.choice===G.sc.ans?'Richtig!':'Versuch es noch mal'):'Jetzt du!';
     $('guidePause').hidden=true;
     $('guideRetry').hidden=false;
-    $('guideSkip').textContent='Zurück';
+    $('guideBar').classList.add('finished');
+    $('guideSkip').textContent='Auswertung';
     return;
   }
   if(G.match&&!G.match.review)return finishPossession();
@@ -576,10 +580,7 @@ function showFeedback(){
   // Kindgerecht (DBB-Leitfaden: Lernen durch Ausprobieren, Fragen statt Lösungen): kein Urteil „falsch“, kein Rot,
   // sondern eine Einladung, noch mal hinzuschauen. Die eigene Wahl war ein Versuch, die Lösung heißt „Noch besser“.
   $('fbTitle').textContent=ok?'Richtig!':ch===null?'Die Zeit ist um':'Schau noch mal hin';
-  if(sc.finishPlan){
-    $('fbTitle').textContent=ok?(sc.finishPlan.make?'Gute Wahl und Treffer!':'Gute Wahl, knapp vorbei!')
-      :(sc.finishPlan.make?'Treffer! Was ging noch besser?':'Schau noch mal hin');
-  }
+  if(ok&&sc.finishPlan)$('fbTitle').textContent=sc.finishPlan.make?'Gute Wahl und Treffer!':'Gute Wahl, knapp vorbei!';
   // Reaktionszeit nur bei richtiger Wahl: Nach einer falschen Wahl hilft sie nicht und verleitet eher zum schnellen Raten.
   $('fbPlay').textContent=PLAYS[sc.play].name+(sc.chainOf?' · 2. Entscheidung':'')+(G.replay?' · Wiederholung':ok&&r&&r.rt!=null?` · ${r.rt.toFixed(1).replace('.',',')} s`:'');
   const pts=!G.replay&&r&&r.pts;$('fbPts').textContent=pts?'+'+r.pts:'';$('fbPts').classList.toggle('hidden',!pts);
@@ -597,9 +598,8 @@ function showFeedback(){
   const para=(h,t)=>{if(!t)return;const e=document.createElement('p');if(h){const b=document.createElement('b');b.textContent=h;e.append(b);}e.append(t);mp.append(e);};
   para('',sc.why);if(!ok)para(ch===null?'Warum zählt die Zeit?':`Warum nicht „${choiceName(ch)}“?`,wn);
   mo.classList.toggle('hidden',!mp.childNodes.length);
-  const note=sc.finishPlan&&(ok&&!sc.finishPlan.make?'Auch ein guter Abschluss kann daneben gehen. Deine Entscheidung zählt. ':
-    !ok&&sc.finishPlan.make?'Der Treffer allein gibt keine Punkte. ':'');
-  $('fbFinish').textContent=G.match?'':note||'';
+  $('fbFinish').textContent=!G.match&&ok&&sc.finishPlan&&!sc.finishPlan.make
+    ?'Auch ein guter Abschluss kann daneben gehen. Deine Entscheidung zählt. ':'';
   $('fbRule').textContent=sc.rule;
   // Legende nur in den ersten Spielen offen, danach auf Antippen
   const lg=PROFILE.games<3;$('lgd').classList.toggle('hidden',!lg);$('lgBtn').classList.toggle('hidden',lg);

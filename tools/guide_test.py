@@ -30,7 +30,8 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           resolve(!chain&&play==='top'?'drive':answer);
           until('feedback');
           const state=()=>JSON.stringify([G.score,G.streak,G.bestStreak,G.task.best,G.results,{...localStorage}]);
-          const before=state(),q=G.quiz;
+          const before=state();
+          if(!chain&&play==='top')check(G.quiz,'Kartenfrage fehlt');
           $('replayBtn').click();
           const pause=()=>{
             $('guidePause').click();const t=G.t;update(.05);check(t===G.t,'Pause');$('guidePause').click();
@@ -52,10 +53,13 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           resolve(chain&&answer==='drive'&&passers().length?'pass:'+passers()[0].role:answer);
           until('feedbackDemo');
           $('guideSkip').click();
-          check(G.phase==='feedback'&&G.quiz===q&&state()===before,'Wertung');
+          check(G.phase==='feedback'&&!G.quiz&&!$('feedback').querySelector('.card').classList.contains('quiz')&&state()===before,'Wertung');
           $('replayBtn').click();$('guideSkip').click();
           check(!guide&&G.phase==='feedback'&&state()===before,'Abbruch');
           G.task=null;
+          G.bag=[[play,variant],['top','sag']];
+          $('nextBtn').click();
+          check(G.round===2&&G.phase==='approach'&&!guide&&!G.replay,'Weiter nach Zeitlupe');
         }""",[play,variant,chain])
     for w,h in [(390,844),(844,390),(320,568)]:
         page.set_viewport_size(dict(width=w,height=h))

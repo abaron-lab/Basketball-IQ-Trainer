@@ -804,7 +804,7 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
   background:#101932;color:#ffc434;border-radius:14px;font-weight:800;font-size:clamp(12px,3.6vw,16px)}
 #guideLabel{flex:1;text-align:center;line-height:1.15}
 #guideBar button{border:0;background:#304368;color:white;border-radius:10px;padding:8px;min-height:42px;font-weight:800;font-size:inherit}
-#guideBar #guideRetry,#orbitControls button:last-child{background:#ffc434;color:#101932}
+#guideBar:not(.finished) #guideRetry,#guideBar.finished #guideSkip,#orbitControls button:last-child{background:#ffc434;color:#101932}
 #guidePath{position:absolute;inset:0;filter:drop-shadow(0 1px 3px #101932)}
 body:has(#guideBar:not([hidden])) #hud{visibility:hidden}
 

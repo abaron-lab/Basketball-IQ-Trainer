@@ -1,4 +1,4 @@
-"""Shot selection and result are independent, including during replay."""
+"""Only good shots can score. Replays preserve the original outcome."""
 import functools
 import threading
 from pathlib import Path
@@ -20,10 +20,11 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             __ffUntil(()=>!!ball.fl?.shot,2,dt);
             const f=ball.fl;
             check(f?.shot,'Kein Wurf');
+            if(!ok)check(f.make===false,"Falscher Wurf kann treffen");
             return JSON.stringify([f.a,f.b,f.d,f.h,f.make,f.bank]);
           };
           let first;
-          for(let seed=1;seed<=40&&seen.size<2;seed++){
+          for(let seed=1;seed<=(ok?40:3)&&seen.size<2;seed++){
             auditStart({mode:5,level:2,seed,play:'top',variant});
             G.task={best:42};G.noLimit=true;
             until('decide',1/60);
@@ -37,7 +38,10 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             const grade=()=>JSON.stringify([G.score,G.streak,G.task.best,r.lz,r.lz2,G.results.length]);
             first??=grade();check(first===grade(),'Wurfglück verändert Wertung');
             check(!!G.quiz!==ok,'Quiz');
-            if(made!==ok)check($('fbTitle').textContent.includes(ok?'Gute Wahl':'Treffer'),'Rückmeldung');
+            if(!ok){
+              check(made===false,'Treffer trotz falscher Wahl');
+              check($('fbTitle').textContent==='Schau noch mal hin','Rückmeldung');
+            }else if(!made)check($('fbTitle').textContent.includes('Gute Wahl'),'Rückmeldung');
             $('replayBtn').click();until('decide',1/30);
             $('orbitControls').lastElementChild.click();
             $('orbitControls').lastElementChild.click();
@@ -48,7 +52,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             until('feedbackDemo',1/30);$('guideSkip').click();
             check(first===grade(),'Übung');
           }
-          check(seen.size===2,'Treffer und Fehlwurf erwartet');
+          if(ok)check(seen.size===2,'Treffer und Fehlwurf erwartet');
           return [...seen];
         }""",variant),flush=True)
     for w,h in [(390,664),(375,667),(844,390),(667,375),(320,568)]:
@@ -62,7 +66,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             if(G.quiz)quizReveal(true);
             document.querySelectorAll('#feedback *').forEach(e=>e.getAnimations().forEach(a=>a.finish()));
             const body=document.querySelector('#feedback .body');
-            if(!$('fbFinish').textContent||body.scrollHeight>body.clientHeight+1)
+            if(!!$('fbFinish').textContent!==(G.results[0].ok&&!G.sc.finishPlan.make)||body.scrollHeight>body.clientHeight+1)
               throw Error('Auswertung '+[innerWidth,variant,body.scrollHeight,body.clientHeight]);
             for(const id of ['mini','replayBtn','nextBtn']){
               const r=$(id).getBoundingClientRect();
