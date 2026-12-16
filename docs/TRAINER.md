@@ -214,7 +214,7 @@ Auf Mittel kommt ab und zu, auf Profi öfter (aber nicht immer) direkt nach eine
 | einem Pass (Angriff, dein Verteidiger ist bei dir) | Der Fänger wird gedeckt. Schaut dein Verteidiger zum Ball: zum Korb schneiden. Bleibt er zwischen dir und dem Korb: Platz machen | wie „Pass und geh“ |
 | einer Position in der Abwehr (Gegenspieler mit Ball, Ein Pass entfernt, Zwei Pässe entfernt, Close-out, Mitgehen beim Pass) | Der Ball wandert weiter. Einen Pass weg: Hand in den Passweg. Zwei Pässe weg: Helfer in der Zone | wie „Mitgehen beim Pass“ |
 
-In der Auswertung steht dann „2. Entscheidung“ hinter dem Spielzug. „Nochmal“ zeigt die zweite Entscheidung noch einmal.
+In der Auswertung steht dann „2. Entscheidung“ hinter dem Spielzug. „Zeitlupe“ zeigt die zweite Entscheidung noch einmal. Zurück in der Auswertung ist die Lösung sichtbar und „Weiter“ frei.
 
 ## Die Position Abwehr
 
