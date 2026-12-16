@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1080, initial-scale=1">
+  <title>Basketball IQ Trainer – 3D UI Overlay (1080×1920)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage" aria-label="Entscheidungs-Buttons Overlay">
+    <div class="stack" id="stack">
+      <!-- Button 0: Blau – Zum Korb -->
+      <div class="btn-wrap" data-idx="0">
+        <div class="btn-shadow"></div>
+        <div class="btn-glow"></div>
+        <div class="btn-pulse"></div>
+        <div class="cb" data-variant="drive">
+          <div class="ok-fill"></div>
+          <div class="sheen"></div>
+          <span class="ar" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg>
+          </span>
+          <span class="tx">
+            <span class="cap">Angriff</span>
+            <span class="lb">Zum Korb</span>
+          </span>
+          <span class="check-pill" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <div class="ripple"></div>
+        </div>
+      </div>
+
+      <!-- Button 1: Lila – Pass zum freien Mitspieler (Standard-Treffer für top:helpL) -->
+      <div class="btn-wrap" data-idx="1">
+        <div class="btn-shadow"></div>
+        <div class="btn-glow"></div>
+        <div class="btn-pulse"></div>
+        <div class="cb" data-variant="pass">
+          <div class="ok-fill"></div>
+          <div class="sheen"></div>
+          <span class="no" aria-hidden="true">3</span>
+          <span class="tx">
+            <span class="cap">Passen</span>
+            <span class="lb">Flügel links</span>
+          </span>
+          <span class="check-pill" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <div class="ripple"></div>
+        </div>
+      </div>
+
+      <!-- Button 2: Orange – Selbst werfen -->
+      <div class="btn-wrap" data-idx="2">
+        <div class="btn-shadow"></div>
+        <div class="btn-glow"></div>
+        <div class="btn-pulse"></div>
+        <div class="cb" data-variant="shot">
+          <div class="ok-fill"></div>
+          <div class="sheen"></div>
+          <span class="ar" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8.5"/>
+              <path d="M3.5 12h17M12 3.5v17M6 5.8c2.6 2.4 2.6 10 0 12.4M18 5.8c-2.6 2.4-2.6 10 0 12.4"/>
+            </svg>
+          </span>
+          <span class="tx">
+            <span class="cap">Wurf</span>
+            <span class="lb">Selbst werfen</span>
+          </span>
+          <span class="check-pill" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <div class="ripple"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Deterministische 60fps-Timeline für Microsoft-Ad-artige schwebende 3D-UI-Buttons.
+     *
+     * URL-Parameter:
+     *   ?correct=0|1|2   Welcher Button hervorgehoben & geklickt wird (Standard: 1 = Flügel links)
+     *   ?manual=1        Deaktiviert requestAnimationFrame; render-overlay.mjs ruft window.renderAt(t) auf
+     *   ?preview=1       Zeigt ein Schachbrett-Muster als Transparenz-Vorschau im Browser
+     *   ?hold=1          Lässt die Buttons am Ende stehen statt sie auszublenden
+     *   ?passLabel=...   Optional anderer Text für den Pass-Button (z. B. "Flügel rechts" oder "Center")
+     *   ?passNum=3       Optional andere Positionsnummer (1–5)
+     */
+    const params = new URLSearchParams(location.search);
+    const CORRECT_IDX = Math.max(0, Math.min(2, Number(params.get('correct') ?? 1)));
+    const MANUAL = params.get('manual') === '1';
+    const HOLD_END = params.get('hold') === '1';
+    const TOTAL_DURATION = 3.6; // Sekunden (216 Frames @ 60fps)
+
+    if (params.get('preview') === '1') {
+      document.body.classList.add('preview-checker');
+    }
+    if (params.get('passLabel')) {
+      document.querySelector('[data-variant="pass"] .lb').textContent = params.get('passLabel');
+    }
+    if (params.get('passNum')) {
+      document.querySelector('[data-variant="pass"] .no').textContent = params.get('passNum');
+    }
+
+    const wraps = [...document.querySelectorAll('.btn-wrap')].map((wrap, idx) => ({
+      idx,
+      wrap,
+      cb: wrap.querySelector('.cb'),
+      shadow: wrap.querySelector('.btn-shadow'),
+      glow: wrap.querySelector('.btn-glow'),
+      pulse: wrap.querySelector('.btn-pulse'),
+      sheen: wrap.querySelector('.sheen'),
+      okFill: wrap.querySelector('.ok-fill'),
+      check: wrap.querySelector('.check-pill'),
+      ripple: wrap.querySelector('.ripple'),
+      no: wrap.querySelector('.no'),
+    }));
+
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const prog = (t, t0, t1) => clamp((t - t0) / (t1 - t0), 0, 1);
+    const lerp = (a, b, u) => a + (b - a) * u;
+
+    // Sanfte Easing-Kurven
+    const easeOutCubic = (u) => 1 - Math.pow(1 - u, 3);
+    const easeOutQuart = (u) => 1 - Math.pow(1 - u, 4);
+    const easeInOutCubic = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+    const easeOutBack = (u, s = 1.35) => {
+      const x = u - 1;
+      return 1 + (s + 1) * x * x * x + s * x * x;
+    };
+
+    // Individuelle 3D-Basiswinkel für räumliche Staffelung
+    const BASE_POSE = [
+      { rx: 11, ry: -11, rz: -1.1, z: -12, phase: 0.0 },
+      { rx: 9,  ry: -9,  rz: -0.6, z: 10,  phase: 1.7 },
+      { rx: 10, ry: -12, rz: -1.3, z: -6,  phase: 3.3 },
+    ];
+
+    window.OVERLAY_DURATION = TOTAL_DURATION;
+
+    window.renderAt = function renderAt(t) {
+      // Phase 1: Gestaffelter 3D-Einflug (0.00s – 1.05s)
+      // Phase 2: Ruhige Schwebe-Bewegung (ab Einflug durchgehend)
+      // Phase 3: Ab 1.50s hebt sich der richtige Button hervor (Hover/Glow)
+      // Phase 4: 2.15s – 2.45s Klick-Animation (Scale-Down + Ripple)
+      // Phase 5: 2.40s – 3.05s Feedback-Aufleuchten (App-Grün + Check-Badge + Lichtring)
+      // Phase 6: 3.15s – 3.60s Sanfter Ausflug (sofern nicht ?hold=1)
+
+      const hoverU = easeInOutCubic(prog(t, 1.50, 1.92));
+      const clickDownU = easeOutCubic(prog(t, 2.12, 2.24));
+      const clickUpU = easeOutBack(prog(t, 2.24, 2.44), 1.6);
+      const clickDip = clickDownU * (1 - clamp(prog(t, 2.24, 2.42)));
+
+      const rippleU = prog(t, 2.16, 2.68);
+      const feedbackU = easeOutQuart(prog(t, 2.34, 2.58));
+      const pulseU = prog(t, 2.34, 2.95);
+      const exitU = HOLD_END ? 0 : easeInOutCubic(prog(t, 3.15, 3.60));
+
+      for (const item of wraps) {
+        const { idx, wrap, shadow, glow, pulse, sheen, okFill, check, ripple, no } = item;
+        const isCorrect = idx === CORRECT_IDX;
+        const base = BASE_POSE[idx];
+
+        // Gestaffelter Einflug (0.00s, 0.16s, 0.32s)
+        const enterStart = idx * 0.16;
+        const enterRaw = prog(t, enterStart, enterStart + 0.72);
+        const enterEased = easeOutBack(enterRaw, 1.1);
+        const enterAlpha = easeOutCubic(prog(t, enterStart, enterStart + 0.34));
+
+        // Dezente Schwebe-Animation (langsam, edel, wie schwebendes Glas)
+        const floatAmp = enterRaw;
+        const floatY = Math.sin(t * 2.35 + base.phase) * 9.5 * floatAmp;
+        const floatRx = Math.sin(t * 1.65 + base.phase) * 1.9 * floatAmp;
+        const floatRy = Math.cos(t * 1.4 + base.phase) * 2.2 * floatAmp;
+
+        // Einflug-Startposition (von unten + stärker gekippt)
+        let tx = lerp(-56, 0, easeOutQuart(enterRaw));
+        let ty = lerp(240, 0, enterEased) + floatY;
+        let tz = lerp(-180, base.z, easeOutQuart(enterRaw));
+        let rx = lerp(26, base.rx, easeOutQuart(enterRaw)) + floatRx;
+        let ry = lerp(-24, base.ry, easeOutQuart(enterRaw)) + floatRy;
+        let rz = lerp(-4.5, base.rz, easeOutQuart(enterRaw));
+        let scale = lerp(0.84, 1.0, enterEased);
+        let opacity = enterAlpha;
+
+        if (isCorrect) {
+          // Hover/Highlight ab 1.50s: kommt nach vorne, richtet sich leicht zur Kamera aus
+          tz += hoverU * 68;
+          ty -= hoverU * 10;
+          rx = lerp(rx, 2.5, hoverU);
+          ry = lerp(ry, -2.5, hoverU);
+          rz = lerp(rz, 0, hoverU);
+          scale *= 1 + hoverU * 0.055;
+
+          // Klick-Scale-Down & Rückfederung
+          scale *= 1 - clickDip * 0.072;
+          tz -= clickDip * 28;
+          if (t >= 2.24) {
+            scale *= 1 + Math.sin(clamp(prog(t, 2.24, 2.46)) * Math.PI) * 0.025;
+          }
+        } else {
+          // Die nicht gewählten Buttons treten dezent zurück, bleiben aber sauber lesbar
+          tz -= hoverU * 42;
+          scale *= 1 - hoverU * 0.032;
+          opacity *= lerp(1, 0.84, hoverU);
+          opacity *= lerp(1, 0.86, feedbackU);
+        }
+
+        // Sanfter Ausflug am Ende
+        if (exitU > 0) {
+          ty += exitU * (isCorrect ? -50 : 70);
+          tz -= exitU * 90;
+          scale *= 1 - exitU * 0.06;
+          opacity *= 1 - exitU;
+        }
+
+        wrap.style.opacity = opacity.toFixed(4);
+        wrap.style.transform =
+          `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, ${tz.toFixed(2)}px) ` +
+          `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) ` +
+          `scale(${scale.toFixed(4)})`;
+
+        // Dynamischer Schlagschatten reagiert auf Schwebehöhe
+        const shScale = clamp(1 - (tz - 10) / 360, 0.78, 1.15);
+        const shOp = clamp(0.68 - tz / 420, 0.3, 0.78);
+        shadow.style.opacity = (shOp * (1 - exitU)).toFixed(3);
+        shadow.style.transform = `translate3d(0, ${(12 + tz * 0.14).toFixed(1)}px, -55px) scale(${shScale.toFixed(3)})`;
+
+        // Specular-Lichtglanz beim Einflug & Hover
+        const sheenWindow = isCorrect
+          ? prog(t, 1.56, 2.15)
+          : prog(t, enterStart + 0.35, enterStart + 0.98);
+        if (sheenWindow > 0 && sheenWindow < 1) {
+          const sx = lerp(-170, 390, easeInOutCubic(sheenWindow));
+          sheen.style.transform = `translateX(${sx.toFixed(1)}%) skewX(-18deg)`;
+          sheen.style.opacity = isCorrect ? '0.95' : '0.45';
+        } else {
+          sheen.style.opacity = '0';
+        }
+
+        if (isCorrect) {
+          // Hover/Glow + Feedback-Aufleuchten
+          const glowStrength = clamp(hoverU * 0.78 + feedbackU * 0.38, 0, 1);
+          glow.style.opacity = glowStrength.toFixed(3);
+          glow.style.transform = `translateZ(-8px) scale(${(1 + feedbackU * 0.035).toFixed(4)})`;
+
+          // Klick-Ripple
+          if (rippleU > 0 && rippleU < 1) {
+            const rEase = easeOutCubic(rippleU);
+            ripple.style.opacity = ((1 - rEase) * 0.92).toFixed(3);
+            ripple.style.transform = `scale(${lerp(0.25, 7.6, rEase).toFixed(3)})`;
+          } else {
+            ripple.style.opacity = '0';
+          }
+
+          // Grünes Feedback-Aufleuchten
+          okFill.style.opacity = feedbackU.toFixed(3);
+          if (no) {
+            no.style.color = feedbackU > 0.4 ? '#17a55a' : '#4b2bc4';
+          }
+
+          // Checkmark-Badge poppt herein
+          const checkU = easeOutBack(prog(t, 2.38, 2.68), 1.8);
+          check.style.opacity = clamp(prog(t, 2.38, 2.52)).toFixed(3);
+          check.style.transform = `scale(${lerp(0.35, 1.0, checkU).toFixed(3)})`;
+
+          // Äußerer Lichtring-Impuls beim Feedback
+          if (pulseU > 0 && pulseU < 1) {
+            const pEase = easeOutQuart(pulseU);
+            pulse.style.opacity = ((1 - pEase) * 0.88).toFixed(3);
+            pulse.style.transform = `scale(${lerp(1.0, 1.12, pEase).toFixed(4)}, ${lerp(1.0, 1.38, pEase).toFixed(4)})`;
+          } else {
+            pulse.style.opacity = '0';
+          }
+        } else {
+          glow.style.opacity = '0';
+          ripple.style.opacity = '0';
+          okFill.style.opacity = '0';
+          check.style.opacity = '0';
+          pulse.style.opacity = '0';
+        }
+      }
+    };
+
+    // Anfangszustand sofort setzen
+    window.renderAt(0);
+
+    // Live-Vorschau im Browser (Loop)
+    if (!MANUAL) {
+      let start = performance.now();
+      const tick = (now) => {
+        const elapsed = ((now - start) / 1000) % (TOTAL_DURATION + 0.6);
+        window.renderAt(Math.min(elapsed, TOTAL_DURATION));
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+  </script>
+</body>
+</html>

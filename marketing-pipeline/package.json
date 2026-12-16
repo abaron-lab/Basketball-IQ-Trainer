@@ -1,0 +1,14 @@
+{
+  "name": "basketball-iq-marketing-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolierte 9:16 Instagram-Reels Marketing-Pipeline für den Basketball IQ Trainer",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "render-overlay": "node ui-overlay/render-overlay.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

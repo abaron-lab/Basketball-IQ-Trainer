@@ -1,0 +1,346 @@
+@font-face {
+  font-family: 'Bebas Neue';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../../fonts/bebas-neue-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: block;
+  src: url('../../fonts/nunito-latin.woff2') format('woff2');
+}
+
+:root {
+  /* Exakte Design-Tokens aus css/app.css */
+  --app-green: #2ecc71;
+  --app-green-top: #36d07b;
+  --app-green-bot: #17a55a;
+  --app-green-glow: #7ff0ad;
+  --app-gold: #ffc83d;
+
+  --drive-top: #4a86ff;
+  --drive-bot: #1f4fc6;
+  --drive-ring: rgba(190, 215, 255, 0.58);
+  --drive-shadow: rgba(31, 79, 198, 0.45);
+
+  --pass-top: #8f72ff;
+  --pass-bot: #5333d2;
+  --pass-ring: rgba(210, 198, 255, 0.58);
+  --pass-shadow: rgba(83, 51, 210, 0.45);
+  --pass-ink: #4b2bc4;
+
+  --shot-top: #ffa246;
+  --shot-bot: #dc6410;
+  --shot-ring: rgba(255, 220, 180, 0.62);
+  --shot-shadow: rgba(220, 100, 16, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  background: transparent;
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Optionales Schachbrett-Muster nur für lokale Vorschau (?preview=1) */
+body.preview-checker {
+  background-color: #131a2c;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+  background-size: 40px 40px;
+  background-position: 0 0, 0 20px, 20px -20px, -20px 0;
+}
+
+.stage {
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 84px 170px;
+  perspective: 1450px;
+  perspective-origin: 50% 68%;
+}
+
+.stack {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  transform-style: preserve-3d;
+}
+
+.btn-wrap {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  will-change: transform, opacity, filter;
+}
+
+/* Weicher 3D-Schlagschatten unter jedem schwebenden Button */
+.btn-shadow {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: -24px;
+  height: 40px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(6, 12, 30, 0.62) 0%, rgba(6, 12, 30, 0) 72%);
+  filter: blur(16px);
+  pointer-events: none;
+  transform: translateZ(-55px);
+}
+
+/* Entscheidungs-Button – exakte Geometrie & Farbgebung aus css/app.css (.cb) in 2x (1080x1920) */
+.cb {
+  position: relative;
+  width: 100%;
+  min-height: 128px;
+  padding: 20px 32px;
+  border: 0;
+  border-radius: 32px; /* 16px @ 1x => 32px @ 2x */
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-weight: 900;
+  color: #fff;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.2),
+    0 24px 48px rgba(4, 10, 26, 0.44),
+    0 8px 18px rgba(4, 10, 26, 0.28);
+}
+
+/* Originaler oberer Glanzverlauf (.cb::before) */
+.cb::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Dezenter Specular-Lichtsweep im Microsoft-Ad-Stil */
+.cb .sheen {
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -40%;
+  width: 44%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Varianten-Farben 1:1 aus #controls.live .cb */
+.cb[data-variant="drive"] {
+  background: linear-gradient(180deg, var(--drive-top), var(--drive-bot));
+  box-shadow:
+    inset 0 0 0 3px var(--drive-ring),
+    0 28px 54px rgba(10, 28, 84, 0.48),
+    0 10px 24px var(--drive-shadow);
+}
+
+.cb[data-variant="pass"] {
+  background: linear-gradient(180deg, var(--pass-top), var(--pass-bot));
+  box-shadow:
+    inset 0 0 0 3px var(--pass-ring),
+    0 28px 54px rgba(26, 14, 82, 0.48),
+    0 10px 24px var(--pass-shadow);
+}
+
+.cb[data-variant="shot"] {
+  background: linear-gradient(180deg, var(--shot-top), var(--shot-bot));
+  box-shadow:
+    inset 0 0 0 3px var(--shot-ring),
+    0 28px 54px rgba(82, 32, 6, 0.48),
+    0 10px 24px var(--shot-shadow);
+}
+
+/* Icon-Kreis (.cb .ar) */
+.cb .ar {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  flex: 0 0 78px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.25);
+}
+
+.cb .ar svg {
+  width: 48px;
+  height: 48px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Nummer-Kreis für Pass-Button (.cb.pb .no / .tag .no) */
+.cb .no {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  flex: 0 0 78px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--pass-ink);
+  font-size: 40px;
+  font-weight: 900;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+}
+
+.cb .tx {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+}
+
+.cb .cap {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  opacity: 0.84;
+  line-height: 1.1;
+}
+
+.cb .lb {
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  line-height: 1.08;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.26);
+}
+
+/* Grünes Feedback-Overlay (wird bei korrekter Auswahl weich eingeblendet) */
+.cb .ok-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--app-green-top), var(--app-green-bot));
+  box-shadow: inset 0 0 0 4px rgba(176, 255, 208, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Check-Badge rechts beim Feedback-Aufleuchten */
+.cb .check-pill {
+  position: relative;
+  z-index: 4;
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.cb .check-pill svg {
+  width: 38px;
+  height: 38px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klick-Ripple-Welle */
+.cb .ripple {
+  position: absolute;
+  left: 56%;
+  top: 50%;
+  width: 140px;
+  height: 140px;
+  margin-left: -70px;
+  margin-top: -70px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(127, 240, 173, 0.45) 42%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  opacity: 0;
+  transform: scale(0.2);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Äußerer Glow-Halo für Hover/Highlight und Erfolgs-Aufleuchten */
+.btn-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 44px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(127, 240, 173, 0.55) 0%,
+    rgba(46, 204, 113, 0.22) 52%,
+    rgba(46, 204, 113, 0) 78%
+  );
+  border: 3px solid rgba(127, 240, 173, 0.75);
+  filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(-8px);
+}
+
+/* Klick-Lichtring um den Button */
+.btn-pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 38px;
+  border: 5px solid rgba(176, 255, 208, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(1);
+}
