@@ -33,14 +33,14 @@ function shotUp(sc){const u=sc.shotUp;if(u.st===2||G.t<u.t0)return;
   if(G.t>=u.t0+.24){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
     const legacy=!cordNet;
     fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
-// Lineare Bremskurve: In TAPE_STOP Sekunden verstreicht noch eine halbe TAPE_STOP an Spielzeit.
+// Die Geschwindigkeit fällt mit einer S-Kurve auf null. Die Fläche bleibt eine halbe TAPE_STOP.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
   const lead=G.stopElapsed===null?Math.max(0,start-G.t):0;
   if(G.stopElapsed===null){G.stopElapsed=0;sfx.tape(lead);tape(true,lead);}
   G.stopElapsed=Math.min(TAPE_STOP,G.stopElapsed+raw-lead);
   const u=G.stopElapsed/TAPE_STOP;
-  return Math.max(0,start+TAPE_STOP*u*(1-u/2)-G.t);
+  return Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
 }
 function update(rdt,raw=rdt){
   if(guide?.paused||G.match?.paused)return;
@@ -118,11 +118,72 @@ function advanceSimulation(rdt,raw){
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
   updRing();posMe();
-  updFans(gclock,G.excite);updTrail(dt);updHall(dt,sceneDt);updCam(sceneDt,false);
+  updFans(gclock,G.excite);updHall(dt,sceneDt);updCam(sceneDt,false);
+  if(SPORT)shotRibbon.advance(dt);else updTrail(dt);
   if(G.phase==='approach'&&G.stopElapsed===TAPE_STOP)startDecide();
   else if(bubbles.length)posBubbles();
   if(G.phase==='outcome')pauseHallShot();
 }
+// Kameraorientierter Streifen entlang der letzten Flugpositionen (ein Zeichenaufruf).
+const shotRibbon=(()=>{
+  if(!SPORT||LITE)return {advance(){}};
+  const count=18,points=Array.from({length:count},()=>new T3.Vector3());
+  const geometry=new T3.BufferGeometry();
+  const positions=new T3.BufferAttribute(new Float32Array(count*6),3).setUsage(T3.DynamicDrawUsage);
+  const uv=new T3.BufferAttribute(new Float32Array(count*4),2);
+  const indices=[];
+  for(let i=0;i<count;i++){
+    uv.setXY(2*i,i/(count-1),0);uv.setXY(2*i+1,i/(count-1),1);
+    if(i>0){const j=2*i;indices.push(j-2,j-1,j,j-1,j+1,j);}
+  }
+  geometry.setAttribute('position',positions);geometry.setAttribute('uv',uv);geometry.setIndex(indices);
+  const opacity={value:0};
+  const material=new T3.ShaderMaterial({
+    uniforms:{opacity},transparent:true,depthWrite:false,side:T3.DoubleSide,blending:T3.AdditiveBlending,
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform float opacity;varying vec2 vUv;
+      void main(){
+        float edge=1.-abs(2.*vUv.y-1.);
+        float core=smoothstep(.35,.9,edge);
+        vec3 glow=mix(vec3(1.,.18,.025),vec3(2.4,1.05,.27),core);
+        gl_FragColor=vec4(glow,opacity*edge*(1.-vUv.x)*(1.-vUv.x));
+        #include <encodings_fragment>
+      }`
+  });
+  const mesh=new T3.Mesh(geometry,material);
+  mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+  const tangent=new T3.Vector3(),side=new T3.Vector3(),view=new T3.Vector3();
+  let shot=null,head=0,length=0,sample=0,fade=0,scenario;
+  const point=i=>points[(head+i)%count];
+  return {advance(dt){
+    if(scenario!==G.sc){scenario=G.sc;shot=null;length=0;mesh.visible=false;}
+    if(dt<=0)return;
+    const flight=ball.fl?.shot&&!ball.fl.motion?.hits?ball.fl:null;
+    if(flight){
+      if(flight!==shot){shot=flight;length=0;sample=0;}
+      fade=1;sample+=dt;
+      if(length<2||sample>=.015){
+        sample%=.015;head=(head+count-1)%count;length=Math.min(count,length+1);
+        point(0).set(ball.x,ball.y,-ball.z);
+      }else point(0).set(ball.x,ball.y,-ball.z);
+    }else{
+      fade=Math.max(0,fade-dt*7);
+      if(!fade){mesh.visible=false;return;}
+    }
+    mesh.visible=length>=2;
+    if(!mesh.visible)return;
+    opacity.value=fade*.9;
+    for(let i=0;i<length;i++){
+      const p=point(i);
+      tangent.subVectors(point(Math.max(0,i-1)),point(Math.min(length-1,i+1)));
+      view.subVectors(cam.position,p);
+      side.crossVectors(tangent,view).normalize().multiplyScalar(.082*(1-i/(length-1)));
+      positions.setXYZ(i*2,p.x+side.x,p.y+side.y,p.z+side.z);
+      positions.setXYZ(i*2+1,p.x-side.x,p.y-side.y,p.z-side.z);
+    }
+    positions.needsUpdate=true;geometry.setDrawRange(0,6*(length-1));
+  }};
+})();
 // ================= Bildeffekte =================
 // Bloom: Hallenlichter, Anzeigetafel, Fotoblitze und die Leuchtspur des Balls strahlen (Fernseh-Look).
 // Tiefenunschärfe (Bokeh) nur in der Wurfkamera (camMode), scharf ist der Werfer bzw. der Ball; im Entscheidungsmoment
@@ -157,9 +218,9 @@ window.initFX=function(M){
     bok.materialBokeh.defines.DEPTH_PACKING=0;bok.materialBokeh.needsUpdate=true;bok.renderTargetDepth.dispose();bok.setSize=()=>{};
     bok.render=function(r,wb,rb){const u=this.uniforms;u.tColor.value=rb.texture;u.tDepth.value=srt.depthTexture;u.nearClip.value=cam.near;u.farClip.value=cam.far;
       r.setRenderTarget(this.renderToScreen?null:wb);this.fsQuad.render(r);};
-    const bl=new M.UnrealBloomPass(new T3.Vector2(W,H),.5,.45,.9);C.addPass(bl);
+    const bl=new M.UnrealBloomPass(new T3.Vector2(W,H),SPORT?.27:.5,.45,SPORT?.79:.9);C.addPass(bl);
     // Bloom in höchstens 1280 Pixel Breite rechnen (er ist ohnehin weich); in voller Retina-Auflösung kostete er ~24 ms pro Bild
-    const blSize=bl.setSize.bind(bl);bl.setSize=(w,h)=>{const k=Math.min(1,1280/w);blSize(Math.round(w*k),Math.round(h*k));};
+    const blSize=bl.setSize.bind(bl);bl.setSize=(w,h)=>{const k=Math.min(1,(SPORT?460:1280)/w,(SPORT?720:Infinity)/h);blSize(Math.round(w*k),Math.round(h*k));};
     C.addPass(new M.ShaderPass(M.GammaCorrectionShader));
     Object.assign(FX,{C,bok,bl,on:true,bokeh:!MOBILE||FX.force});fxSize();
     // Prüfen, ob das Gerät in die Zwischenbilder rendern kann, sonst ohne Effekte weiter
@@ -199,17 +260,22 @@ const COMIC_FX={uniforms:{tDiffuse:{value:null},tDepth:{value:null},res:{value:n
     col=mix(col,col*vec3(.36,.34,.44),edge);
     gl_FragColor=vec4(col,1.);}`};
 const _fp=new T3.Vector3();
+let shadowClock=-1;
 function draw(rdt){
+  if(SPORT&&G.phase==='decide')updRing();
+  if(shadowClock!==gclock||G.phase!=='decide'){
+    shadowClock=gclock;sun.shadow.needsUpdate=true;
+  }
   if(!FX.on){renderer.render(scene,cam);return;}
   if(FX.comic){const u=FX.comic.uniforms,pr=renderer.getPixelRatio();u.res.value.set(W*pr,H*pr);u.dpr.value=pr;u.ppm.value=cam.projectionMatrix.elements[5]*H*pr*.5;u.near.value=cam.near;u.far.value=cam.far;FX.C.render(rdt);return;}
   // Tiefenunschärfe: nur in der Wurfkamera einblenden; Fokus auf dem Werfer, solange der Ball in der Hand ist, dann auf dem Ball
   const cine=!!camMode&&(G.phase==='outcome'||G.phase==='feedback');FX.dof=lerp(FX.dof,cine?1:0,1-Math.exp(-(rdt||.016)*(cine?5:12)));
-  const bk=FX.bok;bk.enabled=FX.bokeh&&FX.dof>.02;
+  const bk=FX.bok;bk.enabled=FX.bokeh&&cine&&FX.dof>.02;
   if(bk.enabled){const S=shooter&&(ball.owner===shooter||camMode?.celebration)?shooter:null;if(S)_fp.set(S.x,1.5+(S.jy||0),-S.z);else _fp.set(ball.x,ball.y,-ball.z);
-    const d=cam.position.distanceTo(_fp);bk.uniforms.focus.value=lerp(bk.uniforms.focus.value,d,bk.uniforms.aperture.value>0?.25:1);
-    bk.uniforms.aperture.value=FX.ap*FX.dof;bk.uniforms.maxblur.value=FX.mb*FX.dof;}
+    const d=-_fp.applyMatrix4(cam.matrixWorldInverse).z;bk.uniforms.focus.value=lerp(bk.uniforms.focus.value,d,bk.uniforms.aperture.value>0?.25:1);
+    bk.uniforms.aperture.value=FX.ap*FX.dof*(SPORT?.66:1);bk.uniforms.maxblur.value=FX.mb*FX.dof;}
   // Bloom: kräftiger bei der Lichtshow nach einem Treffer
-  FX.bl.strength=.45+.35*Math.min(1,showT*1.5);
+  FX.bl.strength=(SPORT?.27:.45)+(SPORT?.14:.35)*Math.min(1,showT*1.5);
   FX.C.render(rdt);}
 // Schwache Geräte: nach dem Start Bildeffekte, Schatten und Auflösung automatisch reduzieren
 let perfN=0,perfSum=0,perfDone=LITE;
@@ -238,9 +304,20 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feed
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
 window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
-if(!LITE&&!COMIC){try{const pm=new T3.PMREMGenerator(renderer);scene.position.set(0,-2.2,-7);scene.updateMatrixWorld(true);
-  scene.environment=pm.fromScene(scene,.03,.1,120).texture;scene.position.set(0,0,0);scene.updateMatrixWorld(true);pm.dispose();
-  }catch(e){scene.position.set(0,0,0);}}
+if(!LITE&&!COMIC){
+  const pm=new T3.PMREMGenerator(renderer);
+  // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.
+  const env=new T3.Scene();
+  env.background=new T3.Color(0x536279);
+  const frame=new T3.PlaneGeometry(5,2);
+  for(const [x,y,z,color] of [[-4,5,-2,0xffe6c6],[4,5,2,0xcfebff],[0,2,-6,0xc0d9fa]]){
+    const panel=new T3.Mesh(frame,new T3.MeshBasicMaterial({color,toneMapped:false,side:T3.DoubleSide}));
+    panel.position.set(x,y,z);panel.lookAt(0,0,0);env.add(panel);
+  }
+  try{scene.environment=pm.fromScene(env,.12).texture;}
+  catch(e){/* Die direkten Hallenlichter bleiben aktiv. */}
+  finally{pm.dispose();frame.dispose();env.children.forEach(panel=>panel.material.dispose());}
+}
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
 $('loading').classList.add('hidden');$('menu').classList.remove('hidden');renderStrip();
 if(HALL_COMPARE){

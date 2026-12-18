@@ -215,9 +215,9 @@ function updCam(dt,snap){
         shooter.rig.A?.[shooter.act.gesture]&&!replayAngle&&!guide)){
       const S=shooter,range=3.15;
       // Leicht seitlich, damit Korbstütze und fallender Ball die Hände freilassen.
-      const a=S.ang+(S.x>0?-.44:.44);
-      const pos=[S.x+range*Math.sin(a),1.53,S.z-range*Math.cos(a)];
-      camPos={p:pos,l:[S.x,1.39,S.z]};
+      const a=S.ang+(S.x>0?-.56:.56);
+      const pos=[S.x+range*Math.sin(a),1.65,S.z-range*Math.cos(a)];
+      camPos={p:pos,l:[S.x,1.32,S.z]};
       m.celebration=true;m.snap=false;S.rig.root.visible=true;
       cam.clearViewOffset();cam.aspect=W/H;
       cam.fov=2*Math.atan(Math.max(.99,.88/cam.aspect)/range)*180/Math.PI;
@@ -226,7 +226,7 @@ function updCam(dt,snap){
     }
     // Hochformat: Blick folgt dem Ball (am Anfang ganz, zum Korb hin weniger), damit er schon beim Abwurf im Bild ist
     const fl=ball.fl,u=fl&&fl.shot?clamp(fl.t/fl.d,0,1):1,w=m.track?(fl&&fl.shot?.85-.5*u:.35):.15;
-    const L=m.look,push=Math.min(.12,m.t*.05);
+    const L=m.look,push=.12*smooth(clamp(m.t/2.4,0,1));
     let tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
     // Hochformat nach dem Ringkontakt: Der Abpraller fliegt frei weg. Blick auf die Mitte zwischen Korb und Ball,
     // die Kamera geht mit dem Abstand zurück, damit im schmalen Bild beide zu sehen bleiben.
@@ -239,7 +239,7 @@ function updCam(dt,snap){
       for(let i=0;i<3;i++){tgt[i]=lerp(tgt[i],rt[i],b);pos[i]=lerp(pos[i],rp[i],b);}}
     if(m.snap){camPos={p:pos.slice(),l:tgt.slice()};m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;cam.fov=W<H?60:46;cam.updateProjectionMatrix();}
-    const kp=1-Math.exp(-dt*(6+4*m.rb)),kl=1-Math.exp(-dt*(m.track?14:9));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
+    const kp=1-Math.exp(-dt*(5+4*m.rb)),kl=1-Math.exp(-dt*(m.track?11+3*m.rb:8));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
@@ -250,7 +250,7 @@ function updCam(dt,snap){
   const ref=G.phase==='outcome'&&!cf&&!stillCam?pt(lerp(hx,ball.x,.25),lerp(hz,ball.z,.25)):pt(hx,hz);
   const pose=camPose(ref.x,ref.z,camDir.x,camDir.z);
   if(!camPos||snap)camPos={p:pose.pos.slice(),l:pose.look.slice()};
-  const kp=snap?1:1-Math.exp(-dt*5);for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pose.pos[i],kp);camPos.l[i]=lerp(camPos.l[i],pose.look[i],kp);}
+  const kp=snap?1:1-Math.exp(-dt*(G.phase==='approach'?6:5));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pose.pos[i],kp);camPos.l[i]=lerp(camPos.l[i],pose.look[i],kp);}
   cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));
 }
 

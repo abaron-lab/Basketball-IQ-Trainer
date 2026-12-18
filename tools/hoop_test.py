@@ -122,12 +122,15 @@ def main():
                               'brett','dbox-richtig','dbox-falsch','creb']:
                     page.goto(url)
                     page.wait_for_function('window.__glb?.() && window.__cordNet?.()')
-                    assert page.evaluate('COMIC && !!ballMesh.material.normalMap && ballMesh.material.isMeshToonMaterial')
+                    assert page.evaluate("LOOK==='stil' && !!ballMesh.material.normalMap && ballMesh.material.isMeshStandardMaterial")
                     if label=='swish':
                         assert page.evaluate(CHECK_RING)==108
                     images = page.evaluate(CAPTURE,[age,label])
                     for i,image in enumerate(images):
-                        (args.out/f'comic-{width}x{height}-{age}-{label}-{i+1}.png').write_bytes(base64.b64decode(image))
+                        (args.out/f'stil-{width}x{height}-{age}-{label}-{i+1}.png').write_bytes(base64.b64decode(image))
+        page.goto(url+'?look=comic')
+        page.wait_for_function('window.__glb?.() && window.__cordNet?.()')
+        assert page.evaluate('COMIC && !!ballMesh.material.normalMap && ballMesh.material.isMeshToonMaterial')
         page.goto(url+'?rig=alt')
         page.wait_for_function('window.__cordNet && !__cordNet() && !GLB.want')
         page.route('**/net_nodes.json',lambda r:r.fulfill(status=404,body=''))
