@@ -351,6 +351,11 @@ async function loadHoopKit(loader){
     const parts=['rim','board','arm'].map(n=>hoop.scene.getObjectByName(n));
     if(!model?.isMesh||!mesh?.isMesh||parts.some(o=>!o))throw Error('Modellknoten fehlen');
     const sim=new CordNet(mesh,grid);
+    if(SPORT){
+      model.material.color.multiply(new T3.Color(0xffe5d0));
+      model.material.roughness=.57;
+      model.material.envMapIntensity=.55;
+    }
     toonify(basketball.scene);toonify(hoop.scene);toonify(net.scene);
     mesh.material.emissive.setHex(0x60605c);
     // Erst umschalten, wenn alle Modelle und die Knotenbelegung bereit sind.

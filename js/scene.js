@@ -6,9 +6,9 @@ const cv=$('c');
 const LITE=/[?&]lite\b/.test(location.search);
 const HALL_MODE=new URLSearchParams(location.search).get('halle');
 const HALL_COMPARE=HALL_MODE==='vergleich';
-// Figuren-Look: Standard ist der dezente Comic-Look (neue Figuren + Toon-Licht + feine Linien, COMIC). ?look=stil = nur die neuen
-// Figuren ohne Comic-Darstellung; ?look=klassisch = der alte Look (Mannequin-Figuren, PBR, Bloom).
-const LOOK=(new URLSearchParams(location.search).get('look')||'comic').toLowerCase(),COMIC=LOOK==='comic',STIL=COMIC||LOOK==='stil';
+// Standard: helle Sporthalle mit PBR. ?look=comic nutzt Toon-Licht und Tuschelinien.
+// ?look=klassisch behält die klassische Darstellung.
+const LOOK=(new URLSearchParams(location.search).get('look')||'stil').toLowerCase(),COMIC=LOOK==='comic',SPORT=LOOK==='stil',STIL=COMIC||SPORT;
 // Handy/Tablet: weniger Pixel (DPR höchstens 1,5), kleinere Schattenkarte, keine Tiefenunschärfe
 const MOBILE=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch(e){return false;}})();
 const renderer=new T3.WebGLRenderer({canvas:cv,antialias:!LITE,powerPreference:'high-performance'});
@@ -18,36 +18,38 @@ let PR_CAP=LITE?1:Math.min(MOBILE?1.5:2,window.devicePixelRatio||1);const PX_MAX
 renderer.setPixelRatio(PR_CAP);
 function fitPR(){const pr=Math.max(1,Math.min(PR_CAP,Math.sqrt(PX_MAX/Math.max(1,W*H))));if(Math.abs(pr-renderer.getPixelRatio())>.01)renderer.setPixelRatio(pr);}
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFSoftShadowMap;
-renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+renderer.outputEncoding=T3.sRGBEncoding;renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=SPORT?1.05:1.08;
 const scene=new T3.Scene();
-scene.background=new T3.Color(0x05070d);scene.fog=new T3.Fog(0x05070d,34,80);
+scene.background=new T3.Color(0x13203b);scene.fog=new T3.Fog(0x13203b,28,66);
 const cam=new T3.PerspectiveCamera(50,1,.1,200);
 // H = Höhe des Canvas (100lvh, reicht in Safari unter die Leisten), VH = sichtbare Höhe (innerHeight).
 // Tasten, Schilder und Kamera-Ausschnitt richten sich nach VH, sonst landet das Feld unter der Steuerung.
 let W=innerWidth,H=cv.clientHeight||innerHeight,VH=Math.min(H,innerHeight||H);
 
 // Licht
-scene.add(new T3.HemisphereLight(0xc9d8ed,0x624633,.55));
-const sun=new T3.DirectionalLight(0xffeddb,1.25);
-sun.position.copy(V(-10,16,-15));sun.target.position.copy(V(0,0,-9));scene.add(sun,sun.target);
+scene.add(new T3.HemisphereLight(SPORT?0xe4efff:0xc9d8ed,SPORT?0xae8b68:0x624633,SPORT?.76:.55));
+const sun=new T3.DirectionalLight(0xffeddb,SPORT?1.23:1.25);
+sun.position.copy(V(SPORT?-6:-10,16,-15));sun.target.position.copy(V(0,0,-9));scene.add(sun,sun.target);
 sun.castShadow=!LITE&&!COMIC; // Comic: keine Schattenkarte, die weichen Flecken unter den Füßen reichen
-sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
+const shadowSize=MOBILE||SPORT?1024:2048;
+sun.shadow.mapSize.set(shadowSize,shadowSize);
+sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 Object.assign(sun.shadow.camera,{left:-15,right:15,top:22,bottom:-22,near:2,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;
-const spots=[];[[-6,-3],[6,-3],[0,-16]].forEach(([x,z])=>{const s=new T3.SpotLight(0xffe7c4,.55,40,.7,.6,1.2);s.position.copy(V(x,16,z));s.target.position.copy(V(x*.5,0,z+2));scene.add(s,s.target);spots.push(s);});
-{const rim=new T3.DirectionalLight(0xbfd4ff,STIL?.7:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
+const spots=[];(SPORT?[[0,-5]]:[[-6,-3],[6,-3],[0,-16]]).forEach(([x,z])=>{const s=new T3.SpotLight(0xffe7c4,SPORT?.18:.55,40,.7,.6,1.2);s.position.copy(V(x,16,z));s.target.position.copy(V(x*.5,0,z+2));scene.add(s,s.target);spots.push(s);});
+{const rim=new T3.DirectionalLight(0xbfd4ff,SPORT?.82:STIL?.7:.45);rim.position.copy(V(0,7,9));rim.target.position.copy(V(0,1,-6));scene.add(rim,rim.target);}
 
 // ================= Spielfeld =================
-const CLUB_WHITE='#f5f3ee',CLUB_ORANGE='#ff6600',CLUB_NAVY='#19274a',COURT_ZONE='#77818a';
+const CLUB_WHITE='#f5f3ee',CLUB_ORANGE=SPORT?'#ff7a2f':'#ff6600',CLUB_NAVY=SPORT?'#13203b':'#19274a',COURT_ZONE='#77818a';
 const BASE=1.575,HW=7.5,R3=6.75,TC=6.6,TA=Math.asin(TC/R3);
 const XMIN=-9.5,XMAX=9.5,ZMIN=-27.8,ZMAX=3.4,PPM=56;
 function courtTexture(featured=false){
   const w=Math.round((XMAX-XMIN)*PPM),h=Math.round((ZMAX-ZMIN)*PPM);
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
   const X=x=>(x-XMIN)*PPM,Y=z=>(ZMAX-z)*PPM,r=mulberry(11);
-  g.fillStyle='#8a8a80';g.fillRect(0,0,w,h);
+  g.fillStyle=SPORT?'#a27650':'#8a8a80';g.fillRect(0,0,w,h);
   const x0=X(-HW),x1=X(HW),y0=Y(BASE),y1=Y(-26.425),pw=.19*PPM;
   for(let x=x0;x<x1;x+=pw){let y=y0+r()*-60;while(y<y1){const len=(1.4+r()*2.6)*PPM;const yy=Math.max(y,y0),hh=Math.min(y+len,y1)-yy;
-    if(hh>0){g.fillStyle=`hsl(${28+r()*5},${52+r()*10}%,${57+r()*9}%)`;g.fillRect(x,yy,pw-1,hh-1);}y+=len;}}
+    if(hh>0){g.fillStyle=`hsl(${30+r()*4},${62+r()*9}%,${SPORT?61+r()*7:57+r()*9}%)`;g.fillRect(x,yy,pw-.65,hh-.7);}y+=len;}}
   // Feine Maserung unter dem Lack und den Linien, unabhängig vom Spielzug.
   if(featured){
     const grain=mulberry(122);
@@ -60,14 +62,14 @@ function courtTexture(featured=false){
   const sh=g.createLinearGradient(0,y0,0,y1);sh.addColorStop(0,'rgba(255,240,220,.10)');sh.addColorStop(.5,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(255,240,220,.08)');g.fillStyle=sh;g.fillRect(x0,y0,x1-x0,y1-y0);
   if(featured){
     // Warmes Parkett im Licht der Oberlichter, mit kühlem Rand außerhalb des Felds.
-    g.fillStyle='#183845';
+    g.fillStyle=SPORT?'#145e68':'#183845';
     g.fillRect(0,0,x0,h);g.fillRect(x1,0,w-x1,h);
     g.fillRect(x0,0,x1-x0,y0);g.fillRect(x0,y1,x1-x0,h-y1);
     g.save();g.beginPath();g.rect(x0,y0,x1-x0,y1-y0);g.clip();
     for(let z=0;z>-28;z-=5){
       const light=g.createLinearGradient(0,Y(z),PPM,Y(z-2));
       light.addColorStop(0,'rgba(255,237,191,0)');
-      light.addColorStop(.5,'rgba(255,237,191,.25)');
+      light.addColorStop(.5,'rgba(255,237,191,.15)');
       light.addColorStop(1,'rgba(255,237,191,0)');
       g.fillStyle=light;g.fillRect(x0,Y(z+6),x1-x0,16*PPM);
     }
@@ -76,7 +78,7 @@ function courtTexture(featured=false){
   const half=(hz,d)=>{const bz=hz+BASE*d;
     g.beginPath();g.moveTo(X(-TC),Y(bz));for(let i=0;i<=48;i++){const a=lerp(-TA,TA,i/48);g.lineTo(X(Math.sin(a)*R3),Y(hz-d*Math.cos(a)*R3));}g.lineTo(X(TC),Y(bz));g.closePath();
     g.fillStyle='rgba(150,80,25,.18)';g.fill();
-    g.fillStyle=featured?'rgba(17,75,83,.86)':COURT_ZONE;g.fillRect(X(-2.45),Math.min(Y(bz),Y(bz-5.8*d)),4.9*PPM,5.8*PPM);
+    g.fillStyle=featured?'rgba(20,94,104,.92)':COURT_ZONE;g.fillRect(X(-2.45),Math.min(Y(bz),Y(bz-5.8*d)),4.9*PPM,5.8*PPM);
     g.strokeStyle='#fff';g.lineWidth=.05*PPM;
     g.beginPath();g.moveTo(X(-TC),Y(bz));for(let i=0;i<=48;i++){const a=lerp(-TA,TA,i/48);g.lineTo(X(Math.sin(a)*R3),Y(hz-d*Math.cos(a)*R3));}g.lineTo(X(TC),Y(bz));g.stroke();
     g.strokeRect(X(-2.45),Math.min(Y(bz),Y(bz-5.8*d)),4.9*PPM,5.8*PPM);
@@ -97,7 +99,7 @@ function courtTexture(featured=false){
 const trainingFloor=courtTexture(true);
 let comparisonFloor;
 // ?look=stil: matterer Boden, sonst spiegelt sich ein Hallenlicht als großer weißer Fleck mitten im Bild (Bloom)
-const floorMaterial=new T3.MeshStandardMaterial({map:trainingFloor,roughness:STIL?.48:.26,metalness:.05,envMapIntensity:1.1});
+const floorMaterial=new T3.MeshStandardMaterial({map:trainingFloor,roughness:SPORT?.62:STIL?.48:.26,metalness:SPORT?0:.05,envMapIntensity:SPORT?.36:1.1});
 // Spiegelbild zweier diffuser Deckenlichtreihen auf der Bodenebene.
 // Die weißen Markierungen und die Zone bleiben von den Glanzlichtern frei.
 const gloss={value:LITE?0:MOBILE?.045:.077};
@@ -116,15 +118,39 @@ if(!LITE)floorMaterial.onBeforeCompile=shader=>{
 };
 {const m=new T3.Mesh(new T3.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN),floorMaterial);
   m.rotation.x=-Math.PI/2;m.position.copy(V((XMIN+XMAX)/2,0,(ZMIN+ZMAX)/2));m.receiveShadow=true;scene.add(m);
-  const f=new T3.Mesh(new T3.PlaneGeometry(90,110),new T3.MeshStandardMaterial({color:0x10141f,roughness:.9}));f.rotation.x=-Math.PI/2;f.position.copy(V(0,-.04,-10));f.receiveShadow=true;scene.add(f);}
+  const f=new T3.Mesh(new T3.PlaneGeometry(90,110),new T3.MeshStandardMaterial({color:0x13203b,roughness:.9}));f.rotation.x=-Math.PI/2;f.position.copy(V(0,-.04,-10));f.receiveShadow=true;scene.add(f);}
 
 // ================= Halle =================
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.userData.canvas=c;return t;}
-{const walls=new T3.Mesh(new T3.BoxGeometry(80,34,110),new T3.MeshStandardMaterial({color:0x090c16,side:T3.BackSide,roughness:1}));walls.position.copy(V(0,15,-10));scene.add(walls);}
 const arenaDecor=new T3.Group();
 // Alles, was nur zur Arena gehört (Tribünen, Banden, Videowand, Lichter). Die Vereinshalle ersetzt es ganz.
 arenaDecor.name='Arena-Ausstattung';
 scene.add(arenaDecor);
+{
+  const walls=new T3.Mesh(new T3.BoxGeometry(54,24,70),new T3.MeshBasicMaterial({color:0x283955,side:T3.BackSide}));
+  walls.position.copy(V(0,11,-10));arenaDecor.add(walls);
+  const structure=new T3.MeshBasicMaterial({color:0x18263f});
+  const light=new T3.MeshBasicMaterial({color:0x6588af});
+  // Querbinder und Lichtbänder teilen sich jeweils einen Zeichenaufruf.
+  const beams=new T3.InstancedMesh(new T3.BoxGeometry(53,.52,.7),structure,7);
+  const strips=new T3.InstancedMesh(new T3.BoxGeometry(51,.07,.29),light,7);
+  const matrix=new T3.Matrix4();
+  for(let i=0;i<7;i++){
+    const z=-19+i*9;
+    beams.setMatrixAt(i,matrix.makeTranslation(0,17.4,z));
+    strips.setMatrixAt(i,matrix.makeTranslation(0,17.1,z));
+  }
+  arenaDecor.add(beams,strips);
+  const ringMat=new T3.MeshBasicMaterial({color:0x426486});
+  for(const x of[-26.7,26.7]){
+    const rail=new T3.Mesh(new T3.BoxGeometry(.24,.18,69),ringMat);
+    rail.position.copy(V(x,10.4,-10));arenaDecor.add(rail);
+  }
+  for(const z of[-44.7,24.7]){
+    const rail=new T3.Mesh(new T3.BoxGeometry(54,.18,.24),ringMat);
+    rail.position.copy(V(0,10.4,z));arenaDecor.add(rail);
+  }
+}
 let clubHall=null,clubCrowd=null,clubHallVisible=false,clubHallPending=null;
 let venue=HALL_MODE==='neu'||store.get('pgt_venue')==='club'?'club':'arena';
 let resolveClubLoader;
@@ -172,6 +198,11 @@ function installClubHall({scene:hall}){
   const seats=[];
   const position=new T3.Vector3();
   clubHall.traverse(node=>{
+    if(SPORT&&node.isMesh){
+      const mat=node.material;
+      if(mat.name.startsWith('Kühlweiß'))mat.emissiveIntensity=1.3;
+      if(mat.name.startsWith('Honigholz'))mat.roughness=.74;
+    }
     const {clubSeatRow,clubSeatBlock}=node.userData;
     if(clubSeatRow===undefined)return;
     clubHall.worldToLocal(node.getWorldPosition(position));
@@ -317,7 +348,7 @@ const signs=[];
   const mats=TX.map(([t,bg,fg])=>new T3.MeshStandardMaterial({color:0x91949a,map:canvasTex(256,150,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
     g.fillStyle=fg;g.font=`900 ${t.length>5?52:78}px Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,w/2,h/2+4);}),roughness:.7,emissive:0xffffff,emissiveIntensity:.08,side:T3.DoubleSide}));
   const geo=new T3.PlaneGeometry(.78,.46),pool=fans.filter(f=>f.y<5.6),pk=mulberry(5);
-  for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.lookAt(0,f.y+.6,f.z<-12.425?18.6:6);scene.add(m);signs.push({m,f,ph:pk()*6});}}
+  for(let i=0;i<22;i++){const f=pool[(pk()*pool.length)|0];if(f.sign)continue;f.sign=1;const m=new T3.Mesh(geo,mats[i%mats.length]);m.position.set(f.x,f.y+1.1,-f.z);m.rotation.order='YXZ';m.rotation.y=Math.atan2(-f.x,f.z-(f.z<-12.425?-18.6:-6));m.rotation.x=.12;scene.add(m);signs.push({m,f,ph:pk()*6});}}
 const tmpM=new T3.Matrix4(),tmpS=new T3.Matrix4();
 function updateCrowd({people,body,arms,head},t,ex,w){
   people.forEach((f,i)=>{
@@ -348,23 +379,25 @@ function updFans(t,ex){
   signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});
 }
 // LED-Banden
-const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#354654';g.fillRect(0,0,w,h);
-  g.fillStyle='#51616b';g.fillRect(0,0,w,4);
-  g.font='900 50px Arial,sans-serif';g.textBaseline='middle';const items=['BASKETBALL IQ TRAINER','LIES DIE VERTEIDIGUNG','WER HILFT, LÄSST JEMANDEN FREI'];
+const ledTex=canvasTex(4096,96,(g,w,h)=>{g.fillStyle='#13203b';g.fillRect(0,0,w,h);
+  g.fillStyle='#35818b';g.fillRect(0,0,w,5);g.fillRect(0,h-4,w,4);
+  g.font='800 52px Arial,sans-serif';g.textBaseline='middle';const items=['BASKETBALL IQ TRAINER','LIES DIE VERTEIDIGUNG','WER HILFT, LÄSST JEMANDEN FREI'];
   const tw=items.reduce((a,s)=>a+g.measureText(s).width,0),gap=(w-tw)/items.length;let x=gap/2;
-  items.forEach(s=>{g.fillStyle='#a7b6b9';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
+  items.forEach(s=>{g.fillStyle='#d2e8ef';g.fillText(s,x,h/2+3);x+=g.measureText(s).width+gap;});});
 ledTex.wrapS=T3.RepeatWrapping;ledTex.repeat.set(1,1);
 const ledMat=new T3.MeshStandardMaterial({map:ledTex,emissive:0xffffff,emissiveMap:ledTex,emissiveIntensity:.12,roughness:1});
 [[V(0,.45,4.2),new T3.BoxGeometry(19,.9,.15),arenaDecor],[V(0,.45,-29.05),new T3.BoxGeometry(19,.9,.15),arenaDecor],[V(-9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor],[V(9.4,.45,-11),new T3.BoxGeometry(.15,.9,30),arenaDecor]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});
 // Videowand
 const vbTex=canvasTex(1024,440,()=>{});
 function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.width,h=c.height;
-  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0a1636');gr.addColorStop(1,'#050a1c');g.fillStyle=gr;g.fillRect(0,0,w,h);
-  g.textAlign='center';g.fillStyle='#ff8a3d';g.font='900 64px Arial,sans-serif';g.fillText('BASKETBALL IQ TRAINER',w/2,92);
+  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#213453');gr.addColorStop(1,'#0d1528');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='#ffc83d';g.fillRect(0,0,w,8);
+  g.fillStyle='#145e68';g.fillRect(26,303,w-52,92);
+  g.textAlign='center';g.fillStyle='#ffc83d';g.font='800 48px Arial,sans-serif';g.fillText('BASKETBALL IQ TRAINER',w/2,85);
   g.fillStyle='#fff';g.font='900 150px Arial,sans-serif';g.fillText(G.match?matchScore():String(G.score),w/2,268);
-  g.fillStyle='#9fb6ff';g.font='900 46px Arial,sans-serif';g.fillText(G.match?matchStatus():G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,370);
+  g.fillStyle='#ecf7ff';g.font='800 40px Arial,sans-serif';g.fillText(G.match?matchStatus():G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,363,w-92);
   vbTex.needsUpdate=true;}
-{const fr=new T3.Mesh(new T3.BoxGeometry(9.4,4.3,.3),new T3.MeshStandardMaterial({color:0x111111,roughness:.5}));fr.position.copy(V(0,10.5,14.6));arenaDecor.add(fr);
+{const fr=new T3.Mesh(new T3.BoxGeometry(9.4,4.3,.3),new T3.MeshStandardMaterial({color:0x13203b,roughness:.5}));fr.position.copy(V(0,10.5,14.6));arenaDecor.add(fr);
   const sc=new T3.Mesh(new T3.PlaneGeometry(9,3.9),new T3.MeshBasicMaterial({map:vbTex,toneMapped:false}));sc.position.copy(V(0,10.5,14.44));arenaDecor.add(sc);}
 // Deckenlichter
 {const gt=canvasTex(128,128,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,236,200,.55)');r.addColorStop(1,'rgba(255,220,160,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
@@ -380,7 +413,7 @@ function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.widt
       g.fillStyle='#ffc83d';g.fillRect(0,18,w,10);g.fillRect(0,h-130,w,8);g.fillStyle='#fff';g.font='900 64px Arial,sans-serif';g.textAlign='center';
       ln.forEach((l,j)=>g.fillText(l,w/2,120+j*76-(ln.length-2)*30));});
     const m=new T3.Mesh(new T3.PlaneGeometry(1.5,2.8),new T3.MeshStandardMaterial({map:t,alphaTest:.5,side:T3.DoubleSide,roughness:.8,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.25}));
-    const x=[-8.4,-6.2,6.2,8.4][i];m.position.copy(V(x,12.6,14.1));m.rotation.y=Math.PI;arenaDecor.add(m);});
+    const x=[-8.4,-6.2,6.2,8.4][i];m.position.copy(V(x,12.6,14.1));arenaDecor.add(m);});
   [[V(0,6.7,15.3),new T3.BoxGeometry(34,.7,.15),arenaDecor],[V(-20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36),arenaDecor],[V(20.6,6.7,-13),new T3.BoxGeometry(.15,.7,36),arenaDecor]].forEach(([p,g,group])=>{const m=new T3.Mesh(g,ledMat);m.position.copy(p);group.add(m);});}
 const beams=[];
 {const bt=canvasTex(8,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(255,240,210,.9)');gr.addColorStop(1,'rgba(255,240,210,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
@@ -406,9 +439,9 @@ function updHall(dt,rdt){
   if(hallDetail<2)flashT=0;
   flashes.forEach(q=>{if(q.sp.visible){q.t-=rdt;if(q.t<=0)q.sp.visible=false;}});
   showT=Math.max(0,showT-dt);const on=hallDetail*.25*Math.min(1,showT*1.5);
-  beams.forEach(b=>{b.m.material.opacity=.045+on*.11;b.m.material.color.setHSL(.11-on*.04*Math.sin(gclock*3+b.ph),.9,.5+.25*(1-on));
+  beams.forEach(b=>{b.m.visible=!SPORT||on>0;b.m.material.opacity=SPORT?on*.085:.045+on*.11;b.m.material.color.setHSL(.11-on*.04*Math.sin(gclock*3+b.ph),.9,.5+.25*(1-on));
     b.m.rotation.z=on*.35*Math.sin(gclock*2.4+b.ph);b.m.rotation.x=on*.25*Math.cos(gclock*2+b.ph);});
-  spots.forEach((s,i)=>s.intensity=.55+on*.5*(.5+.5*Math.sin(gclock*8+i*2)));}
+  spots.forEach((s,i)=>s.intensity=(SPORT?.18:.55)+on*.5*(.5+.5*Math.sin(gclock*8+i*2)));}
 // ================= Korb =================
 let cordNet=null;
 const NR=6,NS=20,netGeo=new T3.BufferGeometry();
@@ -428,7 +461,7 @@ function rimHit(){NET.rim=1;if(cordNet){
 function updNet(dt,t){const N=NET;
   if(cordNet){
     N.rim=Math.max(0,N.rim-dt*2.2);
-    rimG.rotation.set(Math.sin(t*46)*N.rim*.06,0,Math.cos(t*39)*N.rim*.04);
+    rimG.rotation.set(Math.sin(t*46)*N.rim*N.rim*.045,0,Math.cos(t*39)*N.rim*N.rim*.032);
     cordNet.update(dt);return;
   }
   if(dt>0){for(const[x,v,k,c]of[['st','stV',140,7],['bu','buV',170,9],['ox','oxV',90,5],['oz','ozV',90,5]]){N[v]+=(-k*N[x]-c*N[v])*dt;N[x]+=N[v]*dt;}
@@ -439,7 +472,7 @@ function updNet(dt,t){const N=NET;
     for(let i=0;i<=NS;i++){const a=i/NS*Math.PI*2+(r%2)*.0,w=N.wob*.025*f*Math.sin(a*3+t*16);
       p[k++]=Math.cos(a)*(rad+w)+ox;p[k++]=y;p[k++]=Math.sin(a)*(rad+w)+oz;}}
   netGeo.attributes.position.needsUpdate=true;netGeo.computeVertexNormals();
-  if(rimG){rimG.rotation.x=Math.sin(t*46)*N.rim*.06;rimG.rotation.z=Math.cos(t*39)*N.rim*.04;}}
+  if(rimG){rimG.rotation.x=Math.sin(t*46)*N.rim*N.rim*.045;rimG.rotation.z=Math.cos(t*39)*N.rim*N.rim*.032;}}
 const netTex=canvasTex(128,128,(g,w)=>{g.clearRect(0,0,w,w);g.strokeStyle='#fff';g.lineWidth=7;g.lineCap='round';
   g.beginPath();g.moveTo(0,0);g.lineTo(w,w);g.moveTo(w,0);g.lineTo(0,w);g.moveTo(-w/2,w/2);g.lineTo(w/2,w*1.5);g.moveTo(w/2,-w/2);g.lineTo(w*1.5,w/2);g.moveTo(w/2,w*1.5);g.lineTo(w*1.5,w/2);g.moveTo(-w/2,w/2);g.lineTo(w/2,-w/2);g.stroke();});
 netTex.wrapS=netTex.wrapT=T3.RepeatWrapping;

@@ -533,17 +533,44 @@ function poseGLB(p,dt){
   const layupClip=cl==='layup'||cl==='layupM';
   if(A!==c.la)c.layupStart=layupClip?r.arms.map(ar=>
     [ar.up,ar.lo,ar.hand].map(bone=>bone.quaternion.clone())):null;
-  if(A!==c.la){c.ab=0;c.la=A;if(cl){c.ac=(/pass|catch/.test(cl)&&s>.7)?cl+'U':cl;if(!has(c.ac))c.ac=cl;}}
-  if(cl){c.at=clamp(A.t/A.d,0,1);}
-  // Bei aktivem Clip das volle Gewicht bis zum Ende halten.
-  c.aw=cl?Math.min(1,(c.aw||0)+dt/.06):Math.max(0,(c.aw||0)-dt/.15);
-  const up=c.ac&&/U$/.test(c.ac),fa=up?0:c.aw,ua=up?Math.min(c.aw,.97):0;
+  if(A!==c.la){
+    c.ab=0;c.la=A;
+    if(cl){
+      const upper=/pass|catch/.test(cl)&&s>.7;
+      const next=upper&&has(cl+'U')?cl+'U':cl;
+      if(c.ac!==next){
+        c.outgoing=c.ac&&c.aw>0?{name:c.ac,at:c.at,weight:smooth(c.aw)}:null;
+        c.aw=0;c.ac=next;
+      }
+    }
+  }
+  if(cl)c.at=clamp(A.t/A.d,0,1);
+  // Block und Ballannahme behalten ihr kurzes Fenster für Landung und Fußwechsel.
+  const contact=/block|catch/.test(c.ac);
+  c.aw=cl?Math.min(1,(c.aw||0)+dt/(contact?.06:.09)):Math.max(0,(c.aw||0)-dt/(contact?.15:.18));
+  const actionWeight=contact?c.aw:smooth(c.aw),up=c.ac&&/U$/.test(c.ac);
+  const leaving=c.outgoing;
+  const prior=leaving?leaving.weight*(1-actionWeight):0;
+  const priorUpper=leaving&&/U$/.test(leaving.name);
+  const fa=(up?0:actionWeight)+(priorUpper?0:prior);
+  const upperWeight=(up?actionWeight:0)+(priorUpper?prior:0);
+  const ua=Math.min(.97,upperWeight);
+  const upperScale=upperWeight?ua/(upperWeight*(1-ua)):0;
+  if(c.aw===1||!cl)c.outgoing=null;
   const db=((p.drib||0)/Math.PI)%3;   // Ball oben bei ganzen Zahlen; der Clip enthält drei Dribblings
   // jump: feste Luftpose aus der Mitte des Clips (die Sprunghöhe kommt aus actJY), keine Schleife unabhängig vom Sprung
   for(const n in tw){const an=r.A[n];if(!an)continue;an.setEffectiveWeight(c['w_'+n]/Math.max(sum,.001)*(1-fa));const D=an.getClip().duration;
     if(n==='slide'||n==='slideM'){an.time=(n==='slide'?phase:1-phase)*D;continue;}
     an.time=n==='jump'?.42*D:n==='idle'||n==='ready'||n==='crouch'?(c.it+c.off)%D:CHEER_CLIPS.includes(n)?c.dt2%D:/dribble/.test(n)?db*D/3:r.ph*D;}
-  for(const n of ACT_ALL){const an=r.A[n];if(!an)continue;const on=n===c.ac&&c.aw>0;an.setEffectiveWeight(on?(up?ua/(1-ua):fa):0);if(on)an.time=(c.at||0)*an.getClip().duration;}
+  for(const n of ACT_ALL){
+    const an=r.A[n];if(!an)continue;
+    const active=n===c.ac;
+    let weight=active?actionWeight:n===leaving?.name?prior:0;
+    // Oberkörper-Clips werden zusätzlich zur normalisierten Ganzkörperpose gemischt.
+    if(/U$/.test(n))weight*=upperScale;
+    an.setEffectiveWeight(weight);
+    if(weight)an.time=((active?c.at:leaving.at)||0)*an.getClip().duration;
+  }
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
     c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
   // Der Mixer schreibt einen Knochen nur neu, wenn sich der gemischte Clip-Wert geändert hat. Halten Aktions-Clips
@@ -647,10 +674,12 @@ function poseGLB(p,dt){
 // im Entscheidungsmoment zusätzlich eine Welle nach außen. Dazu das Schild „DU“ über dem Kopf (#meTag, posMe).
 const ring=new T3.Group();ring.position.y=.012;scene.add(ring);
 const ringM=(r0,r1,col,op,ro)=>{const m=new T3.Mesh(new T3.RingGeometry(r0,r1,56).rotateX(-Math.PI/2),new T3.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.renderOrder=ro;ring.add(m);return m;};
-const ringEdge=ringM(.45,.73,0x000000,.32,2),ringIn=ringM(.5,.68,0xffd23d,1,3),ringWave=ringM(.6,.68,0xffd23d,0,3);ringWave.position.y=.002;
+const ringEdge=ringM(.45,.73,0x0d1528,.42,2),ringIn=ringM(.52,.67,0xffc83d,1,3),ringWave=ringM(.63,.67,0xffc83d,0,3);ringWave.position.y=.002;
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;const dec=G.phase==='decide';
-  ringIn.material.opacity=dec?.8+.2*Math.sin(clock*8):1;
-  const w=dec?(clock*.9)%1:1;ringWave.scale.setScalar(1+w*.9);ringWave.material.opacity=dec?.75*(1-w):0;}
+  const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):0;
+  ringIn.material.opacity=dec?.84+.16*Math.cos(elapsed*6.28):1;
+  const w=elapsed%1;ringWave.scale.setScalar(1+.55*smooth(w));
+  ringWave.visible=dec;ringWave.material.opacity=dec?.62*(1-w)*(1-w):0;}
 const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;
