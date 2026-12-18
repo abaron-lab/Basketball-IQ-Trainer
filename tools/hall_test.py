@@ -71,7 +71,7 @@ def capture(browser, url, three, out, width, height, detail=False):
     route_assets(page, three)
     page.goto(f'{url}?halle=vergleich&fx=1')
     page.wait_for_function('__glb() && __cordNet() && FX.on && clubHall')
-    assert page.evaluate("COMIC && rimHeight() === 2.6")
+    assert page.evaluate("STIL && !COMIC && rimHeight() === 2.6")
     page.locator('#kickBefore').click()
     advance_to(page, "G.phase==='decide'")
     assert page.evaluate("G.sc.seed===4173 && G.sc.variant==='kickL' && G.sc.ans==='pass:LW'")

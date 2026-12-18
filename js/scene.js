@@ -94,7 +94,20 @@ function courtTexture(featured=false){
   g.translate(X(-8.5),Y(-6));g.rotate(-Math.PI/2);g.fillText('BASKETBALL IQ TRAINER',0,0);g.restore();
   g.save();g.font=`900 ${.55*PPM}px Arial,sans-serif`;g.fillStyle='rgba(255,255,255,.75)';
   g.translate(X(8.5),Y(-6));g.rotate(Math.PI/2);g.fillText('BASKETBALL IQ TRAINER',0,0);g.restore();
-  const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+  const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  if(featured&&typeof Image!=='undefined'){
+    const crest=new Image();
+    crest.onload=()=>{
+      const cx=X(0),cy=Y(-12.425),cr=1.8*PPM;
+      g.save();g.beginPath();g.arc(cx,cy,cr,0,Math.PI*2);g.clip();
+      g.drawImage(crest,cx-cr,cy-cr,cr*2,cr*2);
+      g.restore();
+      g.strokeStyle='#fff';g.lineWidth=.05*PPM;g.beginPath();g.arc(cx,cy,cr,0,Math.PI*2);g.stroke();
+      t.needsUpdate=true;
+    };
+    crest.src='assets/textures/court_center.webp';
+  }
+  return t;
 }
 const trainingFloor=courtTexture(true);
 let comparisonFloor;
