@@ -1,0 +1,9 @@
+node_modules/
+.tmp/
+*.tmp.png
+
+# Local promotional renders
+02_captures/*.png
+02_captures/*.mp4
+02_captures/*.mov
+02_captures/capture_meta.json
