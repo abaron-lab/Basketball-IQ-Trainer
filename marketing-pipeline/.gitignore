@@ -7,3 +7,7 @@ node_modules/
 02_captures/*.mp4
 02_captures/*.mov
 02_captures/capture_meta.json
+03_keyframes/*.png
+04_clips/*.mp4
+05_output/*.mp4
+05_output/_tmp/
