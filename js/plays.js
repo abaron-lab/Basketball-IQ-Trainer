@@ -335,7 +335,7 @@ function buildCDive(v,T,L,M){
       if(choice==='shot'){goTo(H,[[.5,s*3.6,.2]]);goTo(PG,[[.2,PG.x,PG.z]]);later(.15,()=>passOk(OW,finish));later(.4,()=>goTo(dO,[[1.2,lerp(dO.x,OW.x,.7),lerp(dO.z,OW.z,.7)]]));}
       else{goTo(H,[[.6,s*1.0,-1.0]],true);goTo(dH,[[.5,s*.9,-1.7]]);later(.15,()=>blocked(PG,dO,finish,'Zu eng!'));}};
     return{ans:'shot',helper:null,fake,why:`Geholfen hat der Verteidiger vom ${sideAdj(-s)} Flügel, nicht deiner. Dein Verteidiger ist bei dir geblieben. Bleibst du draußen, ist die Zone frei, und der Aufbau kann zum freien Flügel passen.`,
-      outcome:outW,ballAt:'PG',camFix:{x:s*1.8,z:-6.6,dx:-s*.05/dir,dz:1/dir},
+      outcome:outW,ballAt:'PG',shotDir:'stay',camFix:{x:s*1.8,z:-6.6,dx:-s*.05/dir,dz:1/dir},
       labels:{drive:['⤓','Zum Korb laufen'],shot:['✋','Platz lassen']},prompt:'Dein Aufbauspieler zieht zum Korb. Was machst du?',
       rule:'Schau auf deinen eigenen Verteidiger! Bleibt er bei dir, lass die Zone frei, auch wenn ein anderer aushilft.',
       notes:{drive:'Geholfen hat ein anderer Verteidiger, deiner ist bei dir geblieben. Als du zum Korb gelaufen bist, kam er mit, und in der Zone war es zu eng.'}};}
@@ -348,7 +348,7 @@ function buildCDive(v,T,L,M){
     else{if(ok)layup(PG,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);});
       else blocked(PG,dH,finish,'Geblockt!');}};
   const dir=Math.hypot(.05,1);
-  return{ans,helper:null,fake,why,outcome,ballAt:'PG',camFix:{x:s*1.8,z:-6.6,dx:-s*.05/dir,dz:1/dir},
+  return{ans,helper:null,fake,why,outcome,ballAt:'PG',shotDir:'stay',camFix:{x:s*1.8,z:-6.6,dx:-s*.05/dir,dz:1/dir},
     labels:{drive:['⤓','Zum Korb laufen'],shot:['✋','Platz lassen']},prompt:'Dein Aufbauspieler zieht zum Korb. Was machst du?',
     rule:v==='help'?'Hilft dein Verteidiger aus, lauf zum Korb und zeig die Hände!':'Bleibt dein Verteidiger bei dir, lass dem Ballführer die Zone frei.',
     notes:{drive:'Dein Verteidiger ist mitgelaufen. Jetzt standen zwei Spieler mehr in der Zone, und dein Aufbau kam nicht durch.',shot:'Dein Verteidiger hat dich allein gelassen. Wärst du zum Korb gelaufen, hättest du den Ball bekommen.'}};
@@ -578,7 +578,7 @@ function buildRimRun(v,T,L,M){
       if(ok)later(.3,()=>passOk(H,finish));
       else{goTo(dH,[[.6,s*1.1,-4.6]]);later(.35,()=>passTo(H,()=>{dH.armsUp=1.2;act(dH,'block',.8);shootFrom(H,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}));}}};
   const dir=1;
-  return{ans:v==='run'?'drive':'shot',helper:null,fake:false,outcome,ballAt:'PG',
+  return{ans:v==='run'?'drive':'shot',helper:null,fake:false,outcome,ballAt:'PG',shotDir:'stay',
     labels:{drive:['⤓','Zum Korb sprinten'],shot:['✋','Hinten bleiben']},prompt:'Schnellangriff! Wohin läufst du?',
     why:v==='run'?'Dein Verteidiger war hinter dir. Sprinte zum Korb, zeig die Hände, und der Aufbau passt dir den Ball in den Lauf!'
       :'Dein Verteidiger war schon vor dir in der Zone. Wärst du hineingelaufen, hätte er auf dich gewartet. Also hinten bleiben: An der Freiwurflinie warst du frei.',

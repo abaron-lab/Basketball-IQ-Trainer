@@ -166,8 +166,9 @@ function computeFit(){
   // buildButtons() hat Tasten und Fragetext dieser Runde schon gesetzt. Die Taste „Stehen bleiben“ (Abwehr) kommt
   // erst im Entscheidungsmoment dazu: Platz dafür vorab freihalten, wenn eine Position auf dem eigenen Platz liegt.
   const ctrl=$('bottom'),hp=G.sc?.spots&&Hd?.path?.[Hd.path.length-1];
-  const stand=hp&&!standOptions.childElementCount&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3)?52:0;
-  const ch=ctrl.classList.contains('hidden')?170:ctrl.offsetHeight+stand;
+  const needStand=(hp&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3))||(G.sc&&isStayShot(G.sc));
+  const stand=needStand&&!standOptions.childElementCount?52:0;
+  const ch=ctrl.classList.contains('hidden')?48:Math.max(ctrl.offsetHeight,26)+stand;
   const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
@@ -184,7 +185,7 @@ function computeFit(){
     CP.back=Math.max(CP.back,sc.rear+4.8);
     CP.h=Math.max(CP.h,Math.min(5.6,3+sc.rear*.4));
   }
-  const v=new T3.Vector3(),zw=sc.rear>1.2?1:lerp(1,1/.93,t);
+  const v=new T3.Vector3(),zw=sc.rear>1.2?1:lerp(1,1/.96,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
@@ -273,7 +274,7 @@ function startRound(){hush();
   const[p,v]=G.bag[G.round-1];G.sc=buildScenario(kickComparison?4173:(Math.random()*1e9)|0,p,v);
   // Zweite Entscheidung (js/follow.js): nur auf Mittel und Profi, und nur in einem Teil der Runden
   {const c=window.__chain??FOLLOW_P[G.level-1];G.sc.chainWanted=!kickComparison&&G.level>=2&&Math.random()<c;}
-  beginApproach();showBanner(PLAYS[p].name,PLAYS[p].desc);
+  beginApproach();showBanner(PLAYS[p].name,(G.sc.def?'Abwehr · ':'Angriff · ')+(PLAYS[p].desc||''));
 }
 function beginApproach(){
   if(!guide){approachSteps=[];outcomeSteps=[];}
@@ -314,7 +315,7 @@ function startDecide(){markFollow=null;
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
   if(G.match&&!guide)matchHint();
   if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
-    if(a.startsWith('pass:')){const t=document.querySelector(`.tag[data-r="${a.slice(5)}"]`);t&&t.classList.add('hint');}
+    const t=document.querySelector(`.tag[data-c="${a}"], .standOption[data-c="${a}"]`);t&&t.classList.add('hint');
   }
 }
 // Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.

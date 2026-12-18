@@ -670,16 +670,26 @@ function poseGLB(p,dt){
   const sad=A&&A.k==='sad'?1:0;c.sad=lerp(c.sad||0,sad,k);
   if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.35*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.45*c.sad).clone());}
 }
-// Markierung des eigenen Spielers: gelber Ring mit dunklem Rand (auch auf hellem Parkett gut sichtbar),
-// im Entscheidungsmoment zusätzlich eine Welle nach außen. Dazu das Schild „DU“ über dem Kopf (#meTag, posMe).
+// Markierung des eigenen Spielers: kontrastreicher Navy-Außenring + leuchtend goldener Kern + Rollen-Akzent
+// (Blau im Angriff, Korallrot in der Abwehr), mit deutlichem Lock-on-Puls am Anlaufstart und im Entscheidungsmoment.
 const ring=new T3.Group();ring.position.y=.012;scene.add(ring);
-const ringM=(r0,r1,col,op,ro)=>{const m=new T3.Mesh(new T3.RingGeometry(r0,r1,56).rotateX(-Math.PI/2),new T3.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));m.renderOrder=ro;ring.add(m);return m;};
-const ringEdge=ringM(.45,.73,0x0d1528,.42,2),ringIn=ringM(.52,.67,0xffc83d,1,3),ringWave=ringM(.63,.67,0xffc83d,0,3);ringWave.position.y=.002;
-function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;const dec=G.phase==='decide';
-  const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):0;
-  ringIn.material.opacity=dec?.84+.16*Math.cos(elapsed*6.28):1;
-  const w=elapsed%1;ringWave.scale.setScalar(1+.55*smooth(w));
-  ringWave.visible=dec;ringWave.material.opacity=dec?.62*(1-w)*(1-w):0;}
+const ringM=(r0,r1,col,op,ro)=>{const m=new T3.Mesh(new T3.RingGeometry(r0,r1,56).rotateX(-Math.PI/2),new T3.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,toneMapped:false}));m.renderOrder=ro;ring.add(m);return m;};
+const ringFill=new T3.Mesh(new T3.CircleGeometry(.51,48).rotateX(-Math.PI/2),new T3.MeshBasicMaterial({color:0xffd43b,transparent:true,opacity:.22,depthWrite:false,toneMapped:false}));
+ringFill.renderOrder=1;ring.add(ringFill);
+const ringEdge=ringM(.43,.78,0x0b1428,.86,2),ringIn=ringM(.51,.67,0xffd43b,1,3),ringRole=ringM(.67,.74,0x3b82f6,.92,3),ringWave=ringM(.66,.76,0xffd43b,0,4);
+ringRole.position.y=.001;ringWave.position.y=.002;
+function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
+  const def=!!G.sc?.def,dec=G.phase==='decide',intro=G.phase==='approach'&&G.t<1.6;
+  const accent=def?0xff4d4f:0x3b82f6;
+  ringRole.material.color.setHex(accent);
+  ringFill.material.color.setHex(def?0xff5a5f:0xffd43b);
+  ringFill.material.opacity=dec?.26:.18;
+  const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):intro?G.t*1.25:0;
+  ringIn.material.opacity=dec?.86+.14*Math.cos(elapsed*6.28):1;
+  const w=elapsed%1,active=dec||intro;
+  ringWave.material.color.setHex(intro?accent:0xffd43b);
+  ringWave.scale.setScalar(1+(intro?.95:.62)*smooth(w));
+  ringWave.visible=active;ringWave.material.opacity=active?(intro?.82:.70)*(1-w)*(1-w):0;}
 const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;

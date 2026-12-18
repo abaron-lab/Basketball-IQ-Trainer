@@ -207,7 +207,10 @@ function frameScenario(info,T,seed,play,variant,owner){
       for(const side of [-.65,.65])fitPts.push([e.x+side*dir.z,1,e.z-side*dir.x]);
     }
   });
-  {const e=end(Hd);fitPts.push([e.x-dir.x*.5,0,e.z-dir.z*.5]);}
+  {const e=end(Hd),rx=dir.z,rz=-dir.x;
+    fitPts.push([e.x-dir.x*.6,0,e.z-dir.z*.6],[e.x+rx*.95,0,e.z+rz*.95],[e.x-rx*.95,0,e.z-rz*.95]);}
+  if(info.driveTo)fitPts.push([info.driveTo.x,0,info.driveTo.z],[info.driveTo.x,.9,info.driveTo.z]);
+  if(info.shotTo)fitPts.push([info.shotTo.x,0,info.shotTo.z],[info.shotTo.x,.9,info.shotTo.z]);
   if(info.spots){
     info.spots.forEach(p=>fitPts.push([p.x,0,p.z],[p.x,1.2,p.z]));
     const opponent=role('M');

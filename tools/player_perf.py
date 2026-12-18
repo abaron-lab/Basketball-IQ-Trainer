@@ -68,7 +68,7 @@ def measure(browser,url,possession=False):
             page.evaluate("window.__bag=[['top','sag']];G.noLimit=true;G.rounds=1")
             page.click('#startBtn')
             page.wait_for_function("__G.phase==='decide'")
-            page.click('#bottom [data-c="shot"]')
+            page.click('#tags [data-c="shot"], #bottom [data-c="shot"]')
         page.wait_for_function("__G.phase==='feedback'",timeout=90000)
         data=page.evaluate("""()=>({gpuRatio:renderer.getPixelRatio(),loadMs:readyMs,
           heapBytes:performance.memory?.usedJSHeapSize,webgl:{...renderer.info.memory},frames:framesByPhase})""")

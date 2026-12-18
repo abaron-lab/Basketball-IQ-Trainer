@@ -73,8 +73,9 @@
 <div id="gameTop">
   <div id="hud" class="hidden">
     <div id="hudStats">
+      <div class="pill rolePill off" id="hRole"></div>
       <div class="pill" id="hRound">4:4 · 1/10</div>
-      <div class="pill" id="hPoints">Punkte <b id="hScore">0</b></div>
+      <div class="pill" id="hPoints"><span class="plbl">Punkte </span><b id="hScore">0</b></div>
       <div class="pill" id="hStreak"><svg class="i fill"><use href="#i-flame"/></svg> 0</div>
     </div>
     <button type="button" class="pill hidden" id="kickSwitch"></button>
@@ -97,7 +98,7 @@
   <button id="guideSkip">Überspringen</button>
 </div>
 <div id="bottom" class="hidden">
-  <div id="prompt"><div class="a">Was machst du?</div><div class="b" id="promptB">Tippe auf einen Mitspieler, um zu passen</div></div>
+  <div id="prompt"><div class="roleChip" id="promptRole"></div><div class="a">Was machst du?</div><div class="b" id="promptB">Tippe auf einen Mitspieler, um zu passen</div></div>
   <div id="timer"><div id="timerFill"></div></div>
   <div id="controls">
     <div id="actRow">
