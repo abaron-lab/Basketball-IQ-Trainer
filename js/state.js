@@ -489,6 +489,11 @@ function advanceShotFlight(f,dt){
       // Fest terminierter Rebound im Anlauf beginnt am ersten Stahlkontakt.
       if(f.make===undefined){ball.fl=null;f.end?.();return;}
     }
+    if(f.make===false&&s.hits>0&&!s.inside&&Math.hypot(s.x,s.z)>.45&&s.time>f.d+.6){
+      ball.fl=null;
+      ball.free={vx:s.vx,vy:s.vy,vz:s.vz,inNet:false,afterScore:()=>finishShot(f),flight:f};
+      return;
+    }
     if(f.make!==undefined&&s.time>=(f.firstHit??f.d)+1.5){releaseShot(f);return;}
     if(f.make!==undefined&&!s.guided&&((s.inside&&f.make===false)||
         (result==='miss'&&f.make)||s.time>f.d+.85)){

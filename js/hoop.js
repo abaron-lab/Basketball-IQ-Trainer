@@ -125,9 +125,15 @@ function chooseShot(f,make,bank){
 function guideShot(s,make){
   const radius=Math.hypot(s.x,s.z),target=make?0:.46;
   const safe=make?radius<.045:radius>.405;
+  if(!make&&radius>=target){
+    // Bereits außerhalb des Rings: natürliche Abprall-Geschwindigkeit beibehalten, nie zum Ring zurückreißen.
+    s.vy=Math.min(-.9,s.vy);
+    return;
+  }
   if(s.y>.19||safe){
     const dx=(radius?s.x/radius:0)*target-s.x,dz=(radius?s.z/radius:1)*target-s.z;
-    s.vx=dx*15;s.vz=dz*15;
+    const len=Math.hypot(dx,dz),spd=Math.min(3.5,len*15);
+    s.vx=len?dx/len*spd:0;s.vz=len?dz/len*spd:0;
   }else{s.vx=0;s.vz=0;}
   s.vy=safe?Math.min(-.9,s.vy):Math.max(.4,(.25-s.y)*12);
 }
@@ -311,6 +317,8 @@ class CordNet {
         // Der Druck am Seil bestimmt die Dämpfung auch beim schrägen Einwurf.
         const lateral=Math.exp(-Math.min(load,.16)*8);
         f.vx*=lateral;f.vz*=lateral;
+        const hspd=Math.hypot(f.vx,f.vz);
+        if(hspd>6.5){const sc=6.5/hspd;f.vx*=sc;f.vz*=sc;}
         if(f.entry){
           const flight=f.entry,s=flight.motion;
           if(ball.y>rimHeight()&&f.vy>0){

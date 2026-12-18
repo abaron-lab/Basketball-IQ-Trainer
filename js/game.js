@@ -394,12 +394,7 @@ function score(after,legacy=!cordNet){
 function finishPlan(sc,S,ok,layup=false){
   if(guide?.sameChoice&&guide.original.sc.finishPlan)return guide.original.sc.finishPlan;
   const random=mulberry((sc.fseed??sc.seed)^(layup?0x31a62:0x7421a5));
-  const D=nearestDef(S.x,S.z);
-  const space=D?Math.hypot(D.x-S.x,D.z-S.z):3;
-  const pressure=clamp((2.3-space)/1.6,0,1);
-  const distance=Math.hypot(S.x,S.z);
-  const chance=layup?.89-.22*pressure:clamp(.85-.045*distance-.32*pressure,.14,.8);
-  const make=ok&&random()<chance;
+  const make=!!ok;
   const bank=layup?random()<.72:make&&random()<.32;
   return {make,bank,layup,bounceX:random()*5-2.5,spread:(random()-.5)*.28};
 }

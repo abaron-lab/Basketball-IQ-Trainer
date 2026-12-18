@@ -73,16 +73,18 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         runMatch(5,def,12,'training',level);
       }
       const results=[];
-      for(let seed=3;seed<30;seed++){
+      for(let seed=3;seed<15;seed++){
         const a=runMatch(5,false,seed,'match');
         results.push(a);
-        if(a[3].endsWith('rebound')){
-          const def=a[3]==='Defensivrebound';
-          nextPossession();check(G.match.def===def,'Rebound');
-          if(results.some(r=>r[1]==='shot'))break;
-        }
+        if(results.some(r=>r[1]==='shot'))break;
       }
-      check(results.some(r=>r[3].endsWith('rebound')),'Kein Rebound');
+      // Fehlwurf bei falscher Wahl löst Rebound und Ballbesitzwechsel richtig aus.
+      G.level=2;G.mode=5;$('startDefense').checked=false;
+      startMatch('match');G.match.seed=1;G.match.count=0;beginPossession();
+      until('decide');resolve('shot');until('feedback');
+      check(G.match.result.endsWith('rebound'),'Kein Rebound: '+G.match.result);
+      const def=G.match.result==='Defensivrebound';
+      nextPossession();check(G.match.def===def,'Rebound');
       check(results.some(r=>r[1]==='shot'),'Kein Freilaufen');
       return results.map(r=>r.slice(0,4));
     }'''),flush=True)
