@@ -1,12 +1,116 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs>
-<radialGradient id="bg" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#1d3270"/><stop offset="1" stop-color="#060914"/></radialGradient>
-<radialGradient id="b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb066"/><stop offset=".6" stop-color="#f26b1d"/><stop offset="1" stop-color="#b8430a"/></radialGradient>
-</defs>
-<rect width="512" height="512" fill="url(#bg)"/>
-<g transform="translate(256 236)">
-<circle r="150" fill="url(#b)"/>
-<g fill="none" stroke="#3a1504" stroke-width="13" stroke-linecap="round"><path d="M-150 0h300M0-150v300"/><path d="M-104-108c46 41 46 175 0 216M104-108c-46 41-46 175 0 216"/></g>
-</g>
-<g transform="translate(256 418)"><rect x="-74" y="-40" width="148" height="80" rx="24" fill="#ffc83d"/><text y="25" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="68" fill="#1d1500">IQ</text></g>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="44%" r="68%">
+      <stop offset="0%" stop-color="#1E3878"/>
+      <stop offset="55%" stop-color="#101C3A"/>
+      <stop offset="100%" stop-color="#090F20"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="48%" r="44%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.42"/>
+      <stop offset="58%" stop-color="#145E68" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0D1528" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ballGrad" cx="34%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FFC278"/>
+      <stop offset="28%" stop-color="#FF893B"/>
+      <stop offset="68%" stop-color="#F2621A"/>
+      <stop offset="100%" stop-color="#A83708"/>
+    </radialGradient>
+    <radialGradient id="ballRim" cx="68%" cy="76%" r="60%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#FFC83D" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#0D1528" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="25%" y1="12%" x2="65%" y2="62%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#FFE4BD" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ringBlue" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.15"/>
+      <stop offset="42%" stop-color="#38BDF8"/>
+      <stop offset="78%" stop-color="#FFC83D"/>
+      <stop offset="100%" stop-color="#FFF2A6"/>
+    </linearGradient>
+    <linearGradient id="ringGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2A6"/>
+      <stop offset="45%" stop-color="#FFC83D"/>
+      <stop offset="100%" stop-color="#FF7A2F" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#FFE57F"/>
+      <stop offset="100%" stop-color="#FFC83D"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#040814" flood-opacity="0.65"/>
+    </filter>
+    <clipPath id="ballClip">
+      <circle cx="256" cy="256" r="134"/>
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed deep sport-navy background (maskable-safe) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="228" fill="url(#aura)"/>
+
+  <!-- Subtle court geometry arcs in background -->
+  <g fill="none" stroke="#3B82F6" stroke-opacity="0.18" stroke-width="5">
+    <circle cx="256" cy="256" r="196"/>
+    <circle cx="256" cy="256" r="172" stroke-dasharray="14 14" stroke="#FFC83D" stroke-opacity="0.22"/>
+  </g>
+
+  <!-- Back half of dynamic orbital energy ring -->
+  <path d="M 102 318 C 68 258, 122 152, 240 112 C 338 78, 424 112, 412 184"
+        fill="none" stroke="url(#ringBlue)" stroke-width="14" stroke-linecap="round" opacity="0.72" filter="url(#glow)"/>
+
+  <!-- Hero stylized 3D basketball -->
+  <g filter="url(#softShadow)">
+    <circle cx="256" cy="256" r="134" fill="url(#ballGrad)"/>
+    <circle cx="256" cy="256" r="134" fill="url(#ballRim)"/>
+
+    <!-- Crisp sculpted basketball seams clipped cleanly -->
+    <g clip-path="url(#ballClip)" fill="none" stroke-linecap="round">
+      <!-- Subtle warm bevel highlight under seams -->
+      <g stroke="#FFB067" stroke-opacity="0.32" stroke-width="13" transform="translate(2 3)">
+        <path d="M 118 272 C 194 246, 316 242, 396 266"/>
+        <path d="M 244 116 C 254 198, 258 312, 268 396"/>
+        <path d="M 152 152 C 204 202, 208 310, 154 362"/>
+        <path d="M 358 148 C 306 202, 304 308, 360 360"/>
+      </g>
+      <!-- Deep sport-navy primary seams -->
+      <g stroke="#18223D" stroke-width="11.5">
+        <path d="M 118 272 C 194 246, 316 242, 396 266"/>
+        <path d="M 244 116 C 254 198, 258 312, 268 396"/>
+        <path d="M 152 152 C 204 202, 208 310, 154 362"/>
+        <path d="M 358 148 C 306 202, 304 308, 360 360"/>
+      </g>
+      <!-- Top-left specular sports gloss -->
+      <ellipse cx="212" cy="188" rx="74" ry="44" transform="rotate(-28 212 188)" fill="url(#gloss)"/>
+    </g>
+
+    <!-- Crisp rim highlight ring -->
+    <circle cx="256" cy="256" r="133" fill="none" stroke="#FFE2B8" stroke-opacity="0.35" stroke-width="3"/>
+  </g>
+
+  <!-- Front sweeping orbital court-vision swoosh -->
+  <path d="M 102 318 C 138 386, 266 392, 366 322 C 414 288, 430 226, 412 184"
+        fill="none" stroke="url(#ringGold)" stroke-width="18" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M 114 328 C 156 382, 272 384, 362 320 C 402 292, 418 242, 410 198"
+        fill="none" stroke="#FFF9D6" stroke-width="5.5" stroke-linecap="round" opacity="0.92"/>
+
+  <!-- Electric IQ Vision Spark (4-point crisp star + satellite sparks) -->
+  <g filter="url(#glow)">
+    <path d="M 378 106 C 383 136, 390 144, 420 148 C 390 153, 383 160, 378 190 C 373 160, 366 153, 336 148 C 366 144, 373 136, 378 106 Z"
+          fill="url(#sparkGrad)"/>
+    <circle cx="378" cy="148" r="7" fill="#FFFFFF"/>
+    <path d="M 134 152 C 136 164, 140 168, 152 170 C 140 172, 136 176, 134 188 C 132 176, 128 172, 116 170 C 128 168, 132 164, 134 152 Z"
+          fill="#7DD3FC"/>
+    <circle cx="408" cy="204" r="5" fill="#FFE57F"/>
+    <circle cx="152" cy="126" r="4" fill="#38BDF8"/>
+  </g>
 </svg>
