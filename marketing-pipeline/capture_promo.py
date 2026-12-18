@@ -343,6 +343,9 @@ def capture_overlay(context, base, out, ffmpeg):
     try:
         page.goto(f"{base}/marketing-pipeline/ui-overlay/index.html"
                   "?manual=1&correct=1&passLabel=Fl%C3%BCgel%20links&passNum=3")
+        # The overlay is authored in 1080×1920 CSS pixels. Fit that design into
+        # the 540×960 CSS viewport while retaining the full 2× raster resolution.
+        page.add_style_tag(content="html { width: 100%; height: 100%; } body { zoom: .5; }")
         page.evaluate("document.fonts.ready")
         frames = round(page.evaluate("window.OVERLAY_DURATION") * FPS)
         with encoder(ffmpeg, out / "ui_buttons_overlay.mov", FPS) as write:
@@ -355,7 +358,8 @@ def capture_overlay(context, base, out, ffmpeg):
     return frames
 
 
-def verify(ffprobe, out, clips):
+def verify(ffmpeg, out, clips):
+    ffprobe = ffmpeg.with_name("ffprobe")
     for name in ("03_app_3d_start.png", "03_app_3d_clean.png",
                  "03_app_3d_with_ui.png", "04_taktikboard.png", *clips):
         result = subprocess.check_output([
@@ -374,6 +378,14 @@ def verify(ffprobe, out, clips):
                 stream["avg_frame_rate"] != f"{fps}/1" or int(stream["nb_read_frames"]) != frames
                 or abs(float(stream["duration"]) - frames / fps) > 0.001):
                 raise RuntimeError(f"{name}: video verification failed: {stream}")
+            if expected_codec == "prores":
+                matte = subprocess.check_output([
+                    str(ffmpeg), "-v", "error", "-ss", "1.8", "-i", str(out / name),
+                    "-frames:v", "1", "-vf", "alphaextract,format=gray",
+                    "-threads", "1", "-f", "rawvideo", "pipe:1",
+                ])
+                if stream["profile"] != "4444" or not matte or min(matte) != 0 or max(matte) != 255:
+                    raise RuntimeError(f"{name}: expected ProRes 4444 with visible foreground and transparent background")
             clips[name] = dict(fps=fps, frames=frames, duration_seconds=float(stream["duration"]),
                                width=SIZE[0], height=SIZE[1], codec=expected_codec,
                                pixel_format=stream["pix_fmt"])
@@ -423,7 +435,7 @@ def main():
              "clip_3d_outcome.mp4": (FPS, outcome),
              "clip_menu_tour.mp4": (menu_fps, menu),
              "ui_buttons_overlay.mov": (FPS, overlay)}
-    verify(args.ffmpeg.with_name("ffprobe"), args.out, clips)
+    verify(args.ffmpeg, args.out, clips)
     meta = dict(seed=seed, play=PLAY, variant=VARIANT, mode=MODE, level=LEVEL,
                 venue="arena", look="stil", answer="pass:LW",
                 rendering=gpu, shot=shot, clips=clips)
