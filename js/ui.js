@@ -593,9 +593,13 @@ selGroup('pos','v',v=>{G.pos=v;store.set('pgt_pos',v);renderPlayChips();demo();}
 {showAge(PROFILE.age);
  const p=store.get('pgt_pos');if(p&&POS[p])G.pos=p;markSel('pos','v',G.pos);renderPlayChips();}
 const venueSelect=$('venue');
-venueSelect.value=venue;
+// Spielort: sichtbar sind zwei Tasten (#venueSeg), das Auswahlfeld #venue bleibt die Quelle (Tests setzen value + change)
+function venueSeg(){document.querySelectorAll('#venueSeg .vbtn').forEach(b=>{const on=b.dataset.venue===venueSelect.value;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on));});}
+document.querySelectorAll('#venueSeg .vbtn').forEach(b=>b.onclick=()=>{if(venueSelect.value===b.dataset.venue)return;venueSelect.value=b.dataset.venue;venueSelect.dispatchEvent(new Event('change'));});
+venueSelect.value=venue;venueSeg();
 if(venue==='club')loadClubHall();
 venueSelect.onchange=()=>{
+  venueSeg();
   venue=venueSelect.value;
   store.set('pgt_venue',venue);
   venueStatus('');

@@ -139,12 +139,17 @@
         <button class="lvb" data-v="center"><i class="pico" data-pos="center"></i><b>Center</b><span>Spiel am Korb</span></button>
         <button class="lvb" data-v="def"><i class="pico" data-pos="def"></i><b>Abwehr</b><span>Mann-Mann</span></button>
       </div>
-      <label class="tog venue-choice" for="venue"><span>Spielort</span>
-        <select id="venue" aria-describedby="venueStatus">
+      <div class="venue-choice">
+        <label for="venue" class="vlbl">Spielort</label>
+        <div class="vseg" id="venueSeg">
+          <button type="button" class="vbtn" data-venue="arena" aria-pressed="true"><svg class="i"><use href="#i-trophy"/></svg>Arena</button>
+          <button type="button" class="vbtn" data-venue="club" aria-pressed="false"><svg class="i"><use href="#i-home"/></svg>Vereinshalle</button>
+        </div>
+        <select id="venue" class="vsel" tabindex="-1" aria-describedby="venueStatus">
           <option value="arena">Arena</option>
           <option value="club">Vereinshalle</option>
         </select>
-      </label>
+      </div>
       <p class="hidden" id="venueStatus" role="status"></p>
       </div><div class="mcol">
       <div class="sec-t">Altersklasse</div>
@@ -165,8 +170,10 @@
       </div></div>
     </div>
     <div class="foot mfoot">
+      <div class="mcta">
       <button class="btn big" id="startBtn"><svg class="i fill"><use href="#i-play"/></svg>SPIELEN</button>
-      <button type="button" class="btn sec" id="matchOpen">Ballbesitz &amp; Match</button>
+      <button type="button" class="btn sec" id="matchOpen"><svg class="i"><use href="#i-clock"/></svg><span>Ballbesitz <small>&amp; Match</small></span></button>
+      </div>
       <div class="best" id="bestTxt"></div>
       <div class="ihint hidden" id="installHint" role="note">
         <svg class="i ihi" aria-hidden="true"><use href="#i-device"/></svg>
@@ -181,31 +188,29 @@
 
 <dialog class="card possession" id="matchSetup" aria-labelledby="matchTitle">
   <div class="body">
-    <h2 id="matchTitle">Ballbesitz &amp; Match</h2>
-    <p>Triff mehrere Entscheidungen am Stück. Danach kannst du jede einzeln ansehen.</p>
-    <label><input id="startDefense" type="checkbox"> In der Abwehr starten</label>
-    <button class="btn sec" data-format="training">Training · mit Tipps</button>
-    <button class="btn sec" data-format="challenge">Challenge · auf Zeit</button>
-    <button class="btn" data-format="match">Match · 60 Sekunden</button>
-    <button class="btn" data-format="clutch">Clutch Time · 0 : 2 · 12 s</button>
-    <p>Clutch Time beginnt immer mit demselben Angriff.</p>
+    <div class="mhd"><span class="mhi"><svg class="i"><use href="#i-clock"/></svg></span><div><h2 id="matchTitle">Ballbesitz &amp; Match</h2><p>Mehrere Entscheidungen am Stück. Danach siehst du dir jede einzeln an.</p></div></div>
+    <label class="tog mdef"><span>In der Abwehr starten</span><input id="startDefense" type="checkbox"></label>
+    <div class="mfmt">
+      <button class="mf" data-format="training"><span class="mfi t"><svg class="i"><use href="#i-bulb"/></svg></span><span><b>Training</b><small>Mit Tipps, ohne Zeitlimit</small></span></button>
+      <button class="mf" data-format="challenge"><span class="mfi c"><svg class="i"><use href="#i-bolt"/></svg></span><span><b>Challenge</b><small>Ohne Tipps, auf Zeit</small></span></button>
+      <button class="mf" data-format="match"><span class="mfi m"><svg class="i"><use href="#i-clock"/></svg></span><span><b>Match</b><small>60 Sekunden auf der Uhr</small></span></button>
+      <button class="mf" data-format="clutch"><span class="mfi k"><svg class="i fill"><use href="#i-flame"/></svg></span><span><b>Clutch Time</b><small>0 : 2, noch 12 Sekunden. Immer derselbe Angriff.</small></span></button>
+    </div>
     <button class="btn sec" id="matchBack">Zurück</button>
   </div>
 </dialog>
 <dialog class="card possession" id="matchEnd" aria-label="Spielende">
   <div class="body">
-    <h2>Spielzeit vorbei</h2>
+    <div class="mhd c"><span class="mhi g"><svg class="i"><use href="#i-trophy"/></svg></span><h2>Spielzeit vorbei</h2></div>
     <p id="matchEndText"></p>
-    <button class="btn" id="matchAgain">Neu starten</button>
-    <button class="btn sec" id="matchExit">Hauptmenü</button>
+    <div class="mrow"><button class="btn sec" id="matchExit"><svg class="i"><use href="#i-home"/></svg>Hauptmenü</button><button class="btn" id="matchAgain"><svg class="i"><use href="#i-replay"/></svg>Neu starten</button></div>
   </div>
 </dialog>
 <dialog class="card possession" id="matchBreak" aria-label="Spielpause">
   <div class="body">
-    <h2>Pause</h2>
-    <button class="btn" id="matchResume">Weiterspielen</button>
-    <button class="btn sec" id="matchRestart">Neu starten</button>
-    <button class="btn sec" id="matchQuit">Hauptmenü</button>
+    <div class="mhd c"><span class="mhi"><svg class="i"><use href="#i-clock"/></svg></span><h2>Pause</h2></div>
+    <button class="btn big" id="matchResume"><svg class="i fill"><use href="#i-play"/></svg>WEITERSPIELEN</button>
+    <div class="mrow"><button class="btn sec" id="matchQuit"><svg class="i"><use href="#i-home"/></svg>Hauptmenü</button><button class="btn sec" id="matchRestart"><svg class="i"><use href="#i-replay"/></svg>Neu starten</button></div>
   </div>
 </dialog>
 <dialog class="card" id="kickCompare" aria-labelledby="kickTitle">

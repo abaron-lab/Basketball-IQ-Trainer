@@ -64,7 +64,15 @@ const bpBar=pr=>pr&&pr.c>0?`<i class="bp"><em style="width:${Math.round(pr.f*100
 // Nächstes Ziel: das offene Abzeichen mit Fortschritt, das am nächsten dran ist
 function nextGoal(){let best=null;BADGES.forEach(b=>{if(PROFILE.badges[b.id])return;const pr=bProg(b);if(pr&&pr.c>0&&(!best||pr.f>best.pr.f))best={b,pr};});
   if(!best){const b=BADGES.find(x=>!PROFILE.badges[x.id]&&x.p);if(b)best={b,pr:bProg(b)};}return best;}
-function medal(b,on,big){return`<span class="medal${on?' on':''}${big?' big':''}" style="--mc:${b.c}">${svgI(b.i)}</span>`;}
+// Abzeichen: SVG-Symbol als Rückfall, darüber das Bild aus assets/badges/<id>.webp. Ob es die Bilder gibt, prüft ARTPROBE
+// einmal beim Laden (sonst hagelt es 404 bei jedem Öffnen der Karte); fehlt ein einzelnes, merkt sich MEDAL_NO das.
+const MEDAL_NO={};let MEDAL_ART=false;
+function medalFail(img){MEDAL_NO[img.dataset.b]=1;img.remove();}
+function artProbe(src,ok){const im=new Image();im.onload=ok;im.src=src;}
+artProbe('assets/badges/first.webp',()=>{MEDAL_ART=true;if(typeof renderStrip==='function')renderStrip();});
+// Hintergründe der Spielerkarte (assets/cards/<stufe>.webp): CSS nutzt sie nur mit html.cardart
+artProbe('assets/cards/bronze.webp',()=>document.documentElement.classList.add('cardart'));
+function medal(b,on,big){return`<span class="medal${on?' on':' off'}${big?' big':''}" style="--mc:${b.c}">${svgI(b.i)}${!MEDAL_ART||MEDAL_NO[b.id]?'':`<img class="medal-img" src="assets/badges/${b.id}.webp" alt="" loading="lazy" decoding="async" data-b="${b.id}" onerror="medalFail(this)">`}${on?'':`<i class="mlock">${svgI('lock')}</i>`}</span>`;}
 function recordGame(g){ // nach jedem Spiel: Werte, XP und neue Abzeichen
   const P=PROFILE,before=lvlOf(P.xp).i;P.games++;P.pos[G.pos]=1;
   G.results.forEach(r=>{P.rounds++;if(r.ok)P.correct++;const k=r.def?'def':r.off?'off':r.ans.startsWith('pass:')?'pass':r.ans==='drive'?'drive':'shot';P.cat[k][1]++;if(r.ok)P.cat[k][0]++;if(r.ok&&r.rt!=null){P.rtS+=r.rt;P.rtN++;}

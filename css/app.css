@@ -831,3 +831,297 @@ dialog.possession::backdrop{background:#03050cc9}
   .card.fb:has(#matchReview:not(.hidden)) #fbTitle{font-size:23px}
   .card.fb:has(#matchReview:not(.hidden)) .foot .btn{font-size:15px;padding:8px;min-height:44px}
 }
+
+/* ============================================================
+   Modernes UI (Sport-App): Flächen, Farben, Menü, HUD, Karte, Abzeichen, Match, Auswertung.
+   Liegt bewusst am Ende und überschreibt die Grundregeln oben.
+   ============================================================ */
+:root{--navy:#0d1528;--navy2:#131e38;--hair:rgba(255,255,255,.12);--ease:cubic-bezier(.22,1,.36,1);
+  --gold:#ffc83d;--orange:#ff7a2f;--eblue:#3b82f6;--violet:#7c5cff;--emerald:#22c55e}
+/* Flächen */
+.overlay{background:radial-gradient(120% 90% at 50% 0%,rgba(19,30,56,.6),rgba(3,5,12,.9))}
+.overlay:not(.hidden)>.card{animation:cardIn .42s var(--ease)}
+@keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.985)}}
+.card{background:radial-gradient(130% 60% at 50% -10%,rgba(59,130,246,.10),transparent 60%),linear-gradient(180deg,var(--navy2),var(--navy));
+  border:1px solid var(--hair);box-shadow:0 30px 80px rgba(0,0,0,.6),0 2px 0 rgba(255,255,255,.04) inset,inset 0 0 0 1px rgba(255,255,255,.03)}
+@media (max-width:560px){.card{border:0}}
+.sec-t{font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:#7f91b8}
+.btn{border-radius:16px;transition:transform .12s var(--ease),filter .2s,box-shadow .2s;
+  background:linear-gradient(180deg,#ffd862,#ffc23a 55%,#f5aa12);box-shadow:0 10px 24px rgba(255,190,40,.25),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(150,90,0,.25)}
+.btn:active{transform:scale(.96);filter:brightness(.97)}
+.btn.sec{background:rgba(255,255,255,.07);color:#eef2fc;box-shadow:inset 0 0 0 1px var(--hair)}
+.btn.sec:active{background:rgba(255,255,255,.11)}
+.rbtn{border-color:var(--hair);background:rgba(255,255,255,.06);transition:transform .12s var(--ease),background .2s}
+.lvb{border-color:rgba(255,255,255,.07);transition:transform .12s var(--ease),background .2s,border-color .2s,box-shadow .2s}
+.lvb.sel{border-color:var(--gold);background:linear-gradient(180deg,rgba(255,200,61,.18),rgba(255,200,61,.05));box-shadow:0 6px 18px rgba(255,200,61,.14),inset 0 1px 0 rgba(255,255,255,.08)}
+.seg{background:rgba(0,0,0,.3);border-color:rgba(255,255,255,.07)}
+.seg .lvb.sel,.seg .chip.sel{background:linear-gradient(180deg,#ffd862,#f5b01f);box-shadow:0 4px 12px rgba(255,200,61,.28),inset 0 1px 0 rgba(255,255,255,.55)}
+.tog input:checked{background:var(--emerald)}
+.dot.l1{background:var(--emerald)}.dot.l3{background:var(--orange)}
+
+/* Menü: Spielort als zwei Tasten, #venue bleibt als (unsichtbares) Auswahlfeld für Tests und Tastatur */
+.venue-choice{position:relative;display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:0 0 0 12px;border-radius:14px;background:rgba(255,255,255,.04);font-size:14px;font-weight:800;color:#d7deef}
+.vlbl{flex:0 0 auto;cursor:default}
+.vseg{margin-left:auto;display:flex;gap:3px;padding:3px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
+.vbtn{cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:0;border-radius:11px;background:transparent;color:#aab7d6;font:900 13.5px Nunito,system-ui,sans-serif;transition:background .2s,color .2s,transform .12s var(--ease)}
+.vbtn .i{width:16px;height:16px}
+.vbtn.sel{background:linear-gradient(180deg,#ffd862,#f5b01f);color:#1d1500;box-shadow:0 4px 12px rgba(255,200,61,.28),inset 0 1px 0 rgba(255,255,255,.55)}
+.vbtn:active{transform:scale(.96)}
+.vsel{position:absolute;left:12px;bottom:2px;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0;pointer-events:none;appearance:none;-webkit-appearance:none;font-size:16px}
+#venueStatus{margin:5px 12px 0;font-weight:800}
+@media (max-width:380px){.vbtn{padding:0 9px;font-size:13px}.vbtn .i{display:none}}
+/* Menü: SPIELEN groß, Ballbesitz & Match daneben */
+.mcta{display:flex;gap:8px;width:100%}
+.mcta #startBtn{flex:1.75 1 0}
+.mcta #matchOpen{flex:1 1 0;padding:8px 10px;font-size:14px;line-height:1.05;gap:7px;text-align:left}
+.mcta #matchOpen .i{width:20px;height:20px;color:var(--gold);flex:0 0 auto}
+.mcta #matchOpen span{display:flex;flex-direction:column;min-width:0}
+.mcta #matchOpen small{font-size:12px;font-weight:800;color:#aab7d6}
+#startBtn{min-height:54px}
+#startBtn .i{width:22px;height:22px}
+.mfoot{gap:6px}
+#menu .mhead h1 span{color:var(--orange)}
+#menu .lv.four .lvb{padding-block:8px 7px}
+#menu .pltog,#menu .tog{margin-top:8px}
+@media (max-width:560px) and (max-height:700px) and (orientation:portrait){
+  #menu .venue-choice{margin-top:8px}
+  #menu .card>.body{padding-top:12px}
+}
+@media (max-height:500px) and (orientation:landscape){
+  #menu .mcta{flex:1 1 auto;width:auto}
+  #menu .mcta #startBtn{min-height:46px}
+  #menu .mcta #matchOpen{min-height:46px}
+  #menu .venue-choice{margin-top:6px}
+  #menu .vbtn{min-height:38px}
+  #menu .lv.four .lvb{padding-block:6px 5px}
+}
+
+/* Spielerkarten-Leiste: Glanzkante */
+.pstrip{border-radius:18px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.45),0 10px 24px rgba(0,0,0,.38);transition:transform .12s var(--ease)}
+.pstrip:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%);pointer-events:none}
+.cardart .pstrip.bronze{background:linear-gradient(110deg,rgba(233,167,106,.55),rgba(138,75,31,.72) 48%,rgba(74,36,16,.9)),url(../assets/cards/bronze.webp) center/cover,linear-gradient(110deg,var(--a),var(--b) 48%,var(--c))}
+.cardart .pstrip.silver{background:linear-gradient(110deg,rgba(244,247,251,.45),rgba(154,166,184,.7) 48%,rgba(75,85,102,.9)),url(../assets/cards/silver.webp) center/cover,linear-gradient(110deg,var(--a),var(--b) 48%,var(--c))}
+.cardart .pstrip.gold{background:linear-gradient(110deg,rgba(255,230,138,.5),rgba(226,164,18,.7) 48%,rgba(122,74,0,.9)),url(../assets/cards/gold.webp) center/cover,linear-gradient(110deg,var(--a),var(--b) 48%,var(--c))}
+.cardart .pstrip.diamond{background:linear-gradient(110deg,rgba(168,240,255,.45),rgba(91,124,255,.7) 48%,rgba(90,31,154,.9)),url(../assets/cards/diamond.webp) center/cover,linear-gradient(110deg,var(--a),var(--b) 48%,var(--c))}
+
+/* Spielerkarte: Stufen-Hintergründe (Bild aus assets/cards, darunter der Verlauf) */
+.cardart .tcard.bronze{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(40,18,6,.55)),url(../assets/cards/bronze.webp) center/cover,linear-gradient(160deg,var(--a),var(--b) 55%,var(--c))}
+.cardart .tcard.silver{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(20,26,38,.55)),url(../assets/cards/silver.webp) center/cover,linear-gradient(160deg,var(--a),var(--b) 55%,var(--c))}
+.cardart .tcard.gold{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(60,36,0,.55)),url(../assets/cards/gold.webp) center/cover,linear-gradient(160deg,var(--a),var(--b) 55%,var(--c))}
+.cardart .tcard.diamond{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(30,10,70,.55)),url(../assets/cards/diamond.webp) center/cover,linear-gradient(160deg,var(--a),var(--b) 55%,var(--c))}
+.cardart .tc-bg{opacity:.55}
+.tcard{border-radius:22px;box-shadow:0 22px 48px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.4),inset 0 0 0 6px rgba(0,0,0,.16),inset 0 1px 0 7px rgba(255,255,255,.08)}
+.tc-name{background:rgba(8,12,24,.38);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border-top:1.5px solid rgba(255,255,255,.35)}
+.tc-stats div{border-bottom:0;background:rgba(0,0,0,.18);border-radius:8px;padding:1px 0}
+.tc-lv i{background:rgba(0,0,0,.35);height:9px}
+#pcTabs .lvb{transition:background .25s var(--ease),color .2s}
+.pcp.on{animation:fadeIn .28s var(--ease)}
+
+/* Abzeichen: Symbol mittig, Bild darüber, gesperrt grau mit Schloss, geschafft mit Leuchtrand */
+.medal{position:relative;display:inline-grid;place-items:center;overflow:visible;color:#5d6888;
+  background:radial-gradient(circle at 50% 32%,#2c3654,#18203a 70%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.35)}
+.medal>.i{position:absolute;inset:0;margin:auto;width:50%;height:50%;vertical-align:0}
+.medal-img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none}
+.medal.off .medal-img{filter:grayscale(1) brightness(.5) contrast(.9);opacity:.7}
+.medal.on{color:#fff;background:radial-gradient(circle at 50% 28%,color-mix(in srgb,var(--mc) 62%,#fff),var(--mc) 55%,color-mix(in srgb,var(--mc) 55%,#000));
+  box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.6),inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 2px color-mix(in srgb,var(--mc) 55%,transparent),0 6px 16px color-mix(in srgb,var(--mc) 50%,transparent)}
+.medal.on .medal-img{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.medal:not(.on) .i{opacity:.75}
+.mlock{display:none;position:absolute;right:-3px;bottom:-3px;width:40%;height:40%;min-width:16px;min-height:16px;border-radius:50%;place-items:center;background:var(--navy);border:1.5px solid rgba(255,255,255,.22);color:#9fb0d4;z-index:1}
+.mlock .i{position:static;width:58%;height:58%;opacity:1!important;stroke-width:2.6}
+.bcell .mlock,.bdesc .mlock,.psg .mlock,.goal .mlock{display:grid}
+.goal .medal .mlock .i{opacity:1}
+.bcell{border:1.5px solid rgba(255,255,255,.05);background:rgba(255,255,255,.035);color:#6f7ea3;transition:background .2s,border-color .2s,transform .12s var(--ease)}
+.bcell.on{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border-color:rgba(255,255,255,.1)}
+.bcell:active{transform:scale(.96)}
+.bcell.sel{border-color:var(--gold);background:rgba(255,200,61,.1);box-shadow:0 0 0 3px rgba(255,200,61,.12)}
+.bcell .bp em,.bdesc .bp em{background:linear-gradient(90deg,var(--eblue),#7ff0ad)}
+.bdesc{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid var(--hair);line-height:1.3}
+.bdesc .medal{flex:0 0 auto}
+/* Hochformat: Beschreibung sitzt in der letzten Rasterzeile neben dem 13. Abzeichen (kein leerer Platz, kein Scrollen) */
+@media not all and (max-height:500px) and (orientation:landscape){
+  .pcp[data-t=badges].on{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
+  #bGrid{display:contents}
+  #bDesc{grid-column:span 3;margin:0;min-height:0;padding:8px 10px;gap:8px;font-size:12.5px;overflow:hidden}
+  #bDesc .medal{width:40px;height:40px}
+  .bcell{justify-content:center;min-height:0}
+}
+@media (max-height:700px) and (orientation:portrait){.bcell{padding:4px 2px;gap:3px}.bcell .medal{width:44px;height:44px}.bcell span{min-height:2.2em}}
+
+/* Willkommen */
+.card.wel .wl-top h2{color:#fff}
+.card.wel .wl-top h2:after{content:'';display:block;width:42px;height:4px;margin-top:5px;border-radius:4px;background:linear-gradient(90deg,var(--gold),var(--orange))}
+.wl-form input,.namerow input,.ectl input,.cform input{transition:border-color .2s,box-shadow .2s}
+.wl-form input:focus,.namerow input:focus,.ectl input:focus{box-shadow:0 0 0 4px rgba(255,200,61,.16)}
+.wl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:end}
+.wl-row .numsel{gap:8px}.wl-row .numsel .rbtn{width:44px}
+#welcome .note{margin-top:8px}
+#welcome .wlinks{gap:0 14px}
+#welcome .wlinks .lnk{min-height:40px;font-size:13px;text-decoration:none;color:#9fc3ff}
+@media (max-width:560px) and (orientation:portrait){
+  #welcome .wl-top{gap:10px}
+  #welcome .jersey{flex-basis:84px;height:90px}
+  #welcome .jersey b{font-size:38px}
+  #welcome .wl-top h2{font-size:30px}
+  #welcome .wl-top .sub{font-size:13px;line-height:1.3}
+  #welcome .wl-form label{margin:9px 0 5px}
+  #welcome .wl-form input{padding:9px 12px}
+  #welcome #wPos .lvb{padding:7px 2px 6px;text-align:center}
+  #welcome #wPos .pico svg{width:40px;height:32px}
+  #welcome .ageseg .lvb{padding-block:6px}
+  #welcome .sec-t{margin:9px 0 5px}
+  #welcome .note{font-size:12px;margin-top:6px}
+  #welcome .foot{gap:2px}
+}
+@media (max-width:560px) and (max-height:700px) and (orientation:portrait){
+  #welcome .wl-top .sub{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #welcome .ageseg .lvb span+span{display:none}
+  #welcome .card>.foot{padding-top:6px}
+  #welcome .btn.big{padding-block:9px 7px}
+}
+
+/* Ballbesitz & Match */
+dialog.possession{width:min(420px,94%);border:1px solid var(--hair);border-radius:24px;
+  background:radial-gradient(130% 60% at 50% -10%,rgba(255,122,47,.12),transparent 60%),linear-gradient(180deg,var(--navy2),var(--navy));box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog.possession[open]{animation:cardIn .38s var(--ease)}
+dialog.possession::backdrop{background:rgba(3,5,12,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.possession .body{gap:10px;padding:18px}
+.possession p{margin:0;font-size:14px;line-height:1.4}
+.possession h2{font-size:30px}
+.mhd{display:flex;align-items:center;gap:12px}
+.mhd.c{justify-content:center;flex-direction:column;gap:6px;text-align:center}
+.mhd p{margin-top:2px;font-size:13.5px}
+.mhi{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#1d1500;background:linear-gradient(180deg,#ffb26b,var(--orange));box-shadow:0 8px 18px rgba(255,122,47,.3),inset 0 1px 0 rgba(255,255,255,.5)}
+.mhi.g{background:linear-gradient(180deg,#ffd862,#f5b01f)}
+.mhi .i{width:24px;height:24px;stroke-width:2.4}
+.possession label.tog{margin:0;min-height:48px;font-size:14px;gap:10px}
+.possession label.tog input{width:46px;height:28px;accent-color:auto}
+.mfmt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mf{cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:92px;padding:11px;border-radius:16px;border:1.5px solid rgba(255,255,255,.08);
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025));color:#fff;text-align:left;font-family:Nunito,system-ui,sans-serif;transition:transform .12s var(--ease),border-color .2s,background .2s}
+.mf:hover{border-color:rgba(255,255,255,.18)}
+.mf:active{transform:scale(.97)}
+.mf b{display:block;font:400 22px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:1px}
+.mf small{display:block;margin-top:2px;font-size:12px;font-weight:800;line-height:1.25;color:#a9b6d6}
+.mfi{width:34px;height:34px;border-radius:11px;display:grid;place-items:center}
+.mfi .i{width:20px;height:20px}
+.mfi.t{background:rgba(34,197,94,.16);color:#7ff0ad}
+.mfi.c{background:rgba(59,130,246,.18);color:#8fb4ff}
+.mfi.m{background:rgba(255,200,61,.16);color:var(--gold)}
+.mfi.k{background:rgba(255,122,47,.18);color:#ff9a5c}
+.mf[data-format=match]{border-color:rgba(255,200,61,.35)}
+.mf[data-format=clutch]{border-color:rgba(255,122,47,.4);background:linear-gradient(180deg,rgba(255,122,47,.14),rgba(255,122,47,.03))}
+.mrow{display:flex;gap:8px}.mrow .btn{padding:12px 10px;font-size:15px}
+#matchEndText{text-align:center;font-weight:800;color:#e3e9f7;font-size:15px}
+#matchBreak .btn.big{width:100%}
+#matchReview{color:var(--gold);font-weight:900}
+#matchSteps button{border-radius:12px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.08);transition:border-color .2s,background .2s}
+#matchSteps [aria-pressed=true]{border-color:var(--gold);background:rgba(255,200,61,.14)}
+@media (max-height:500px){
+  dialog.possession{max-height:96%;overflow:auto}
+  .possession .body{gap:7px;padding:12px 16px}
+  .mhd p{display:none}
+  .mhi{width:38px;height:38px}
+  .mfmt{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mf{min-height:0;padding:9px}
+  dialog#matchSetup{width:min(720px,96%)}
+}
+
+/* Spiel: HUD, Banner, Schilder, Tasten */
+.pill,.ibtn{background:rgba(13,21,40,.82);border-color:var(--hair);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.ibtn{transition:transform .12s var(--ease)}.ibtn:active{transform:scale(.92)}
+#banner{justify-self:center;max-width:min(94vw,560px);padding:0 8px;transform:translateY(-6px) scale(.98);transition:opacity .22s var(--ease),transform .35s var(--ease),margin .3s var(--ease)}
+#banner.show{transform:none}
+#banner .t{font-size:clamp(26px,6.6vw,52px);letter-spacing:1.5px;text-shadow:0 3px 16px rgba(0,0,0,.8),0 1px 0 rgba(0,0,0,.4)}
+#banner .s{margin-top:4px;font-size:13px;padding:5px 12px;background:rgba(13,21,40,.78);border-color:var(--hair);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  max-width:100%;overflow:hidden;border-radius:14px;line-height:1.3;display:-webkit-inline-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#banner .s.hidden{display:none!important}
+/* Im Entscheidungsmoment und in der Wurfkamera gehört der Platz dem Spielfeld */
+body:has(#controls.live) #banner,.cinema #banner{opacity:0;transform:translateY(-6px) scale(.98);transition:opacity .12s,transform .12s}
+body:has(#rotHint.show) #banner{margin-top:40px}
+#rotHint{background:rgba(13,21,40,.66);border-color:var(--hair)}
+#meTag span{height:24px;line-height:20px;background:linear-gradient(180deg,#ffe57a,#ffc83d 55%,#f2ad10);box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.7);letter-spacing:1px}
+.tag{border:2px solid #fff;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 52%),linear-gradient(180deg,#9479ff,var(--violet) 50%,#5a36e6);
+  box-shadow:0 4px 12px rgba(48,22,150,.5),0 1px 3px rgba(0,0,0,.35);transition:scale .12s var(--ease),filter .15s}
+.tag:active{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 52%),linear-gradient(180deg,#7c5cff,#4b2bc4);scale:.93}
+.tag .no{background:#fff;color:#4a26d9;box-shadow:inset 0 -1.5px 0 rgba(74,38,217,.18)}
+.tag.hint{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 52%),linear-gradient(180deg,#3ee08a,var(--emerald))}
+.tag.hint .no{color:#139447}
+#timer{height:7px;background:rgba(13,21,40,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+#timerFill{border-radius:9px;background:linear-gradient(90deg,var(--orange),var(--gold) 45%,var(--emerald))}
+#prompt .a{text-shadow:0 2px 12px rgba(0,0,0,.85),0 1px 0 rgba(0,0,0,.5)}
+.cb{border-radius:18px;transition:transform .12s var(--ease),opacity .2s,background .2s,box-shadow .2s,filter .2s;background:rgba(13,21,40,.88)}
+.cb::before{inset:0 0 48% 0;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0))}
+.cb::after{content:'';position:absolute;left:12%;right:12%;bottom:0;height:2px;border-radius:2px;background:rgba(255,255,255,.18);pointer-events:none}
+.cb .ar{background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.cb:active{transform:scale(.95) translateY(1px);filter:brightness(1.08)}
+#controls.live .cb[data-c=drive]{background:linear-gradient(180deg,#5b9bff,var(--eblue) 45%,#1f5fd8);box-shadow:inset 0 0 0 1.5px rgba(190,215,255,.55),0 8px 20px rgba(59,130,246,.45)}
+#controls.live .cb[data-c=shot]{background:linear-gradient(180deg,#ffa063,var(--orange) 45%,#e3560f);box-shadow:inset 0 0 0 1.5px rgba(255,220,190,.6),0 8px 20px rgba(255,122,47,.45)}
+#controls.live .cb.pb{background:linear-gradient(180deg,#9479ff,var(--violet) 45%,#5a36e6);box-shadow:inset 0 0 0 1.5px rgba(210,198,255,.55),0 8px 20px rgba(124,92,255,.45)}
+.cb.hint{outline:3px solid var(--emerald);outline-offset:2px}
+.standOption{border-color:rgba(170,150,234,.6);background:linear-gradient(180deg,#3a2f63,#28213f);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+
+/* Auswertung und Taktikbrett */
+.card.fb{border-radius:24px}
+.fbhead{padding:16px 18px 12px;border-bottom:1px solid rgba(255,255,255,.05)}
+.fbhead{background:linear-gradient(180deg,rgba(34,197,94,.26),rgba(34,197,94,0))}
+.badge{background:linear-gradient(180deg,#3ee08a,#16a34a);box-shadow:0 0 0 4px rgba(34,197,94,.22),0 8px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+.bad .badge{background:linear-gradient(180deg,#ffd257,#e0a312);box-shadow:0 0 0 4px rgba(255,200,61,.22),0 8px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+.slow .badge{background:linear-gradient(180deg,#ffa063,var(--orange));box-shadow:0 0 0 4px rgba(255,122,47,.22),0 8px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+.pts{border-radius:12px;background:linear-gradient(180deg,#ffd862,#f5b01f);box-shadow:0 6px 16px rgba(255,190,40,.3),inset 0 1px 0 rgba(255,255,255,.55)}
+.mapbox{border-radius:16px;background:rgba(0,0,0,.25);box-shadow:0 0 0 1px var(--hair),0 10px 24px rgba(0,0,0,.35)}
+#mini{border-radius:16px}
+.swap .mine{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);border-radius:999px;padding:4px 11px;color:#c9dbff}
+.swap .best{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.55)}
+.fbq{border-radius:14px;background:linear-gradient(180deg,rgba(59,130,246,.16),rgba(59,130,246,.08));border-color:rgba(111,165,255,.38)}
+.rule{position:relative;overflow:hidden;border-radius:14px;padding:10px 13px 10px 16px;background:linear-gradient(180deg,rgba(255,200,61,.14),rgba(255,200,61,.06));border:1px solid rgba(255,200,61,.3);box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.rule:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--gold),var(--orange))}
+.rule small{color:var(--gold)}
+.more summary{color:#9fc3ff}
+.lgbtn{color:#9fc3ff}
+@media (max-width:560px){.swap .mine{padding:3px 9px}}
+@media (max-height:680px) and (orientation:portrait){.card.fb .rule{padding:7px 9px 7px 13px}}
+@media (max-height:500px) and (orientation:landscape){.card.fb{border-radius:20px}.card.fb .mapbox{background:none;box-shadow:none}.card.fb #mini{box-shadow:0 0 0 1px var(--hair),0 8px 20px rgba(0,0,0,.35)}}
+@media (prefers-reduced-motion:reduce){.pcp.on,dialog.possession[open]{animation:none}}
+/* Handy quer, sehr flach (z. B. 667×375): Menü etwas dichter */
+@media (max-height:400px) and (orientation:landscape){
+  #menu .mhead .rbtn.lbl{height:44px}
+  #menu .sec-t{margin:6px 0 4px}
+  #menu .seg .lvb{padding:4px}
+  #menu .ageseg .lvb span{font-size:10px;line-height:1.1}
+  #menu .pstrip{margin-top:6px}
+}
+/* Willkommen quer: links Trikot, Titel und Name, rechts der Rest kompakt */
+@media (max-height:500px) and (orientation:landscape){
+  #welcome .card>.body{padding:12px 16px 2px}
+  #welcome .wl-row{grid-template-columns:minmax(0,1fr) auto}
+  #welcome .wl-row .numsel{gap:6px}#welcome .wl-row .numsel .rbtn{width:40px;height:40px}#welcome .wl-row .numsel b{font-size:30px;min-width:30px}
+  #welcome .wl-form label{margin:6px 0 4px}
+  #welcome .wl-row label{margin-top:0}
+  #welcome .sec-t{margin:7px 0 4px}
+  #welcome .gseg .lvb{padding:6px 4px}
+  #welcome .ageseg .lvb{padding:4px}
+  #welcome .ageseg .lvb span+span{display:none}
+  #welcome #wPos .pico{display:none}
+  #welcome #wPos .lvb{padding:9px 1px;text-align:center}
+  #welcome .note{display:none}
+  #welcome .card>.foot{padding:6px 16px 10px;gap:10px}
+  #welcome .foot .wlinks{flex:1;gap:0 10px;justify-content:space-evenly}
+  #welcome .wlinks .lnk{font-size:12.5px;padding:4px 2px;min-height:44px}
+  #welcome .jersey{flex-basis:76px;height:84px}#welcome .jersey b{font-size:35px}
+  #welcome .wl-top h2{font-size:28px}
+  #welcome .wl-top .sub{font-size:12.5px;line-height:1.3}
+}
+@media (max-height:400px) and (orientation:landscape){
+  #welcome .wl-top .sub{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #welcome .ageseg .lvb span{display:none}
+}
+@media (max-height:400px) and (orientation:landscape){#menu .pltog,#menu .tog{padding-top:4px;padding-bottom:4px}}
+/* Anpassen: „Spieler entfernen“ ohne Scrollen sichtbar */
+#pcard .lnk.del{margin-top:6px}
+@media (max-height:700px){.ectl label{margin:5px 0 3px}.elook label:first-child{margin-top:4px}}
+@media (max-height:400px) and (orientation:landscape){#pcard .lnk.del{margin-top:0;padding:1px 0}}
+/* „Spielerin wechseln“ (Mädchen-Version) bleibt einzeilig */
+#pcard .foot #pcWho{flex:1.45 1 0;white-space:nowrap}#pcard .foot #pcClose{flex:1 1 0}
+@media (max-width:360px){#pcard .foot #pcWho .i{display:none}}
+.medal:has(.medal-img)>.i{opacity:0}
