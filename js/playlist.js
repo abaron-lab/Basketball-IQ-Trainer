@@ -192,7 +192,6 @@ function frameScenario(info,T,seed,play,variant,owner){
   players.forEach(p=>{
     const e=end(p),behind=(ref.x-e.x)*dir.x+(ref.z-e.z)*dir.z;
     const required=p===Hd||p===owner||p.sel||info.rel?.includes(p.role)||p.role===info.helper;
-    p.frameRequired=required;
     if(!rel.has(p)||(!required&&(p.trail||behind>1.2)))return;
     if(stillCam){
       // Bei unbewegter Kamera auch den Start des Schnellangriffs einrahmen.

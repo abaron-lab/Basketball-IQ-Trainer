@@ -293,7 +293,7 @@ function updCam(dt,snap){
       const a=S.ang+(S.x>0?-.56:.56);
       const pos=[S.x+range*Math.sin(a),1.65,S.z-range*Math.cos(a)];
       camPos={p:pos,l:[S.x,1.32,S.z]};
-      m.celebration=true;m.snap=false;S.rig.root.visible=true;
+      m.celebration=true;m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;
       cam.fov=2*Math.atan(Math.max(.99,.88/cam.aspect)/range)*180/Math.PI;
       cam.updateProjectionMatrix();cam.position.copy(V(...pos));cam.lookAt(V(...camPos.l));
