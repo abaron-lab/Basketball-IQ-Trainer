@@ -8,6 +8,7 @@ und Seeds den Anlauf in Schritten von 0,05 s durch (ohne Rendern) und prüft in 
 - die letzten REST Sekunden vor der Entscheidung steht sie still,
 - das Entscheidungsbild ist dasselbe wie ohne Anlaufführung (fit.ap = null): alle Spieler höchstens 0,5 px versetzt,
 - die Führung (fit.ap) hängt nicht von der Variante ab, sonst verriete die Kamera die Lösung.
+Beim Schnellangriff wird zusätzlich geprüft, dass Figuren im Anlauf nie ausgeblendet werden.
 Exit-Code 1 bei Funden.
 
   python3 tools/approach_test.py --three package/build/three.min.js [--size 320x568,390x844] [--level 1,2,3] [--seed 116,7] [--club] [--gpu]
@@ -32,13 +33,14 @@ window.apRun=({mode,level,play,variant,seed},noGuide)=>{
   if(noGuide){fit.ap=null;fit.k=1;applyFit();updCam(0,true);}
   const r=cv.getBoundingClientRect(),v=new T3.Vector3(),W0=innerWidth,top=50,bot=VH-($('bottom').offsetHeight||0);
   const pr=(x,y,z)=>{v.set(x,y,-z).project(cam);return[(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top,v.z];};
-  const out=[],dirs=[];
+  const out=[],dirs=[],hidden=new Set();
   const check=()=>{cam.updateMatrixWorld();const d=cam.getWorldDirection(new T3.Vector3());dirs.push([G.t,d.x,d.y,d.z]);
+    for(const p of players)if(!p.rig.root.visible)hidden.add(p.role);
     for(const ro of ['H','dH']){const p=role(ro);if(!p||!p.rig.root.visible)continue;const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z),hw=(f[1]-h[1])*.17;
       if(f[2]>=1||f[0]-hw<0||f[0]+hw>W0||h[1]<top||f[1]>bot)out.push(`${ro} bei ${G.t.toFixed(2)} s nicht ganz im Bild (${Math.round(f[0])}, ${Math.round(f[1])})`);}};
   check();for(let i=0;i<1200&&G.phase==='approach';i++){update(.05);if(G.phase==='approach')check();}
   cam.updateMatrixWorld();
-  return{ap,active:!!(G.sc.camHi&&CP.hi>0),out,dirs,T:G.sc.T,pl:players.map(p=>{const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z);return[p.role,f[0],f[1],h[1]];})};
+  return{ap,active:!!(G.sc.camHi&&CP.hi>0),out,dirs,hidden:[...hidden],T:G.sc.T,pl:players.map(p=>{const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z);return[p.role,f[0],f[1],h[1]];})};
 };
 '''
 
@@ -132,6 +134,13 @@ def main():
                     found += 1
                     print(size, ':'.join(map(str, key)), '| Anlaufführung hängt von der Variante ab:', ' / '.join(sorted(s)), flush=True)
             print(size, len(cases), f'Anläufe geprüft ({active} mit camHi), stärkste Drehung je Schritt {worst[0]:.2f}°, Abweichung im Entscheidungsbild höchstens {worst[1]:.2f} px', flush=True)
+            for mode in [4, 5]:
+                for play, variant in [('wbreak', 'drive'), ('ptrail', 'lay')]:
+                    case = dict(mode=mode, level=3, play=play, variant=variant, seed=116)
+                    hidden = pg.evaluate('c=>apRun(c,false).hidden', case)
+                    if hidden:
+                        found += 1
+                        print(size, f'{play}:{variant}:{mode}', 'Figuren im Anlauf ausgeblendet:', ', '.join(hidden), flush=True)
             assert not errs, errs
             pg.close()
         b.close()
