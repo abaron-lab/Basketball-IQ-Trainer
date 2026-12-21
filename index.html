@@ -141,12 +141,12 @@
         <button class="lvb" data-v="def"><i class="pico" data-pos="def"></i><b>Abwehr</b><span>Mann-Mann</span></button>
       </div>
       <div class="venue-choice">
-        <label for="venue" class="vlbl">Spielort</label>
-        <div class="vseg" id="venueSeg">
+        <span id="venueLabel" class="vlbl">Spielort</span>
+        <div class="vseg" id="venueSeg" role="group" aria-labelledby="venueLabel" aria-describedby="venueStatus">
           <button type="button" class="vbtn" data-venue="arena" aria-pressed="true"><svg class="i"><use href="#i-trophy"/></svg>Arena</button>
           <button type="button" class="vbtn" data-venue="club" aria-pressed="false"><svg class="i"><use href="#i-home"/></svg>Vereinshalle</button>
         </div>
-        <select id="venue" class="vsel" tabindex="-1" aria-describedby="venueStatus">
+        <select id="venue" hidden>
           <option value="arena">Arena</option>
           <option value="club">Vereinshalle</option>
         </select>
@@ -187,6 +187,20 @@
   </div>
 </div>
 
+<dialog class="card possession" id="hwSetup" aria-labelledby="hwStartTitle">
+  <div class="body">
+    <h2 id="hwStartTitle">Homework</h2>
+    <p id="hwStartTask"></p>
+    <p id="hwStartMode" role="status"></p>
+    <div class="seg ageseg" id="hwAge" role="group" aria-label="Altersklasse ändern">
+      <button class="lvb" data-age="U10"><b>U10</b><span>4 gegen 4</span></button>
+      <button class="lvb" data-age="U12"><b>U12</b><span>5 gegen 5</span></button>
+      <button class="lvb" data-age="U14"><b>U13/U14</b><span>5 gegen 5</span></button>
+    </div>
+    <p id="hwStartNote">Deine Auswahl gilt für dein Spielerprofil.</p>
+    <div class="mrow"><button class="btn sec" id="hwBack">Zurück</button><button class="btn" id="hwStart">Spielen</button></div>
+  </div>
+</dialog>
 <dialog class="card possession" id="matchSetup" aria-labelledby="matchTitle">
   <div class="body">
     <div class="mhd"><span class="mhi"><svg class="i"><use href="#i-clock"/></svg></span><div><h2 id="matchTitle">Ballbesitz &amp; Match</h2><p>Mehrere Entscheidungen am Stück. Danach siehst du dir jede einzeln an.</p></div></div>
@@ -638,6 +652,10 @@
       <div class="cpane cform" data-t="hw">
         <div class="cnote" id="hwIntro"></div>
         <label for="hwTheme">Thema</label><select id="hwTheme"></select>
+        <label>Schwierigkeit und Runden</label>
+        <div class="seg" id="hwLvl"><button class="lvb sel" data-l="1"><b>Anfänger</b></button><button class="lvb" data-l="2"><b>Mittel</b></button><button class="lvb" data-l="3"><b>Profi</b></button></div>
+        <div class="seg" id="hwRounds"><button class="lvb" data-r="5"><b>5 Runden</b></button><button class="lvb sel" data-r="10"><b>10 Runden</b></button></div>
+        <p class="cnote">Kinder wählen vor dem Start ihre Altersklasse im Profil. U10 spielt 4 gegen 4, U12 und U13/U14 spielen 5 gegen 5.</p>
         <section id="hwCustom" aria-label="Spielsituationen">
           <div id="hwGoal"></div>
           <div id="hwPlays"></div>
@@ -646,9 +664,6 @@
         </section>
         <label for="hwDue">Bis einschließlich (freiwillig)</label><input id="hwDue" type="date">
         <label for="hwTxt">Text für die Kinder</label><input id="hwTxt" maxlength="60" placeholder="z. B. Diese Woche: Backdoor" autocomplete="off">
-        <label>Schwierigkeit und Runden</label>
-        <div class="seg" id="hwLvl"><button class="lvb sel" data-l="1"><b>Anfänger</b></button><button class="lvb" data-l="2"><b>Mittel</b></button><button class="lvb" data-l="3"><b>Profi</b></button></div>
-        <div class="seg" id="hwRounds" style="margin-top:6px"><button class="lvb" data-r="5"><b>5 Runden</b></button><button class="lvb sel" data-r="10"><b>10 Runden</b></button></div>
         <button class="btn sec" id="hwNew">Neue Homework mit diesen Einstellungen</button>
         <details id="singleBox" class="teamBox" open>
           <summary>Einzel-Link teilen</summary>
@@ -665,6 +680,7 @@
         </details>
       </div>
       <div class="hwAction">
+        <p id="hwPublishSettings" class="cnote"></p>
         <button id="hwPublish" class="btn hidden">Im Team veröffentlichen</button>
         <div class="cnote" role="status" id="hwPublished"></div>
       </div>

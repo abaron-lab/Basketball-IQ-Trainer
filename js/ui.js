@@ -19,7 +19,8 @@ const INFO_HTML=`<h3>Was ist das?</h3>
 <li><b>Ins Ziel treffen</b> heißt im Spiel <b>Guter Wurf</b>. Treffen übt man in der Halle, hier geht es um die Wurfauswahl: „Wofür spielen wir? Korbnahe Abschlüsse, freie Dreier, Freiwürfe“ (DBB-Spielkonzeption). Wer wirft, obwohl ein Korbleger oder ein Pass besser war, bekommt dort einen Fehlversuch.</li>
 <li><b>Mann-Mann-Verteidigung</b>: im Minibasketball Pflicht (Miniregeln). Am Ball, ein Pass weg, zwei Pässe weg, Aushelfen, Close-out (zurück zum Gegenspieler), beim Pass mitgehen, zurück in die Abwehr, Unterzahl 1 gegen 2 und 2 gegen 3.</li></ul>
 <h3>Woran sich das Spiel hält</h3>
-<ul><li><b>Miniregeln 2024</b>: U10 und U12 spielen 4 gegen 4 (5 gegen 5 nur in der leistungsorientierten U12). Keine Blöcke, keine Übergaben aus der Hand, Doppeln verboten. Deshalb gibt es im Spiel keine Screens, und bei „Ball am Brett“ hilft ein zweiter Verteidiger erst aus, wenn der Center zum Korb zieht.</li>
+<ul><li><b>Spielform in der App</b>: Die Altersklasse im Spielerprofil bestimmt die Spielform. U10 spielt 4 gegen 4, U12 und U13/U14 spielen 5 gegen 5. Das gilt auch bei Homework.</li>
+<li><b>Miniregeln 2024</b>: Keine Blöcke, keine Übergaben aus der Hand, Doppeln verboten. Deshalb gibt es im Spiel keine Screens, und bei „Ball am Brett“ hilft ein zweiter Verteidiger erst aus, wenn der Center zum Korb zieht.</li>
 <li><b>Lernen durch Ausprobieren</b>: Der Leitfaden empfiehlt, den Kindern keine fertige Lösung vorzugeben, sondern Fragen zu stellen. Nach einer falschen Entscheidung fragt das Spiel deshalb zuerst, z. B. „Wer hat ausgeholfen?“, und erklärt erst danach.</li>
 <li><b>Prinzipien der Nachwuchs-Nationalteams</b> (DBB-Spielkonzeption): schnelle Entscheidung Wurf, Drive oder Pass, Extra-Pass, „1 can’t guard 2“, Attackieren und Platz machen (Pass und raus), Rim Run im Schnellangriff, Offensiv-Rebound (von der anderen Seite zum Korb, von oben zurück), nach Ballverlust zurück: erst den Korb sichern, dann den Ball.</li>
 <li><b>FIBA Coaching Manual Mini-Basketball</b>: spielnah lernen und Fragen stellen statt vorsagen („game-based teaching“). Aus dem 3 gegen 3 und 4 gegen 4: Backdoor-Cut, Pass und geh, Flash-Cut, Seite wechseln, Platz lassen statt zum Ball laufen, Schnellangriff mit Pass nach vorne. In der Verteidigung: ein Pass weg, zwei Pässe weg, bei jedem Pass mitgehen („jump to the ball“), im Umschalten erst Korb, dann Ball.</li>
@@ -119,7 +120,7 @@ function renderList(el,rows,me,st){el.innerHTML='';
 async function showBoardIn(el,f,me,data,team=TEAMID){
   const head=`${POS[f.pos].short} · ${f.mode===5?'5:5':'4:4'} · ${LVN[f.level-1]}`;
   if(!data){el.innerHTML='<div class="lb-st">Rangliste wird geladen …</div>';data=await loadBoard(team);}
-  const st=[data.online?'globe':'device',(data.online?`Team „${boardName(team)}“`:data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
+  const st=[data.online?'globe':'device',(data.online?boardTitle(team):data.err?'Offline: nur dieses Gerät':'Auf diesem Gerät')+' · '+head];
   renderList(el,topList(data.list,f),me,st);return data;}
 async function saveScore(){
   if(G.saved||G.task?.feed)return;const name=cleanName($('nameIn').value);
@@ -155,8 +156,8 @@ function autoScore(){
   const on=accOn();
   $('nameHint').firstChild.textContent=on?'Mit deinem Konto wirst du automatisch mit deinem Spitznamen eingetragen. ':NHINT;
   if(G.task)$('nameHint').firstChild.textContent=on&&store.get('pgt_name')?
-    'Dein Ergebnis wird automatisch für Team „'+boardName(G.task.team)+'“ eingetragen. ':
-    'Tippe mit deinem Spitznamen auf „Eintragen“, damit Team „'+boardName(G.task.team)+'“ dein Ergebnis sieht. ';
+    'Dein Ergebnis wird automatisch in die öffentliche Rangliste eingetragen. ':
+    'Tippe mit deinem Spitznamen auf „Eintragen“, um dein Ergebnis öffentlich zu teilen. ';
   if(on&&store.get('pgt_name')){saveScore();return true;}return false;}
 $('nameIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();saveScore();$('nameIn').blur();}});
 // Ranglisten-Fenster
@@ -205,7 +206,7 @@ async function renderTeam(){
     if(req===teamRequest)renderAttempts(d,attempts,task,team);
     return;
   }
-  $('tmHead').textContent=(d.online?`Öffentliche Rangliste „${boardName(team)}“`:'Nur dieses Gerät')+' · Gezählt werden Spiele, die mit Namen eingetragen wurden.';
+  $('tmHead').textContent=(d.online?boardTitle(team):'Nur dieses Gerät')+' · Gezählt werden Spiele, die mit Namen eingetragen wurden.';
   const ch=$('tmLz');ch.innerHTML='';[['all','Alle'],...Object.keys(LZ).map(k=>[k,LZ[k].s])].forEach(([k,l])=>{const b=document.createElement('button');b.className='chip'+(tmSel===k?' sel':'');b.textContent=l;b.onclick=()=>{tmSel=k;renderTeam();};ch.appendChild(b);});
   const by=Object.create(null);d.list.forEach(e=>{if(!e||!e.name)return;const k=e.name.toLowerCase(),o=by[k]||(by[k]={name:e.name,games:0,ok:0,n:0,lz:{}});o.games++;o.ok+=+e.correct||0;o.n+=+e.rounds||0;
     String(e.lz||'').split(',').forEach(t=>{const m=/^(\w+):(\d+)\/(\d+)$/.exec(t);if(m&&LZ[m[1]]){const a=o.lz[m[1]]||(o.lz[m[1]]=[0,0]);a[0]+=+m[2];a[1]+=+m[3];}});});
@@ -428,10 +429,8 @@ function makeDefenseArrows(){
     tag.setAttribute('aria-label','Position '+sp.id);
     tag.setAttribute('aria-keyshortcuts',String(i+1)+' '+sp.id);
     tag.innerHTML=`<span class="in"><span class="no">${sp.id}</span></span>`;
-    tag.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(choice);});
-    tag.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(choice);});
-    tagsEl.appendChild(tag);
-    bubbles.push({el:tag,p:{x:sp.x,z:sp.z,y:.25},w:0});
+    addDecisionTag(tag);
+    bubbles.push({el:tag,p:{x:sp.x,z:sp.z,y:.25},w:0,spot:true});
   });
 }
 
@@ -487,9 +486,7 @@ function makeOffenseTargets(){
     tag.setAttribute('aria-label',l[1]);
     tag.innerHTML=`<span class="in"><span class="rar">${icoSvg(l[0])}</span><span class="tx"><span class="nm"></span></span></span>`;
     tag.querySelector('.nm').textContent=c==='shot'?'Werfen':l[1];
-    tag.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(c);});
-    tag.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(c);});
-    tagsEl.appendChild(tag);
+    addDecisionTag(tag);
     bubbles.push({el:tag,p:{x:0,z:0,y:rimHeight()+.14},w:0,center:true});
   };
   for(const choice of ['drive','shot']){
@@ -536,9 +533,7 @@ function makeOffenseTargets(){
     tag.setAttribute('aria-label',label[1]);
     tag.innerHTML=`<span class="in"><span class="rar">${icoSvg(label[0])}</span><span class="tx"><span class="nm"></span></span></span>`;
     tag.querySelector('.nm').textContent=label[1];
-    tag.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(choice);});
-    tag.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve(choice);});
-    tagsEl.appendChild(tag);
+    addDecisionTag(tag);
     bubbles.push({el:tag,p:{x:tip.x,z:tip.y,y:.15},w:0,route:true});
   });
 }
@@ -559,10 +554,15 @@ const arrowRay=new T3.Raycaster(), arrowPointer=new T3.Vector2();
 function defenseArrowAt(x,y,rect,padding){
   arrowPointer.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
   arrowRay.setFromCamera(arrowPointer,cam);
-  const hits=arrowRay.intersectObjects(defenseArrows.map(a=>a.mesh),false);
-  if(hits.length)return hits[0].object.userData.choice;
-
+  const hits=[...new Set(arrowRay.intersectObjects(defenseArrows.map(a=>a.mesh),false).map(h=>h.object.userData.choice))];
   const project=p=>projectArrowPoint(p,rect);
+  const centerDist=arrow=>{const shaft=arrow.shaft.map(project);return Math.min(...shaft.slice(1).map((b,i)=>arrowSegmentDistance(x,y,shaft[i],b)));};
+  if(hits.length===1)return hits[0];
+  // Liegen zwei Pfeile übereinander (z. B. dpick:wing), entscheidet die nächste Mittellinie statt des ersten Treffers.
+  if(hits.length>1){let best=null,bd=Infinity;
+    for(const arrow of defenseArrows)if(hits.includes(arrow.choice)){const d=centerDist(arrow);if(d<bd){bd=d;best=arrow.choice;}}
+    return best;}
+
   let choice=null, bestEdge=Infinity, bestShaft=Infinity;
   for(const arrow of defenseArrows){
     const outline=arrow.outline.map(project);
@@ -574,8 +574,7 @@ function defenseArrowAt(x,y,rect,padding){
     });
     if(inside)edge=0;
     if(edge>padding||edge>bestEdge)continue;
-    const shaft=arrow.shaft.map(project);
-    const center=Math.min(...shaft.slice(1).map((b,i)=>arrowSegmentDistance(x,y,shaft[i],b)));
+    const center=centerDist(arrow);
     // Sichtbare Pfeilfläche zuerst, bei Überlappung entscheidet die nächste Mittellinie.
     if(edge<bestEdge||center<bestShaft){
       choice=arrow.choice;
@@ -586,30 +585,84 @@ function defenseArrowAt(x,y,rect,padding){
   return choice;
 }
 
-cv.addEventListener('pointerdown',e=>{
-  if(e.button!==0||G.phase!=='decide'||G.replay)return;
+// Nur beim Tippen nahe der Standposition prüfen, ob der eigene Körper
+// tatsächlich vor dem Pfeil liegt. Ein freier Schaft bleibt so antippbar.
+function hitsOwnTorso(x,y,rect){
+  const v=arrowProjection.set(Hd.x,.9,-Hd.z).applyMatrix4(cam.matrixWorldInverse);
+  // 40 cm um die Rumpfmitte, bei Nahaufnahmen auf 24 CSS-Pixel begrenzt.
+  const radius=Math.min(24,.4*rect.height*cam.projectionMatrix.elements[5]/(-2*v.z));
+  v.applyMatrix4(cam.projectionMatrix);
+  if(Math.hypot(x-rect.left-(1+v.x)*rect.width/2,y-rect.top-(1-v.y)*rect.height/2)>radius)return false;
+
+  const meshes=[];
+  const add=root=>root.traverseVisible(o=>{
+    if(o.isMesh&&o.material.visible&&o.material.opacity!==0)meshes.push(o);
+  });
+  for(const p of players)add(p.rig.root);
+  for(const a of defenseArrows)add(a.mesh);
+  add(ballMesh);
+  arrowPointer.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height);
+  arrowRay.setFromCamera(arrowPointer,cam);
+  const hit=arrowRay.intersectObjects(meshes,false)[0];
+  for(let o=hit?.object;o;o=o.parent)if(o===Hd.rig.root)return true;
+  return false;
+}
+
+function courtChoiceAt(e,precise){
   const rect=cv.getBoundingClientRect(),touch=e.pointerType==='touch';
-  if(defenseArrows.length){
-    const choice=defenseArrowAt(e.clientX,e.clientY,rect,touch?22:8);
-    if(choice){e.preventDefault();resolve(choice);return;}
-  }
-  const scr=(x,y,z)=>{const v=arrowProjection.set(x,y,-z).project(cam);return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2};};
-  if(isHoopShot(G.sc)){
-    const rim=scr(0,rimHeight(),0);
-    if(Math.hypot(e.clientX-rim.x,e.clientY-rim.y)<=(touch?62:48)){e.preventDefault();resolve('shot');return;}
-  }
-  const ps=passers();
-  if(ps.length){
-    let best=null,bd=touch?46:34;
-    for(const p of ps){const sp=scr(p.x,1.05,p.z),d=Math.hypot(e.clientX-sp.x,e.clientY-sp.y);if(d<bd){bd=d;best=p;}}
-    if(best){e.preventDefault();resolve('pass:'+best.role);return;}
-  }
   const stayBtn=standOptions.querySelector('.standOption[data-c]');
-  if(stayBtn&&Hd){
-    const me=scr(Hd.x,.9,Hd.z);
-    if(Math.hypot(e.clientX-me.x,e.clientY-me.y)<=(touch?48:36)){e.preventDefault();resolve(stayBtn.dataset.c);}
+  if(defenseArrows.length){
+    if(stayBtn&&Hd&&hitsOwnTorso(e.clientX,e.clientY,rect))return stayBtn.dataset.c;
+    const arrow=defenseArrowAt(e.clientX,e.clientY,rect,precise?0:touch?22:8);
+    if(arrow)return arrow;
   }
-});
+  // Überlappende Tippflächen: nächstes sichtbares Ziel, im selben Pixel das vordere.
+  let choice=null,distance=Infinity,depth=Infinity;
+  const consider=(action,x,y,z,radius,meters)=>{
+    const v=arrowProjection.set(x,y,-z).applyMatrix4(cam.matrixWorldInverse);
+    // Am Schildrand nur die projizierte Körpermitte bzw. den Ring berücksichtigen,
+    // nicht die große Tipptoleranz des freien Spielfelds.
+    if(precise)radius=Math.min(radius,meters*rect.height*cam.projectionMatrix.elements[5]/(-2*v.z));
+    v.applyMatrix4(cam.projectionMatrix);
+    if(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))>1)return;
+    const d=Math.hypot(e.clientX-rect.left-(v.x+1)*rect.width/2,e.clientY-rect.top-(1-v.y)*rect.height/2);
+    if(d>radius)return;
+    if(d<distance-1||(Math.abs(d-distance)<=1&&v.z<depth)){
+      choice=action;distance=d;depth=v.z;
+    }
+  };
+  if(isHoopShot(G.sc))consider('shot',0,rimHeight(),0,touch?62:48,.23);
+  for(const p of passers())if(p.rig.root.visible)consider('pass:'+p.role,p.x,1.05,p.z,touch?46:34,.25);
+  if(stayBtn&&Hd)consider(stayBtn.dataset.c,Hd.x,.9,Hd.z,touch?48:36,.25);
+  return choice;
+}
+
+function pressCourtTarget(e){
+  if(e.button!==0||G.phase!=='decide'||G.replay)return;
+  const tag=e.currentTarget===cv?null:e.currentTarget;
+  // Chrome kann den Touch dem nahen Button zuweisen, auch jenseits seines
+  // unsichtbaren CSS-Rands. Nur im sichtbaren, abgerundeten Schild hat es Vorrang.
+  if(tag){
+    const r=tag.getBoundingClientRect(),radius=r.height/2;
+    const x=clamp(e.clientX,r.left+radius,r.right-radius);
+    if(Math.hypot(e.clientX-x,e.clientY-r.top-radius)<=radius){
+      e.preventDefault();resolve(tag.dataset.c);return;
+    }
+  }
+  const choice=courtChoiceAt(e,!!tag)||tag?.dataset.c;
+  if(choice){e.preventDefault();resolve(choice);}
+}
+cv.addEventListener('pointerdown',pressCourtTarget);
+
+function addDecisionTag(tag){
+  tag.addEventListener('pointerdown',pressCourtTarget);
+  // Leertaste am fokussierten Button gehört ihm, nicht dem globalen Wurfkürzel.
+  tag.addEventListener('keydown',e=>{if(e.key===' ')e.stopPropagation();});
+  tag.addEventListener('click',e=>{
+    if(e.detail===0&&G.phase==='decide'&&!G.replay)resolve(tag.dataset.c);
+  });
+  tagsEl.appendChild(tag);
+}
 
 function clearBubbles(){
   tagsEl.innerHTML='';
@@ -642,7 +695,7 @@ function makeBubbles(){clearBubbles();
   const targets=guide?.revealed?passers().filter(p=>'pass:'+p.role===G.sc.ans):passers();
   targets.forEach(p=>{const b=document.createElement('button');b.className='tag'+(G.replay?' off':'');b.dataset.r=p.role;b.dataset.c='pass:'+p.role;b.setAttribute('aria-label','Pass zu '+(p.name||'Mitspieler'));
     b.innerHTML=`<span class="in"><span class="no">${p.key}</span><span class="tx"><span class="cap">Pass</span><span class="nm"></span></span></span>`;const nm=p.name||'Mitspieler';b.querySelector('.nm').textContent=nm;if(nm.length>10&&nm.includes(' '))b.classList.add('two');
-    b.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve(b.dataset.c);});tagsEl.appendChild(b);bubbles.push({el:b,p,w:0});});
+    addDecisionTag(b);bubbles.push({el:b,p,w:0});});
   if(isRoutePlay(G.sc))makeOffenseTargets();
   posBubbles(true);}
 const pv=new T3.Vector3();
@@ -651,24 +704,116 @@ function projectPlayerTag(p,oldHeight){
   else pv.set(p.x,p.y??(oldHeight+(p.jy||0)),-p.z);
   return pv.project(cam);
 }
-// Schilder auf dem Spielfeld: Korb-Ziel sitzt mittig am Ring, Spieler-/Pfeil-Schilder weichen einander aus
-function layBubbles(mini){const th=30,gap=5,bt=VH-($('bottom').offsetHeight||36)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w}]:[];let bad=0;
-  const items=bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);const mw=b.center?36:30;return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini?mw:b.w};});
-  // Korb-Ziel zuerst fest am Korb verankern, damit Pass-Schilder es nicht verdecken.
-  items.filter(o=>o.b.center).forEach(o=>{
-    o.x=clamp(o.ax-o.w/2,6,W-6-o.w);o.y=clamp(o.ay-th/2,56,bt-th);placed.push(o);
+// Schilder auf dem Spielfeld dürfen nicht verdecken, wonach gefragt wird (Kick-out: „Zum Korb“ lag auf dem Helfer,
+// „DU“ auf seinem Kopf). Hindernisse sind die Körper aller Spieler (wichtige zählen dreifach: du, Ballführer, Helfer,
+// dein Verteidiger bzw. Gegenspieler, die Verteidiger der Anspielstationen) und der Ball.
+const TAG_TH=30,TAG_GAP=5;
+function tagScr(x,y,z){pv.set(x,y,-z).project(cam);return pv.z>1?null:{x:(pv.x+1)/2*W,y:(1-pv.y)/2*H};}
+function tagObstacles(skip){const sc=G.sc,out=[];if(!sc||!Hd)return out;
+  const key=new Set([Hd,ball.owner,sc.helper&&role(sc.helper),role('dH'),role('M'),role('B'),sc.ballAt&&role(sc.ballAt)]);
+  for(const p of passers()){
+    key.add(p);
+    key.add(GUARD[p.role]);
+  }
+  players.forEach(p=>{if(p===skip||!p.rig?.root.visible)return;const f=tagScr(p.x,0,p.z),t=tagScr(p.x,1.75*(p.rig.root.scale?.y||1),p.z);if(!f||!t)return;
+    const h=f.y-t.y,w=Math.max(10,h*.4);out.push({p,x:f.x-w/2,y:t.y,w,h,k:key.has(p)?3:1});});
+  const b=tagScr(ball.x,ball.y,ball.z);if(b)out.push({x:b.x-9,y:b.y-9,w:18,h:18,k:3});
+  // Gelber Ring unter dir bleibt sichtbar (Schilder lagen bei Platzmangel darauf, z. B. „Backdoor-Cut“ auf 320 px)
+  {const l=tagScr(Hd.x-.7,0,Hd.z),rr=tagScr(Hd.x+.7,0,Hd.z),n=tagScr(Hd.x,0,Hd.z-.7),f=tagScr(Hd.x,0,Hd.z+.7);
+    if(l&&rr&&n&&f){const x0=Math.min(l.x,rr.x),y0=Math.min(n.y,f.y);out.push({ring:true,x:x0,y:y0,w:Math.max(l.x,rr.x)-x0,h:Math.max(n.y,f.y)-y0,k:2});}}
+  if(sc.play==='dkick'){
+    const rim=tagScr(0,rimHeight(),0);
+    if(rim)out.push({x:rim.x-14,y:rim.y-8,w:28,h:16,k:2});
+  }
+  // Laufweg-Pfeile auf dem Boden sollen sichtbar bleiben
+  defenseArrows.forEach(a=>a.shaft.forEach((q,i)=>{if(i%3)return;const s=tagScr(q.x,ARROW_Y,q.y);if(s)out.push({x:s.x-8,y:s.y-6,w:16,h:12,k:.5});}));
+  return out;}
+const rectHit=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+// Kosten einer Schildposition: Überlappung mit anderen Schildern (hart), verdeckter Anteil der Körper, Abstand zum Anker
+function tagCost(r,obs,placed,ax,ay,near=.06){
+  let cost=Math.hypot(r.x+r.w/2-ax,r.y+r.h/2-ay)*near;
+  for(const q of placed){
+    const padded={x:q.x-TAG_GAP,y:q.y-TAG_GAP,w:q.w+2*TAG_GAP,h:q.h+2*TAG_GAP};
+    if(rectHit(r,padded))cost+=1000;
+  }
+  for(const obstacle of obs){
+    const overlap=rectHit(r,obstacle);
+    if(overlap)cost+=obstacle.k*60*overlap/Math.max(1,obstacle.w*obstacle.h);
+  }
+  return cost;
+}
+function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetHeight||36)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w,h:ME.h||30}]:[];let bad=0;
+  const obs=tagObstacles(),fitIn=r=>({x:clamp(r.x,6,W-6-r.w),y:clamp(r.y,56,bt-th),w:r.w,h:th});
+  // Schaftmitten bleiben als Tippziele frei, auch bei kompakten Abwehrschildern.
+  const mids=defenseArrows.map(a=>{
+    const q=a.shaft[Math.floor(a.shaft.length/2)];
+    return {choice:a.choice,m:q&&tagScr(q.x,ARROW_Y,q.y)};
   });
-  items.filter(o=>!o.b.center).sort((a,c)=>c.ay-a.ay).forEach(o=>{const w=o.w;let x=clamp(o.ax-w/2,6,W-6-w),y=clamp(o.b.route?o.ay-th/2:o.ay-th-9,56,bt-th),hit;
-    for(let k=0;k<6;k++){hit=placed.find(q=>x<q.x+q.w+gap&&q.x<x+w+gap&&y<q.y+th+gap&&q.y<y+th+gap);if(!hit)break;
-      const up=hit.y-th-gap,dn=hit.y+th+gap;
-      if(o.b.route&&hit.b?.center&&dn<=bt-th)y=dn;
-      else if(up>=56)y=up;
-      else x=o.ax<hit.x+hit.w/2?Math.max(6,hit.x-w-gap):Math.min(W-6-w,hit.x+hit.w+gap);}
-    if(hit||Math.abs(x+w/2-o.ax)>w/2+20)bad++;o.x=x;o.y=y;placed.push(o);});
+  const blocksArrow=(o,r)=>mids.some(({choice,m})=>m&&choice!==o.b.el.dataset.c&&
+    m.x>r.x-4&&m.x<r.x+r.w+4&&m.y>r.y-4&&m.y<r.y+th+4);
+  const items=bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);const mw=b.center?36:30;return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini?mw:b.w};});
+  const best=(o,candidates)=>{
+    // Laufweg- und Positionsschilder gehören an ihre Pfeilspitze: Abstand dorthin zählt stärker.
+    const near=(o.b.route||o.b.spot) ? .32 : .06;
+    let cost=Infinity,rect;
+    for(const [dx,y,penalty] of candidates){
+      const r=fitIn({x:o.ax-o.w/2+dx,y,w:o.w});
+      const candidateCost=tagCost(r,obs,placed,o.ax,o.ay,near)+penalty+
+        ((mini||o.b.spot)&&blocksArrow(o,r)?120:0);
+      if(candidateCost<cost){
+        cost=candidateCost;
+        rect=r;
+      }
+    }
+    return {r:rect,c:cost};
+  };
+  const order=o=>o.b.center?0:o.b.route||o.b.spot?1:2;
+  items.sort((a,c)=>order(a)-order(c)||c.ay-a.ay).forEach(o=>{const w=o.w,cands=[];let pin=false;
+    if(o.b.center){
+      // Korb-Ziel: am Ring, sonst auf dem Brett darüber oder daneben (nicht auf dem Center unter dem Korb)
+      for(const [dx,dy] of [[0,0],[0,-th-6],[0,-2*th],[-w*.75,-th*.5],[w*.75,-th*.5]])cands.push([dx,o.ay-th/2+dy,Math.abs(dy)*.3]);
+    }else if(o.b.route||o.b.spot){
+      // Ziel eines Laufwegs: auf der Spitze, sonst daneben, dahinter oder am Schaft. Pfeil und Schild haben dieselbe Farbe.
+      const a=defenseArrows.find(q=>q.choice===o.b.el.dataset.c),sh=a?a.shaft.map(q=>tagScr(q.x,ARROW_Y,q.y)).filter(Boolean):[];
+      const tip=sh.at(-1)||{x:o.ax,y:o.ay},prev=sh.at(-3)||sh[0]||tip,dl=Math.hypot(tip.x-prev.x,tip.y-prev.y)||1,ux=(tip.x-prev.x)/dl,uy=(tip.y-prev.y)/dl;
+      // Zuerst hinter der Spitze in Pfeilrichtung (Pfeil bleibt ganz sichtbar), dann seitlich, zuletzt auf der Spitze
+      const ex=w*.5+6,ey=th*.5+6,base=[];
+      // Bei einem sehr kurzen Pfeil endet der Weg noch im eigenen Ring.
+      // Seitlich ausweichen, auch wenn am unteren Bildschirmrand kein Platz ist.
+      const ring=obs.find(q=>q.ring);
+      if(ring&&tip.x>=ring.x&&tip.x<=ring.x+ring.w&&tip.y>=ring.y&&tip.y<=ring.y+ring.h){
+        for(const x of [ring.x-ex,ring.x+ring.w+ex])base.push([x-tip.x,-th/2,0]);
+      }
+      for(const k of [1,1.5])base.push([ux*ex*k,uy*ey*k-th/2,0],[-uy*(ex+8)*k,ux*(ey+4)*k-th/2,4],[uy*(ex+8)*k,-ux*(ey+4)*k-th/2,4]);
+      base.push([0,-th/2,12],[0,-th-8,8],[0,-2*th-14,12],[-w*.3,-2*th-14,14],[w*.3,-2*th-14,14],[0,-3*th-20,16]);
+      // Ausweichplätze unterhalb (Richtung Kamera, dort ist meist freier Boden), falls um die Spitze alles belegt ist
+      for(const k of [1,2,3])base.push([0,k*(th+gap)-th/2+6,6*k],[-(w*.5+20),k*(th+gap)*.8-th/2,6*k+4],[w*.5+20,k*(th+gap)*.8-th/2,6*k+4]);
+      base.forEach(([dx,dy,pen])=>cands.push([tip.x-o.ax+dx,tip.y+dy,pen]));
+      [.55,.35].forEach(u=>{const q=sh[Math.round(u*(sh.length-1))];if(q)for(const sd of [-1,1])cands.push([q.x-o.ax+sd*(w*.5+16),q.y-th/2,10]);});
+      Object.assign(o,{tx:tip.x,ty:tip.y});pin=true;
+    }else{
+      // Pass-Schild: über dem Kopf, sonst höher oder etwas seitlich (die Spitze zeigt weiter auf den Kopf)
+      for(const k of [0,1,2,3,4])for(const dx of [0,-w*.32,w*.32,-w*.6,w*.6]){
+        cands.push([dx,o.ay-th-9-k*(th+gap),k*(mini?7:4)+Math.abs(dx)*.05+(Math.abs(dx)>w*.5?10:0)]);
+      }
+      // Daneben (Kopf- bzw. Brusthöhe): Bei Kurzschildern zeigt eine kurze Linie zum Kopf, das ist näher als zwei Zeilen darüber.
+      const ft=tagScr(o.b.p.x,0,o.b.p.z),bodyH=ft?Math.max(20,ft.y-o.ay):60;
+      for(const sd of [-1,1]){cands.push([sd*(w*.5+(mini?14:22)),o.ay-th*.5,mini?12:40]);
+        if(mini)cands.push([sd*(w*.5+12),o.ay+bodyH*.3-th*.5,16]);}
+    }
+    const{r,c}=best(o,cands);
+    Object.assign(o,r,{pin});
+    placed.push(o);
+    // Bei breiten Schildern erst die kompakte Darstellung versuchen.
+    if(!mini&&blocksArrow(o,r))bad++;
+    // Steht ein Pass-Schild mehr als eine Zeile über dem Kopf, ist es zu eng: dann erst die Kurzschilder (nur Nummer)
+    // probieren, statt große Schilder über der Tribüne zu stapeln (320 px: bis 146 px über dem Empfänger).
+    const lift=!pin&&!o.b.center?o.ay-(o.y+th):0;
+    if(c>=1000||(!pin&&Math.abs(o.x+w/2-o.ax)>w/2+20)||(!mini&&lift>th+gap+14))bad++;});
   return{placed:placed.filter(o=>o.b),bad};}
 // Schild „DU“ über dem eigenen Spieler (Bildschirmgröße fest, damit es auch auf dem Handy gut lesbar ist).
 // Die Pass-Schilder weichen ihm aus (layBubbles).
-const meEl=$('meTag'),ME={on:false,x:0,y:0,w:0,lx:-1,ly:-1,key:''};
+const meEl=$('meTag'),ME={on:false,x:0,y:0,w:0,h:34,lx:-1,ly:-1,key:''};
 function roleInfo(){
   const sc=G.sc;
   if(sc?.def)return{cls:'def',short:'ABWEHR',chip:'Abwehr · Du verteidigst',me:'DU · ABWEHR',icon:'shield'};
@@ -695,13 +840,49 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
   if(on!==ME.on){ME.on=on;meEl.classList.toggle('hidden',!on);if(on){ME.w=meEl.offsetWidth||52;ME.lx=-1;}}
   meEl.classList.toggle('dec',ph==='decide');if(!on)return;
   const bEl=$('bottom'),maxY=!bEl.classList.contains('hidden')&&bEl.offsetHeight?Math.min(VH-40,VH-bEl.offsetHeight-38):VH-40;
-  const x=Math.round(clamp((pv.x+1)/2*W-ME.w/2,6,W-6-ME.w)),y=Math.round(clamp((1-pv.y)/2*H-41,62,Math.max(62,maxY)));ME.x=x;ME.y=y;
+  const ax=(pv.x+1)/2*W,ay=(1-pv.y)/2*H,fit=(dx,dy)=>({x:clamp(ax-ME.w/2+dx,6,W-6-ME.w),y:clamp(ay-41+dy,62,Math.max(62,maxY)),w:ME.w,h:ME.h});
+  let r=fit(0,0),below=false;
+  // Im Entscheidungsbild steht alles still: Verdeckt „DU“ dort einen anderen Spieler (z. B. den Helfer direkt vor dir),
+  // rückt es etwas höher oder zur Seite, notfalls unter deine Füße (Spitze zeigt dann nach oben).
+  if(ph==='decide'&&!G.replay){const obs=tagObstacles(Hd),cost=q=>tagCost(q,obs,[],ax,ay-41+ME.h/2);let bc=cost(r);
+    // Unter den Füßen erst unterhalb des gelben Rings (Radius ca. 0,7 m), sonst lag „DU“ auf ihm.
+    if(bc>8){const rb=[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].map(([dx,dz])=>tagScr(Hd.x+dx,0,Hd.z+dz)?.y).filter(y=>y!==undefined),fy=rb.length?Math.max(...rb)-ay+45:60;
+      // Direkt unter dem Korb weist ein seitliches Schild oft auf den Verfolger.
+      const kick=G.sc.play==='dkick',sidePenalty=kick?7:4;
+      const alternatives=[
+        [0,-14,2],[0,fy,kick?0:10,true],
+        [-ME.w*.7,-6,sidePenalty],[ME.w*.7,-6,sidePenalty],
+        [-ME.w*.7,-24,sidePenalty+2],[ME.w*.7,-24,sidePenalty+2]
+      ];
+      for(const [dx,dy,pen,lo] of alternatives){
+        const q=fit(dx,dy),c=cost(q)+pen;if(c<bc){bc=c;r=q;below=!!lo;}}}}
+  meEl.classList.toggle('below',below);
+  const x=Math.round(r.x),y=Math.round(r.y);ME.x=x;ME.y=y;
   if(x!==ME.lx||y!==ME.ly){ME.lx=x;ME.ly=y;meEl.style.transform=`translate(${x}px,${y}px)`;}}
 // Pass-Schilder über den Mitspielern: Spitze zeigt auf den Kopf, Schilder weichen sich aus.
 // Wird es zu eng (z. B. Handy quer), zeigen alle Schilder nur die Nummer.
 function posBubbles(re){if(re||G.tagMini===undefined){bubbles.forEach(b=>{b.el.classList.remove('mini');b.w=b.el.offsetWidth||110;b.lx=undefined;});G.tagMini=layBubbles(false).bad>0;bubbles.forEach(b=>b.el.classList.toggle('mini',G.tagMini));}
-  layBubbles(G.tagMini).placed.forEach(({b,x,y,w,ax})=>{if(b.lx!==undefined&&Math.abs(b.lx-x)<2&&Math.abs(b.ly-y)<2)return;b.lx=x=Math.round(x);b.ly=y=Math.round(y);
-    b.el.style.transform=`translate(${x}px,${y}px)`;b.el.style.setProperty('--ax',Math.round(clamp(ax-x,12,w-12))+'px');});}
+  layBubbles(G.tagMini).placed.forEach(({b,x,y,w,ax,ay,pin,tx,ty})=>{if(b.lx!==undefined&&Math.abs(b.lx-x)<2&&Math.abs(b.ly-y)<2)return;b.lx=x=Math.round(x);b.ly=y=Math.round(y);
+    b.el.style.transform=`translate(${x}px,${y}px)`;b.el.style.setProperty('--ax',Math.round(clamp(ax-x,12,w-12))+'px');
+    // Laufweg-Schilder neben der Pfeilspitze brauchen keine Spitze (gleiche Farbe wie der Pfeil)
+    // Pass-Schild neben dem Kopf: Spitze aus, die Linie zeigt die Zuordnung.
+    b.el.classList.toggle('loose',pin?!(ay>=y+TAG_TH+2&&ay<=y+TAG_TH+22&&ax>=x+10&&ax<=x+w-10):!b.center&&(ay<y+TAG_TH||ax<x+4||ax>x+w-4));
+    tagLead(b,x,y,w,pin,ax,ay,tx,ty);});}
+// Steht ein Schild bei Platzmangel weiter weg, zeigt eine dünne Linie, wohin es gehört:
+// Pass-Schild von der Spitze zum Kopf, Laufweg-/Positionsschild vom Rand zur Pfeilspitze.
+function tagLead(b,x,y,w,pin,ax,ay,tx,ty){
+  let x0,y0,x1,y1,side=false;
+  if(b.center){if(b.lead)b.lead.hidden=true;return;}
+  if(pin){if(tx===undefined)return;x1=tx;y1=ty;x0=clamp(tx,x+8,x+w-8);y0=clamp(ty,y+4,y+TAG_TH-4);}
+  else if(ax<x+4||ax>x+w-4){side=true;x0=ax<x?x:x+w;y0=clamp(ay,y+6,y+TAG_TH-6);x1=ax+(ax<x?6:-6);y1=ay+6;}
+  else{x0=x+clamp(ax-x,12,w-12);y0=y+TAG_TH+7;x1=ax;y1=ay-3;}
+  const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy),far=len>(pin?26:side?4:14); // neben dem Kopf ohne Spitze: immer eine kurze Linie
+  if(!far){if(b.lead)b.lead.hidden=true;return;}
+  if(!b.lead){b.lead=document.createElement('i');b.lead.className='tagLead';b.lead.setAttribute('aria-hidden','true');b.el.appendChild(b.lead);}
+  // Die Linie endet kurz vor dem Ziel, damit Kopf bzw. Pfeilspitze frei bleiben.
+  const l=Math.max(0,len-(pin?6:2));
+  b.lead.hidden=false;b.lead.style.cssText=`left:${x0-x-2}px;top:${y0-y-2}px;width:${l}px;transform:rotate(${Math.atan2(dy,dx)}rad)`;
+}
 function pressBtn(e){e.preventDefault();const b=e.currentTarget;if(!b.disabled&&G.phase==='decide'&&!G.replay)resolve(b.dataset.c);}
 const svgI=(n,c)=>`<svg class="i${c?' '+c:''}"><use href="#i-${n}"/></svg>`;
 const ICO={
@@ -740,19 +921,21 @@ function playsSum(){const all=playsOf(G.pos).length,n=G.plays.length;$('playsSum
 $('playsTog').onclick=()=>{const t=$('playsTog'),open=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',open);$('plays').classList.toggle('hidden',!open);};
 document.querySelectorAll('.pico').forEach(e=>e.innerHTML=posIcon(e.dataset.pos));
 selGroup('lvl','l',v=>G.level=+v);
+function modeForAge(age){return age==='U10'?4:5;}
 function showAge(age){
   basketMount.position.y=(age==='U14'?3.05:2.60)-rimG.position.y;
   // Pfosten steht fest (Fuß bei 0,9 m) und endet knapp über dem Arm, der mit dem Korb hoch- und runterfährt
   const top=3.65+basketMount.position.y,h=top-.9;basketPost.scale.y=h/3.4;basketPost.position.y=.9+h/2;syncFarHoop();
   // Altersklasse bestimmt die Spielform: U10 4 gegen 4, ab U12 5 gegen 5
-  G.mode=age==='U10'?4:5;store.set('pgt_mode',String(G.mode));
+  G.mode=modeForAge(age);store.set('pgt_mode',String(G.mode));
   for(const id of ['age','wAge']){
     markSel(id,'age',age);
     for(const button of $(id).querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.age===age));
   }
 }
 for(const id of ['age','wAge'])selGroup(id,'age',age=>{
-  PROFILE.age=age;saveProf();showAge(age);if(G.phase==='menu'){renderHomework();computeFit();demo();}
+  PROFILE.age=age;saveProf();showAge(age);
+  if(G.phase==='menu'){renderHomework();computeFit();demo();}
 });
 selGroup('pos','v',v=>{G.pos=v;store.set('pgt_pos',v);renderPlayChips();demo();});
 {showAge(PROFILE.age);
@@ -843,7 +1026,7 @@ function startKickComparison(version){
 }
 $('kickBefore').onclick=()=>startKickComparison('before');
 $('kickAfter').onclick=()=>startKickComparison('after');
-$('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.nextLv){G.level=G.nextLv;G.nextLv=0;markSel('lvl','l',G.level);refreshBest();}newGame();};$('menuBtn').onclick=toMenu;$('quitBtn').onclick=toMenu;$('fbMenu').onclick=toMenu;$('lgBtn').onclick=()=>{$('lgd').classList.remove('hidden');$('lgBtn').classList.add('hidden');};
+$('startBtn').onclick=newGame;$('againBtn').onclick=()=>{if(G.task){openHomeworkStart(G.task);return;}if(G.nextLv){G.level=G.nextLv;G.nextLv=0;markSel('lvl','l',G.level);refreshBest();}newGame();};$('menuBtn').onclick=toMenu;$('quitBtn').onclick=toMenu;$('fbMenu').onclick=toMenu;$('lgBtn').onclick=()=>{$('lgd').classList.remove('hidden');$('lgBtn').classList.add('hidden');};
 function toMenu(){if(guide)exitGuide();if(G.match)leaveMatch();endInspection();hush();rotHide();
   if(kickComparison){
     Object.assign(G,kickComparison.saved);kickComparison=null;
@@ -922,7 +1105,7 @@ document.querySelectorAll('#wPos .lvb').forEach(b=>b.onclick=()=>{WEL.pos=b.data
 function welDone(){const n=cleanName($('wName').value);if(n)store.set('pgt_name',n);saveProf();store.set('pgt_welcome','1');$('welcome').classList.add('hidden');
   G.pos=WEL.pos;store.set('pgt_pos',G.pos);markSel('pos','v',G.pos);renderPlayChips();renderStrip();refreshBest();}
 $('wSkip').onclick=()=>{welDone();showInvitation();demo();};
-$('wGo').onclick=()=>{welDone();if(showInvitation())return;if(incomingTask){startHomework(incomingTask);return;}
+$('wGo').onclick=()=>{welDone();if(showInvitation())return;if(incomingTask){openHomeworkStart(incomingTask);return;}
   G.level=1;markSel('lvl','l',1);G.noLimit=true;$('noLimit').checked=true;G.rounds=5;G.first=true;newGame();};
 
 

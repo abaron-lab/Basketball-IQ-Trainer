@@ -127,6 +127,8 @@ function drawGuide(){
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
 // Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
 const CAM_HI={h:4.2,back:7};
+// Anhebung im Hochformat, solange die Szene weniger als CAM_FILL der Höhe füllt (computeFit)
+const CAM_LIFT=1.8,CAM_FILL=.5;
 let camDir={x:0,z:1},camPos=null,fit={f:600,px:0,py:0};
 function camPose(hx,hz,dx,dz){
   const angle=replayAngle+(cameraChoice==='broadcast'?1.05:0);
@@ -144,8 +146,16 @@ function camPose(hx,hz,dx,dz){
   // dem Korb bei z ≈ 5,2. Liegt die Kamera außerhalb von CAM_BOX, rückt sie auf der Linie zum Spieler heran und
   // geht dafür etwas höher (bis CAM_BOX.y), damit der Überblick bleibt (z. B. Ecke: Blick quer über das Feld).
   const ox=-dx*CP.back+rx*side,oz=-dz*CP.back+rz*side,k=camInside(hx,hz,ox,oz);
-  return{pos:[hx+ox*k,Math.min(Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),camTop()),hz+oz*k],
+  const pose={pos:[hx+ox*k,Math.min(Math.max(height,Math.min(height+(1-k)*CP.back*.55,CAM_BOX.y)),camTop()),hz+oz*k],
     look:[hx+dx*CP.look+rx*side*.4,CP.lookY,hz+dz*CP.look+rz*side*.4]};
+  // Hochformat bei breiter Aufstellung (Kick-out, Einwurf): Von hinten bestimmt die Breite des Feldes die Größe,
+  // alle Spieler waren nur gut 40 px hoch. Schräg von der Seite (camHi, feste Weltposition je Spielzug, unabhängig
+  // von der Lösung) liegen sie mehr hintereinander als nebeneinander und werden größer. CP.hi blendet nach Seitenverhältnis über.
+  const hi=G.sc?.camHi,u=hi&&!angle&&(!cameraChoice||cameraChoice==='coach'||cameraChoice==='still')?CP.hi||0:0;
+  // Die Anhebung aus computeFit (CP.h über CP.h0) gilt auch hier, höchstens bis CAM_BOX.y bzw. camTop().
+  if(u>0){const P=[hi.x,Math.min(hi.y+Math.max(0,CP.h-(CP.h0??CP.h)),CAM_BOX.y,camTop()),hi.z],L=[hi.lx,CP.lookY,hi.lz];
+    for(let i=0;i<3;i++){pose.pos[i]=lerp(pose.pos[i],P[i],u);pose.look[i]=lerp(pose.look[i],L[i],u);}}
+  return pose;
 }
 const CAM_BOX={x:9.6,zMin:-27.8,zMax:5,y:6.4}; // y: höchstens so hoch beim Heranrücken, das Dach der Vereinshalle liegt bei 7,6 m
 // Höchste Kamera: In der Vereinshalle hängen die Leimholzbinder bis 6,74 m herunter, darüber liegt das Dach.
@@ -171,8 +181,13 @@ function computeFit(){
   const ch=ctrl.classList.contains('hidden')?48:Math.max(ctrl.offsetHeight,26)+stand;
   const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
-  CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);
+  CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);CP.hi=smooth(clamp((t-.15)/.35,0,1));
   const sc=G.sc;if(!sc)return;
+  // Beim Kick-out die Hilfe im Hochformat seitlich vom Ballführer zeigen.
+  // Der Blickwinkel bleibt bei freier Bahn und bei Hilfe von beiden Seiten gleich.
+  if(sc.play==='dkick'&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
+    CP.side=lerp(CP.side,3.2,t);
+  }
   // Die drei Spieler auf der Korbachse beim zweiten Durchbruch trennen.
   if(sc.driveRead&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
     CP.side=3.6;
@@ -185,7 +200,9 @@ function computeFit(){
     CP.back=Math.max(CP.back,sc.rear+4.8);
     CP.h=Math.max(CP.h,Math.min(5.6,3+sc.rear*.4));
   }
-  const v=new T3.Vector3(),zw=sc.rear>1.2?1:lerp(1,1/.96,t);
+  // Schräge Kamera (camHi): Der vorderste Spieler steht groß am Rand, deshalb dort den normalen seitlichen Rand behalten.
+  CP.h0=CP.h;
+  const v=new T3.Vector3(),zw=sc.rear>1.2||(sc.camHi&&CP.hi>.5)?1:lerp(1,1/.96,t);
   const measure=()=>{
     const pose=camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z);
     tmpCam.position.copy(V(...pose.pos));tmpCam.lookAt(V(...pose.look));tmpCam.updateMatrixWorld();
@@ -195,16 +212,73 @@ function computeFit(){
     // (zw bis 1/0,93): Die äußeren Spieler stehen knapp am Bildrand, ihre Körpermitte bleibt im Bild.
     const f=Math.min(rw*zw/(mxx-mnx),rh/(mxy-mny),H*1.5/.93)*.93;
     return{mnx,mxx,mny,mxy,f,fill:f*(mxy-mny)/rh};};
-  const m=measure();
+  let m=measure();
   // Hochformat: Früher hob computeFit() die Kamera hier um bis zu 4 m an (#93). Das wirkte wie eine Draufsicht
-  // und reichte in der Vereinshalle in die Decke; jetzt bleibt sie bei CAM_HI, näher an der Sicht des Spielers.
+  // und reichte in der Vereinshalle in die Decke. Bestimmt die Breite die Größe, stehen alle Spieler sonst in einem
+  // schmalen Streifen (Kick-out: 8 % der Höhe) unter viel Hallendecke, und wer vor dir steht, verdeckt sich mit dir.
+  // Deshalb nur so weit anheben, bis die Szene gut die Hälfte der Höhe füllt (höchstens CAM_LIFT, unter camTop()).
+  if(t>.25&&!replayAngle&&cameraChoice!=='player'&&cameraChoice!=='broadcast'){
+    const h0=CP.h,top=Math.min(h0+CAM_LIFT*t,camTop()-.1);
+    for(let h=h0+.3;m.fill<CAM_FILL&&h<=top+.001;h+=.3){CP.h=h;const n=measure();if(n.fill<m.fill+.002){CP.h=h-.3;break;}m=n;}
+  }
   const{mnx,mxx,mny,mxy,f}=m;
   let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*((sc.featured||sc.driveRead)?.06:.42);
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
-  fit={f,px,py};if(!camMode)applyFit();
+  fit={f,px,py,k:1};
+  fit.ap=approachPlan(sc,camPose(sc.he.x,sc.he.z,sc.dir.x,sc.dir.z),f,px,py,{left,right,top:56,bot});
+  if(!camMode)applyFit();
 }
-function applyFit(){const{f,px,py}=fit;const Fw=2*Math.max(px,W-px),Fh=2*Math.max(py,H-py);
+// Anlauf mit schräger Hochformat-Kamera (camHi): Die Kamera steht fest und ist auf das Entscheidungsbild ausgerichtet.
+// Du startest aber oft außerhalb davon (Flügel, Mitte hinter der Kamera), dein Verteidiger ebenso. Deshalb schaut die
+// Kamera am Anfang des Anlaufs zu dir hin (Drehung um die eigene Achse, falls nötig etwas weiter) und dreht dann in
+// einer weichen Bewegung zurück. Ab tb ist sie genau so ausgerichtet wie bisher, das Entscheidungsbild bleibt gleich.
+// Geplant wird aus den Wegen von dir und deinem Verteidiger, nicht aus dem Helfer: Die Kamera verrät die Lösung nicht.
+function approachPlan(sc,pose,f,px,py,box){
+  if(!sc.camHi||!sc.camFix||!(CP.hi>0)||replayAngle||(cameraChoice&&cameraChoice!=='coach'&&cameraChoice!=='still'))return null;
+  const who=[role('H'),role('dH')].filter(p=>p&&p.path);if(!who.length)return null;
+  const T=sc.T,C=[pose.pos[0],pose.pos[1],-pose.pos[2]],L0=[pose.look[0]-pose.pos[0],pose.look[1]-pose.pos[1],-pose.look[2]+pose.pos[2]];
+  const basis=th=>{const c=Math.cos(th),s=Math.sin(th),fx=L0[0]*c+L0[2]*s,fz=L0[2]*c-L0[0]*s,fy=L0[1],n=Math.hypot(fx,fy,fz);
+    const F=[fx/n,fy/n,fz/n],rn=Math.hypot(F[2],F[0]),R=[-F[2]/rn,0,F[0]/rn],U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];return{F,R,U};};
+  // Abtastung: Fuß und Kopf je Spieler, alle 0,05 s
+  const mates=players.filter(p=>p.team===HTEAM&&p.role!=='H'&&p.path);
+  const S=[];for(let t=0;t<=T+1e-6;t+=.05)S.push({t,p:who.map(p=>{const[x,z]=evalPath(p.path,t,p.lin);return[[x,0,-z],[x,1.85,-z]];}),
+    q:mates.map(p=>{const[x,z]=evalPath(p.path,t,p.lin);return[x,.9,-z];})});
+  // Überschreitung des sichtbaren Bereichs in px (0 = ganz im Bild) bei Drehung th und Zoom k
+  const over=(s,th,k,own)=>{const{F,R,U}=basis(th);let o=0;
+    for(const[a,b]of s.p){const q=[a,b].map(P=>{const d=[P[0]-C[0],P[1]-C[1],P[2]-C[2]],z=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];
+        return z<.5?null:[px+f*k*(d[0]*R[0]+d[1]*R[1]+d[2]*R[2])/z,py-f*k*(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/z];});
+      if(!q[0]||!q[1]){o+=1e4;continue;}
+      const hw=(q[0][1]-q[1][1])*.2+4;
+      // du und dein Verteidiger zählen 20-fach: Fehlt Platz für alle, bleiben zuerst diese beiden ganz im Bild
+      o+=20*(Math.max(0,box.left-(q[0][0]-hw))+Math.max(0,q[0][0]+hw-box.right)+Math.max(0,box.top-q[1][1])+Math.max(0,q[0][1]-box.bot));}
+    // Mitspieler: mindestens die Körpermitte im Bild (own: nur du und dein Verteidiger)
+    if(!own)for(const P of s.q){const d=[P[0]-C[0],P[1]-C[1],P[2]-C[2]],z=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];if(z<.5){o+=1e4;continue;}
+      const x=px+f*k*(d[0]*R[0]+d[1]*R[1]+d[2]*R[2])/z,y=py-f*k*(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/z;
+      o+=Math.max(0,box.left-x)+Math.max(0,x-box.right)+Math.max(0,box.top-y)+Math.max(0,y-box.bot);}
+    return o;};
+  // Nur wenn du oder dein Verteidiger im Entscheidungsbild-Ausschnitt fehlen, gibt es eine Führung. Die Wege der
+  // Mitspieler hängen bei manchen Spielzügen (Einwurf) von der Lösung ab, deshalb entscheiden sie nicht darüber.
+  if(!S.some(s=>over(s,0,1,true)>.5))return null;
+  // Ab wann reicht das Entscheidungsbild für alle? Bis dahin braucht der Anlauf die Führung.
+  let tf=-1;S.forEach(s=>{if(over(s,0,1)>.5)tf=s.t;});if(tf<0)return null;
+  // Anfangsbild: kleinste Drehung (und notfalls Zoom), in der beide bis tf ganz zu sehen sind
+  const early=S.filter(s=>s.t<=tf+1e-6);let best=null;
+  for(const k of [1,.95,.9,.85,.8,.75,.7])for(let a=0;a<=70;a++)for(const sg of a?[1,-1]:[1]){const th=sg*a*Math.PI/180,c=a+(1-k)*100;
+    if(best&&c>=best.c)continue;let o=0;for(const s of early){o+=over(s,th,k);if(o>.5)break;}if(o<=.5)best={th,k,c};}
+  // Kein Platz für alle (z. B. Tablet hochkant): kleinste Überschreitung, du und dein Verteidiger zuerst
+  if(!best){let m=1e9;for(const k of [1,.9,.8,.7])for(let a=-70;a<=70;a++){const th=a*Math.PI/180,o=early.reduce((x,s)=>x+over(s,th,k),0)+Math.abs(a)*.01;if(o<m){m=o;best={th,k};}}}
+  // Weicher Übergang von ta bis tb: möglichst lang, vor der Entscheidung mindestens 0,35 s Ruhe
+  const tbMax=Math.max(tf,T-.35),plan=(ta,tb)=>({th:best.th,k:best.k,ta,tb});
+  const cost=pl=>S.reduce((x,s)=>{const w=approachW(pl,s.t);return x+over(s,best.th*(1-w),lerp(best.k,1,w));},0);
+  let pick=null,pc=1e9;
+  for(let tb=tbMax;tb>=Math.min(tf,tbMax)-1e-6;tb-=.05)for(let ta=0;ta<=tb-.3+1e-6;ta+=.05){const pl=plan(ta,tb),c=cost(pl);
+    // ohne Überschreitung: der längste Übergang; sonst der mit der kleinsten Überschreitung
+    if(c<=.5?(pc>.5||tb-ta>pick.tb-pick.ta+1e-6):c<pc-1e-6){pick=pl;pc=c;}}
+  return pick&&Object.assign(pick,{tf,over:+pc.toFixed(1)});
+}
+function approachW(ap,t){return smooth(clamp((t-ap.ta)/Math.max(.01,ap.tb-ap.ta),0,1));}
+function applyFit(){const{px,py}=fit,f=fit.f*(fit.k||1);const Fw=2*Math.max(px,W-px),Fh=2*Math.max(py,H-py);
   cam.aspect=Fw/Fh;cam.fov=2*Math.atan(Fh/2/f)*180/Math.PI;cam.setViewOffset(Fw,Fh,Fw/2-px,Fh/2-py,W,H);cam.updateProjectionMatrix();}
 function updCam(dt,snap){
   if(!Hd||!G.sc)return;const sc=G.sc,cf=sc.camFix;
@@ -252,7 +326,13 @@ function updCam(dt,snap){
   const pose=camPose(ref.x,ref.z,camDir.x,camDir.z);
   if(!camPos||snap)camPos={p:pose.pos.slice(),l:pose.look.slice()};
   const kp=snap?1:1-Math.exp(-dt*(G.phase==='approach'?6:5));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pose.pos[i],kp);camPos.l[i]=lerp(camPos.l[i],pose.look[i],kp);}
-  cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));
+  // Anlauf mit camHi: am Anfang zu dir hin gedreht, dann weich ins Entscheidungsbild (approachPlan). Die Drehung kommt
+  // nach der Glättung dazu und folgt nur der Zeit: Ab ap.tb ist sie genau null, das Entscheidungsbild bleibt unverändert.
+  const ap=G.phase==='approach'?fit.ap:null,w=ap?approachW(ap,G.t):1,zk=ap?lerp(ap.k,1,w):1,look=camPos.l.slice();
+  if(ap&&w<1){const th=ap.th*(1-w),c=Math.cos(th),s=Math.sin(th),lx=look[0]-camPos.p[0],lz=-(look[2]-camPos.p[2]);
+    look[0]=camPos.p[0]+lx*c+lz*s;look[2]=camPos.p[2]-(lz*c-lx*s);}
+  if(Math.abs(zk-(fit.k||1))>1e-4&&!camMode){fit.k=zk;applyFit();}
+  cam.position.copy(V(...camPos.p));cam.lookAt(V(...look));
 }
 
 // ================= Ablauf =================
@@ -321,10 +401,20 @@ function startDecide(){markFollow=null;
 // Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.
 document.addEventListener('visibilitychange',()=>{const now=performance.now();
   if(document.hidden){G.hidAt=now;return;}
-  if(!G.match&&G.hidAt!=null&&G.phase==='decide')G.dStart+=now-G.hidAt;G.hidAt=null;});
+  if(!G.match&&G.hidAt!=null&&G.phase==='decide')G.dStart+=now-Math.max(G.hidAt,G.dStart);
+  G.hidAt=null;});
+function decisionElapsed(){
+  const now=!G.match&&G.hidAt!=null?G.hidAt:performance.now();
+  return Math.max(0,now-G.dStart)/1000;
+}
 function resolve(choice){
   if(G.phase!=='decide'||G.match?.paused)return;
-  if(G.match&&!guide&&matchLate())choice=null;
+  // Die Eingabe kann nach Ablauf, aber noch vor dem nächsten Frame eintreffen.
+  const rt=decisionElapsed();
+  if(!guide){
+    const late=G.match?matchLate():!G.replay&&!G.noLimit&&rt>=G.win;
+    if(late)choice=null;
+  }
   if(guide){
     if(!guide.practice&&(!guide.revealed||choice!==G.sc.ans))return;
     G.replay=true; // Auch der eigene Übungsversuch bleibt ohne Wertung.
@@ -336,7 +426,7 @@ function resolve(choice){
   const sc=G.sc;
   // Eine gleichwertige Wahl auch auf dem Taktikbrett als Lösung zeigen.
   setFollowAnswer(sc,choice);
-  const ok=choice===sc.ans,rt=(performance.now()-G.dStart)/1000;
+  const ok=choice===sc.ans;
   $('kickSwitch').classList.add('hidden');
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   document.querySelectorAll('.hint').forEach(b=>b.classList.remove('hint'));
@@ -522,15 +612,15 @@ function passBad(Wp,finish,D){
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
   const du=goTo(D,[[.38,ix,iz-.1]],true);
-  passTo(D,()=>{hallReaction('def');G.slowT=.45;sfx.bad();flash('Abgefangen!','#ff7b72');ball.hold=false;goTo(D,[[1.6,ix*.4,-13]],true);finish(1.2);},Math.max(.42,du-PASS_SET),true,.4,Wp);}
+  passTo(D,()=>{hallReaction('def');G.slowT=.45;sfx.bad();flash('Abgefangen!',TRY_COL);ball.hold=false;goTo(D,[[1.6,ix*.4,-13]],true);finish(1.2);},Math.max(.42,du-PASS_SET),true,.4,Wp);}
 function blocked(S,B,finish,msg){const mx=lerp(S.x,B.x,.6),mz=Math.min(B.z-.2,lerp(S.z,0,.4));
   ball.hold=false;goTo(S,[[.55,lerp(S.x,mx,.75),lerp(S.z,mz,.75)-.3]],true);goTo(B,[[.45,mx,mz]]);
   later(.42,()=>act(B,'block',.85));
-  later(.55,()=>{B.armsUp=1.2;G.slowT=.5;sfx.catch(B);sfx.bad();const sx=Math.sign(S.x)||1;fly({x:sx*6.5,y:BALL_RADIUS,z:mz-2.5},.8,2.2,()=>{});flash(msg||'Geblockt!','#ff7b72');finish(1.3);});}
+  later(.55,()=>{B.armsUp=1.2;G.slowT=.5;sfx.catch(B);sfx.bad();const sx=Math.sign(S.x)||1;fly({x:sx*6.5,y:BALL_RADIUS,z:mz-2.5},.8,2.2,()=>{});flash(msg||'Geblockt!',TRY_COL);finish(1.3);});}
 function animateOutcome(choice,ok){
   const sc=G.sc,finish=d=>later(d,showFeedback);
-  if(choice===null&&sc.def){sfx.buzz();flash('Zu langsam!','#ff7b72');later(.5,()=>defRun(sc.slowRes,finish));return;}
-  if(choice===null){sfx.buzz();flash('Zu langsam!','#ff7b72');
+  if(choice===null&&sc.def){sfx.buzz();flash('Zu langsam!',SLOW_COL);later(.5,()=>defRun(sc.slowRes,finish));return;}
+  if(choice===null){sfx.buzz();flash('Zu langsam!',SLOW_COL);
     goTo(role('dH'),[[.6,Hd.x,Math.min(Hd.z+1.4,-.5)]]);
     Object.entries(GUARD).forEach(([r,D])=>{if(!D||!role(r))return;const m=role(r),d=Math.hypot(m.x,m.z)||1;goTo(D,[[.8,m.x-m.x/d*.9,m.z-m.z/d*.9]]);});
     finish(1.5);return;}
@@ -605,7 +695,7 @@ function showFeedback(){
   // Fragen statt fertiger Lösungen (DBB-Leitfaden Minibasketball: Trainer helfen mit Fragen). Erst suchen lassen, dann erklären.
   const q=!G.match&&!ok&&!G.replay?quizOf(sc):null;G.quiz=q;$('fbQ').className='fbq'+(q?'':' hidden');
   $('feedback').querySelector('.card').classList.toggle('quiz',!!q);
-  if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte auf den richtigen Punkt.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
+  if(q){q.cursor=null;$('fbQt').textContent=q.t;$('fbQs').textContent='Tippe auf der Karte den passenden Kreis an.'+(MOBILE?'':' Mit Pfeiltasten auswählen, mit Enter bestätigen.');drawMini(ch,{quiz:true});
     say([ch===null?'Die Zeit ist um.':'Schau noch mal genau hin.',q.v||q.t,'Tippe auf der Karte auf den richtigen Punkt.'],.35);vRule(sc.rule);}
   else drawMini(ch);
   $('feedback').classList.remove('hidden');
@@ -627,10 +717,19 @@ function quizReveal(hit){const q=G.quiz;if(!q)return;G.quiz=null;
 // Weiter bleibt gesperrt, bis auf der Karte ein Spieler angetippt wurde; ein falscher Tipp zeigt auch die Lösung.
 function quizNudge(t){const f=$('fbQ');t=t||'Erst die Frage beantworten: Tippe auf der Karte auf einen Spieler.';$('fbQs').textContent=t;say([t],.1);
   f.classList.remove('nudge');void f.offsetWidth;f.classList.add('nudge');}
-$('mini').addEventListener('pointerdown',e=>{const q=G.quiz;if(!q||G.phase!=='feedback')return;const m=$('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height);
-  const x=(e.clientX-r.left-(r.width-m.width*k)/2)/k,y=(e.clientY-r.top-(r.height-m.height*k)/2)/k,M=miniMap();let best=null,bd=1e9;
-  G.snap.forEach(p=>{if(p.z<-10.8&&!M.far)return;const d=Math.hypot(M.sx(p.x)-x,M.sz(p.z)-y);if(d<bd){bd=d;best=p;}});
-  if(!best||bd>48){quizNudge('Tippe direkt auf einen Spieler.');return;}quizReveal(best.role===q.r);});
+$('mini').addEventListener('pointerdown',e=>{
+  const q=G.quiz;if(!q||G.phase!=='feedback'||e.button!==0)return;
+  const m=$('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height);
+  const x=e.clientX-r.left-(r.width-m.width*k)/2,y=e.clientY-r.top-(r.height-m.height*k)/2;
+  // Auch bei kleiner Karte mindestens 24 CSS-Pixel Radius. Der nächste Kreis gewinnt.
+  let best=null,dist=Math.max(24,48*k);
+  for(const marker of miniMarkers(true)){
+    const d=Math.hypot(marker.x*k-x,marker.y*k-y);
+    if(d<=dist){dist=d;best=marker.p;}
+  }
+  if(!best)return quizNudge('Tippe direkt auf einen Spieler.');
+  quizReveal(best.role===q.r);
+});
 // Langer Pass: ganzes Feld auf schmalerer Zeichenfläche (368 px), sonst nur das Halbfeld (640 px)
 function miniFar(){return!!(G.snap&&G.snap.some(p=>p.z<-10.8&&(p.role==='H'||p.sel)));}
 // Halbfeld: Maßstab fest (wie früher bei 12,2 m Tiefe), der Ausschnitt endet aber knapp hinter dem tiefsten Spieler.
@@ -638,6 +737,24 @@ function miniFar(){return!!(G.snap&&G.snap.some(p=>p.z<-10.8&&(p.role==='H'||p.s
 const MINI_ZR=446/12.2;
 function miniDepth(){let d=8.6;(G.snap||[]).forEach(p=>{if(p.z>-10.8)d=Math.max(d,BASE-p.z+1.5);});(G.sc&&G.sc.spots||[]).forEach(sp=>d=Math.max(d,BASE-sp.z+1.3));return Math.min(12.2,d);}
 function miniMap(){const m=$('mini'),far=miniFar(),w=far?368:640,h=m.height,zr=far?(h-34)/28.4:MINI_ZR,S=far?zr*1.3:w/(G.sc&&G.sc.wideMini?17:15.6);return{sx:x=>w/2+x*S,sz:z=>26+(BASE-z)*zr,S,zr,far,w};}
+// Nur für die Frage eng stehende Kreise trennen. Zeichnung und Trefferprüfung
+// verwenden dieselben Mittelpunkte, die Positionen der Lösung bleiben unverändert.
+function miniMarkers(quiz){
+  const {sx,sz,far,w}=miniMap(),h=$('mini').height;
+  const markers=G.snap.filter(p=>far||p.z>=-10.8).map(p=>({p,x:sx(p.x),y:sz(p.z)}));
+  if(!quiz)return markers;
+  const gap=54; // Zwei Kreise mit je 22 px Radius und 10 px Zwischenraum.
+  for(let n=0;n<6;n++){
+    for(let i=0;i<markers.length;i++)for(let j=0;j<i;j++){
+      const a=markers[i],b=markers[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
+      if(d>=gap)continue;
+      const shift=(gap-d)/2,x=d?shift*dx/d:shift,y=d?shift*dy/d:0;
+      a.x+=x;a.y+=y;b.x-=x;b.y-=y;
+    }
+    for(const a of markers){a.x=clamp(a.x,24,w-24);a.y=clamp(a.y,24,h-24);}
+  }
+  return markers;
+}
 function drawMini(choice,o){o=o||{};
   {const m=$('mini'),far=miniFar(),ww=far?368:640,hh=far?480:Math.round(34+miniDepth()*MINI_ZR);if(m.width!==ww)m.width=ww;if(m.height!==hh)m.height=hh;m.parentNode.style.setProperty('--ar',ww+'/'+hh);}
   const m=$('mini'),c=m.getContext('2d'),w=m.width,h=m.height,{S,zr,sx,sz,far}=miniMap();
@@ -664,16 +781,17 @@ function drawMini(choice,o){o=o||{};
     const x0=sx(me.x),y0=sz(me.z),x1=sx(tg.x),y1=sz(tg.z),an=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0)-24,ex=x0+Math.cos(an)*L,ey=y0+Math.sin(an)*L;
     c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6;c.setLineDash(dash?[12,9]:[]);c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);
     c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);c.fill();};
-  if(!o.quiz){if(choice&&choice!==G.sc.ans)arrow(choice,'#ff4d4d',true);
+  if(!o.quiz){if(choice&&choice!==G.sc.ans)arrow(choice,'#6ea8ff',true);
     arrow(G.sc.ans,'#16c060',false);}
-  if(o.hl){const t=snap.find(p=>p.role===o.hl);if(t){c.strokeStyle='#ffd23d';c.lineWidth=5;c.setLineDash([9,7]);c.beginPath();c.arc(sx(t.x),sz(t.z),30,0,7);c.stroke();c.setLineDash([]);}}
+  const markers=miniMarkers(o.quiz);
+  if(o.hl){const t=markers.find(m=>m.p.role===o.hl);if(t){c.strokeStyle='#ffd23d';c.lineWidth=5;c.setLineDash([9,7]);c.beginPath();c.arc(t.x,t.y,30,0,7);c.stroke();c.setLineDash([]);}}
   c.textAlign='center';c.textBaseline='middle';
   if(G.sc.spots)G.sc.spots.forEach(sp=>{const x=sx(sp.x),y=sz(sp.z);c.fillStyle='rgba(255,140,90,.35)';c.strokeStyle='#ff8a5a';c.lineWidth=3;c.beginPath();c.arc(x,y,15,0,7);c.fill();c.stroke();
     c.fillStyle='#fff';c.font='900 15px Nunito,Arial,sans-serif';c.fillText(sp.id,x,y+1);});
-  snap.forEach(p=>{if(p.z<-10.8&&!far)return;const x=sx(p.x),y=sz(p.z),isMe=p===me,C=TEAM[p.team===me.team?'home':'away'];
+  markers.forEach(({p,x,y})=>{const isMe=p===me,C=TEAM[p.team===me.team?'home':'away'];
     const numbered=isMe||p.team==='off';
-    c.fillStyle=isMe?'#ffd23d':C.jersey;c.beginPath();c.arc(x,y,numbered?18:14,0,7);c.fill();c.strokeStyle=!isMe&&p.team===me.team?CLUB_NAVY:'#fff';c.lineWidth=numbered?3:2;c.stroke();
-    if(numbered){c.fillStyle=isMe?'#201600':C.number;c.font='900 17px Nunito,Arial,sans-serif';c.fillText(isMe?'DU':p.num,x,y+1);}
+    c.fillStyle=isMe?'#ffd23d':C.jersey;c.beginPath();c.arc(x,y,o.quiz?22:numbered?18:14,0,7);c.fill();c.strokeStyle=!isMe&&p.team===me.team?CLUB_NAVY:'#fff';c.lineWidth=numbered?3:2;c.stroke();
+    if(numbered){c.fillStyle=isMe?'#201600':C.number;c.font=o.quiz?'900 20px Nunito,Arial,sans-serif':'900 17px Nunito,Arial,sans-serif';c.fillText(isMe?'DU':p.num,x,y+1);}
     if(p.ball){c.fillStyle='#ff7a1a';c.strokeStyle='#3a1500';c.lineWidth=2;c.beginPath();c.arc(x+15,y-14,8,0,7);c.fill();c.stroke();}});
 }
 

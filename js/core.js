@@ -9,6 +9,9 @@ if(T3.ColorManagement)T3.ColorManagement.legacyMode=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
+// Rückmeldung nach falscher Wahl: kein Rot (DBB-Leitfaden, Lernen durch Ausprobieren). Gelb wie „Schau noch mal hin“,
+// Orange wie „Die Zeit ist um“. Rot bleibt Teamfarben und der Rolle „Abwehr“ vorbehalten.
+const TRY_COL='#ffd166',SLOW_COL='#ffad5c';
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 let R=Math.random;
 const rand=(a,b)=>a+R()*(b-a);

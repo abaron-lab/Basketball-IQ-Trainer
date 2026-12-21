@@ -4,6 +4,7 @@ const taskGoal=rounds=>rounds===5?4:7;
 const taskDone=t=>t.best>=taskGoal(t.r);
 const taskTitle=t=>THEMES.find(x=>x.id===t.theme).n;
 const taskDate=day=>new Date(day+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
+const modeLabel=mode=>mode===4||mode===5?mode+' gegen '+mode:'Spielform unbekannt';
 function taskToday(){
   const d=new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -77,6 +78,7 @@ function hwLink(){
   const theme=$('hwTheme').value,txt=taskText($('hwTxt').value),due=$('hwDue').value;
   const all=themePlays(theme),keys=Array.from($('hwPlays').querySelectorAll('input:checked'),b=>b.value);
   const u10=playable(keys,4,HWS.l).length;
+  $('hwPublishSettings').textContent=HWS.r+' Runden · '+LVN[HWS.l-1];
   $('hwCount').textContent=keys.length+' von '+all.length+' ausgewählt'+
     (u10<keys.length?' · Davon '+u10+' für U10':'')+
     (keys.length?' · Die App mischt die passenden Situationen für '+HWS.r+' Runden.':' · Bitte wähle mindestens eine Situation aus.');
@@ -186,12 +188,59 @@ function receiveHomework(){
   renderHomework();
 }
 function startHomework(t){
-  if(t.due&&t.due<taskToday()){renderHomework();return;}
+  if(homeworkUnavailable(t)){renderHomework();return;}
   if(!playable(t.selection||themePlays(t.theme),G.mode,t.l).length){
     renderHomework();return;
   }
   startTheme(t.theme,t);
 }
+function homeworkUnavailable(t){
+  if(t.hidden||!homework.includes(t))return 'Diese Homework ist nicht mehr verfügbar.';
+  if(t.due&&t.due<taskToday())return 'Diese Homework ist schon abgelaufen.';
+  return '';
+}
+// Eine abgebrochene Wiederholung darf die Spielform des letzten Ergebnisses nicht ändern.
+let taskToStart=null;
+for(const button of $('hwAge').querySelectorAll('button')){
+  button.onclick=()=>{
+    if(!taskToStart)return;
+    taskToStart.age=button.dataset.age;
+    renderHomeworkStart();
+  };
+}
+function renderHomeworkStart(){
+  if(!taskToStart)return false;
+  const {task:t,age}=taskToStart;
+  const mode=modeForAge(age);
+  const unavailable=homeworkUnavailable(t);
+  const playableHere=playable(t.selection||themePlays(t.theme),mode,t.l).length>0;
+  markSel('hwAge','age',age);
+  for(const button of $('hwAge').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.age===age));
+  $('hwStartMode').textContent=(age==='U14'?'U13/U14':age)+' · '+modeLabel(mode);
+  $('hwStartNote').textContent=unavailable||(playableHere?'Deine Auswahl gilt für dein Spielerprofil.':
+    'Diese Homework braucht 5 gegen 5. Wähle U12 oder U13/U14.');
+  $('hwStart').disabled=!!unavailable||!playableHere;
+  return !$('hwStart').disabled;
+}
+function openHomeworkStart(t){
+  taskToStart={task:t,age:PROFILE.age};
+  $('hwStartTask').textContent=taskTitle(t)+' · '+t.r+' Runden · '+LVN[t.l-1];
+  renderHomeworkStart();
+  $('hwSetup').showModal();
+}
+$('hwSetup').onclose=()=>{if(!$('hwSetup').open)taskToStart=null;};
+$('hwBack').onclick=()=>$('hwSetup').close();
+$('hwStart').onclick=()=>{
+  if(waitingForVenue||!renderHomeworkStart())return;
+  const {task,age}=taskToStart;
+  if(age!==PROFILE.age){
+    PROFILE.age=age;
+    saveProf();
+    showAge(age);
+  }
+  $('hwSetup').close();
+  startHomework(task);
+};
 function renderHomework(){
   const list=$('taskList');list.replaceChildren();
   const today=taskToday();
@@ -204,11 +253,9 @@ function renderHomework(){
     b.querySelector('b').textContent=t.txt||THEMES.find(x=>x.id===t.theme).d;
     b.querySelector('small:last-child').textContent=LVN[t.l-1]+' · Ziel '+taskGoal(t.r)+' von '+t.r+
       (t.best!=null?' · Bestwert '+t.best+'/'+t.r:'')+(t.team!=='team'?' · '+boardName(t.team):'');
-    b.querySelector('em').textContent=done?'Erledigt':t.best!=null?'Nochmal':'Los';
-    if(!playable(t.selection||themePlays(t.theme),G.mode,t.l).length){
-      b.disabled=true;b.querySelector('em').textContent='Nur 5 gegen 5';
-    }
-    b.onclick=()=>startHomework(t);list.append(b);
+    b.querySelector('em').textContent=!playable(t.selection||themePlays(t.theme),G.mode,t.l).length?
+      'Nur 5 gegen 5':done?'Erledigt':t.best!=null?'Nochmal':'Los';
+    b.onclick=()=>openHomeworkStart(t);list.append(b);
   }
   $('taskNotice').textContent=[taskNotice,membershipNotice].filter(Boolean).join(' ');
   $('homework').classList.toggle('hidden',!list.childElementCount&&!$('taskNotice').textContent);
@@ -220,11 +267,16 @@ function finishHomework(ok,n){
   const el=$('taskResult'),t=G.task;
   el.classList.toggle('hidden',!t||n!==t.r);
   if(!t||n!==t.r)return;
-  const before=taskDone(t);
-  t.best=Math.max(t.best||0,ok);saveHomework();
+  const before=taskDone(t),previous=t.best;
+  if(previous==null||ok>previous){
+    t.best=ok;
+    if(t.feed)t.bestPlay={score:ok,mode:G.mode};
+  }
+  saveHomework();
   const done=taskDone(t);
   el.classList.toggle('done',done);
-  el.textContent=done?'✓ Homework erledigt!':'Noch einmal probieren – schaffst du '+taskGoal(n)+' von '+n+'?';
+  const status=done?(before?'✓ Homework schon erledigt':'✓ Homework erledigt!'):'Ziel: '+taskGoal(n)+' von '+n+' richtig';
+  el.textContent='Diesmal '+ok+'/'+n+' richtig · Dein Bestwert '+t.best+'/'+n+' · '+status;
   if(done&&!before)setTimeout(()=>{if(G.phase==='summary')confetti(50);},200);
 }
 
@@ -257,7 +309,7 @@ function renderAttempts(board,attempts,task,team){
     names.set(key,e.name);
     if(!prev||e.correct/e.rounds>prev.correct/prev.rounds)best.set(key,e);
   }
-  const head=attempts.online?'Team „'+boardName(team)+'“':attempts.err?'Offline · Nur dieses Gerät':'Nur dieses Gerät';
+  const head=attempts.online?boardTitle(team):attempts.err?'Offline · Nur dieses Gerät':'Nur dieses Gerät';
   const title=$('tmTask').selectedOptions[0].textContent;
   $('tmHead').textContent=title+' · '+head+' · Bester eingetragener Versuch je Spitzname. Ohne Eintrag ist der Stand unbekannt.';
   const el=$('tmList');
@@ -269,7 +321,7 @@ function renderAttempts(board,attempts,task,team){
     else{
       const done=e.correct>=taskGoal(e.rounds);
       result.classList.toggle('done',done);
-      result.textContent=(done?'✓ Erledigt':'Noch nicht')+' · '+Math.round(e.correct/e.rounds*100)+' %';
+      result.textContent=(done?'✓ Erledigt':'Noch nicht')+' · '+Math.round(e.correct/e.rounds*100)+' % · '+modeLabel(+e.mode);
     }
     row.append(label,result);el.append(row);
   }

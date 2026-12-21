@@ -122,11 +122,12 @@ def check_venue_settings(browser, url, three, out):
     page.add_init_script("localStorage.setItem('pgt_welcome','1')")
     route_assets(page, three)
     page.goto(f'{url}?fx=0')
-    picker = page.get_by_label('Spielort')
+    choices = page.get_by_role('group', name='Spielort')
+    picker = page.locator('#venue')
     assert picker.input_value() == 'arena'
     page.wait_for_function('__glb()')
     assert page.evaluate('arenaDecor.visible && !clubHall')
-    assert picker.is_visible()
+    assert choices.get_by_role('button', name='Arena', pressed=True).is_visible()
     assert page.locator('#startBtn').evaluate('el => el.getBoundingClientRect().bottom <= innerHeight')
     assert page.evaluate("""() => {
         $('bestTxt').textContent='Dein Rekord mit diesen Einstellungen: 700 Punkte';
@@ -136,8 +137,7 @@ def check_venue_settings(browser, url, three, out):
 
     # Start sofort nach der Hallenwahl. Die Runde beginnt erst nach dem Modellwechsel.
     page.evaluate("""() => {
-        $('venue').value='club';
-        $('venue').dispatchEvent(new Event('change'));
+        document.querySelector('#venueSeg [data-venue=club]').click();
         $('startBtn').click();
     }""")
     page.wait_for_function("G.phase!=='menu' && clubHallVisible")
@@ -146,9 +146,10 @@ def check_venue_settings(browser, url, three, out):
     page.reload()
     page.wait_for_function("G.phase==='menu' && clubHallVisible")
     assert picker.input_value() == 'club'
+    assert choices.get_by_role('button', name='Vereinshalle', pressed=True).is_visible()
     page.screenshot(path=out / 'spielort-menue.png')
 
-    picker.select_option('arena')
+    choices.get_by_role('button', name='Arena').click()
     page.locator('#startBtn').click()
     assert page.evaluate("G.phase!=='menu' && !clubHallVisible && arenaDecor.visible")
     page.reload()
@@ -156,7 +157,7 @@ def check_venue_settings(browser, url, three, out):
     assert page.evaluate('arenaDecor.visible && !clubHall')
 
     page.route('**/vereinshalle.glb', lambda route: route.fulfill(status=404, body=''))
-    picker.select_option('club')
+    choices.get_by_role('button', name='Vereinshalle').click()
     page.wait_for_function("!$('venueStatus').classList.contains('hidden') && !clubHallPending")
     assert page.locator('#venueStatus').text_content().endswith('Arena ist spielbar.')
     page.locator('#startBtn').click()

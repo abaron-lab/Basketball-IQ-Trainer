@@ -81,7 +81,7 @@ function update(rdt,raw=rdt){
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
-    const elapsed=(performance.now()-G.dStart)/1000;
+    const elapsed=decisionElapsed();
     if(G.replay){if(!orbitTest&&elapsed>=1.8)resolve(G.sc.ans);}
     else if(!G.noLimit){
       $('timerFill').style.transform=`scaleX(${clamp(1-elapsed/G.win,0,1)})`;

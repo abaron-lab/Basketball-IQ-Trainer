@@ -63,6 +63,10 @@ def test(app):
     matrix(p,"invite","#coach")
     button(p,"Weiter zur ersten Homework").click()
     p.get_by_label("Thema",exact=True).select_option(label="Backdoor")
+    p.set_viewport_size({"width":320,"height":568})
+    p.evaluate("document.fonts.ready")
+    for selector in ("#hwTheme", "#hwLvl", "#hwRounds"):
+        expect(p.locator(selector)).to_be_in_viewport(ratio=1)
     matrix(p,"homework","#coach")
     button(p,"Für „U12 Tigers“ veröffentlichen").click()
     expect(button(p,"✓ Im Team veröffentlicht")).to_be_visible()
@@ -82,6 +86,8 @@ def test(app):
     button(c,"Beitreten").click()
     expect(c.get_by_text("Backdoor",exact=True).first).to_be_visible()
     matrix(c,"menu","#menu")
+    c.locator("#taskList button").first.click()
+    matrix(c,"homework-start","#hwSetup")
     problems=[(s,k,v) for s,r in report.items() for k,v in r['layout'].items() if any(v.values())]
     print("Messungen",sum(len(v['layout']) for v in report.values()),"mit Hinweisen",len(problems))
     assert not problems,problems[:5]

@@ -379,7 +379,13 @@ function buildDKick(v,T,L,M,from){
   // Feste Kamera etwas weiter hinten: Du bist schon nah am Korb, die Schützen stehen breit verteilt
   const cf=wing?pt(hS.x*.8,hS.z*.8):pt(hE.x*.35,-7.4),cd=wing?tb0:pt(0,1),cs=pt(-cd.z*s,cd.x*s);
   // Geschlagener Verteidiger: erst vor dir, am Ende hinter dir auf der anderen Seite
-  setPath(dH,[[0,hS.x+tb0.x*1.25,hS.z+tb0.z*1.25],[T*.42,lerp(hS.x,hE.x,.16)+tb0.x*.9-sd.x*.3,lerp(hS.z,hE.z,.16)+tb0.z*.9-sd.z*.3],[T,hE.x-cd.x*1.3-cs.x*.6,hE.z-cd.z*1.3-cs.z*.6]]);
+  // Beim Durchbruch durch die Mitte seitlich auslaufen, damit die Hilfe sichtbar bleibt.
+  const trailOffset=wing ? .6 : 1.65;
+  setPath(dH,[
+    [0,hS.x+tb0.x*1.25,hS.z+tb0.z*1.25],
+    [T*.42,lerp(hS.x,hE.x,.16)+tb0.x*.9-sd.x*.3,lerp(hS.z,hE.z,.16)+tb0.z*.9-sd.z*.3],
+    [T,hE.x-cd.x*1.3-cs.x*trailOffset,hE.z-cd.z*1.3-cs.z*trailOffset]
+  ]);
   const hr={kickL:'LW',kickR:'RW',kickTop:'TOP',kickOW:'OW',dump:'C',kickK:'K'}[v]||null,helper=hr?'d'+hr:null;
   const spotOf=r=>{const e=off[r].end,dx=e.x-hE.x,dz=e.z-hE.z,lat=dx*-tb.z+dz*tb.x,sg=Math.abs(lat)<.4?-s:Math.sign(lat);
     return pt(hE.x+tb.x*1.05+(-tb.z)*sg*.75,hE.z+tb.z*1.05+tb.x*sg*.75);};
@@ -407,7 +413,13 @@ function buildDKick(v,T,L,M,from){
     kickOW:`Der Verteidiger vom ${sideAdj(-s)} Flügel ist in die Zone gerückt, um dich zu stoppen. Dadurch stand dein Mitspieler auf der anderen Seite frei. Pass raus!`,
     kickK:'Der Verteidiger aus der Ecke ist dir in den Weg gesprungen. Dadurch stand dein Mitspieler in der Ecke frei für den Wurf. Pass raus!'};
   const why=WHY[v];
-  return{ans,helper,fake,featured,camSide:s,why,labels:{drive:LBL_DEF.drive,shot:null},camFix:{x:cf.x,z:cf.z,dx:cd.x,dz:cd.z},
+  // Hochformat: schräg von der Seite des Centers (camHi in camPose), Helfer, du und dein Verteidiger stehen dann nicht
+  // mehr hintereinander auf der Korbachse; gleiche Kamera für alle Varianten.
+  // Vom Flügel auch die Ecke und den Aufbau im Bild halten. Der höhere Blick
+  // trennt den geschlagenen Verteidiger von der Hilfe vor dem Ballführer.
+  const camHi=wing?{x:-9*s,y:6.4,z:-13,lx:-2*s,lz:-3}:
+    featured?{x:-9*s,y:4.5,z:-10,lx:-2*s,lz:1}:null;
+  return{ans,helper,fake,featured,camSide:s,camHi,why,labels:{drive:LBL_DEF.drive,shot:null},camFix:{x:cf.x,z:cf.z,dx:cd.x,dz:cd.z},
     rule:v==='lay'?'Zieh zum Korb. Springt dir keiner in den Weg, mach den Korbleger!':'Zieh zum Korb. Springt dir einer in den Weg, pass zu dem, den er allein gelassen hat!',
     driveNote:'Ein Verteidiger ist dir in den Weg gesprungen. Da wärst du direkt hineingelaufen.',
     prompt:featured?'Lies die Hilfe in der Zone.':'Du ziehst zum Korb. Was machst du?'};
@@ -459,7 +471,7 @@ function buildLong(v,T,L,M,who){
     if(choice==='drive'&&ok){ball.hold=false;const sx=Math.sign(H.x)||1,tx=sx*.55,tz=-1.2,du=Math.hypot(H.x-tx,H.z-tz)/6.3;
       goTo(H,[[du,tx,tz]],true);goTo(dH,[[du,tx-sx*1.2,tz-4]]);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
     else if(choice==='drive'){goTo(H,[[1.4,H.x,-9.6]],true);[dL,dR].forEach((D,i)=>goTo(D,[[1.2,(i?1:-1)*1.3,-7.2]]));goTo(fL?RL:RR,[[1.2,(fL?-1:1)*3.6,-3.6]]);
-      later(1.35,()=>{G.slowT=.4;sfx.bad();flash('Verteidigung ist zurück','#ff7b72');finish(1.1);});}
+      later(1.35,()=>{G.slowT=.4;sfx.bad();flash('Verteidigung ist zurück',TRY_COL);finish(1.1);});}
     else{const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);}};
   return Object.assign(out,{ans,helper:ctr?null:(fL||fR?'dX':null),fake:false,hold:ctr,onBall:true,q:fL||fR?{t:'Wer war frei?',r:fL?'RL':'RR'}:ctr?{t:'Wer war frei?',r:'PG'}:{t:'Wo stand dein Verteidiger?',r:'dH'},camSide:-s,why,
     labels:ctr?{drive:null,shot:null}:{drive:['▲','Selbst dribbeln'],shot:null},
@@ -496,7 +508,7 @@ function buildGive(v,T,L,M){
     else{goTo(H,[[1.0,-s*2.4,-7.9]]);goTo(dH,[[1.0,lerp(dH.x,-s*2.0,.8),-6.9]]);
       if(ok)later(.35,()=>{goTo(dW,[[.9,s*2.6,-3.2]]);layup(W,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);});});
       else later(.6,()=>{goTo(dW,[[.4,lerp(dW.x,W.x,.7),lerp(dW.z,W.z,.7)]]);later(.2,()=>{dW.armsUp=1.2;act(dW,'block',.8);});
-        shootFrom(W,false,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.6);});});}};
+        shootFrom(W,false,()=>{flash('Chance verpasst',TRY_COL);sfx.bad();finish(.6);});});}};
   return{ans:v==='cut'?'drive':'shot',helper:null,fake,camSide:s,outcome,give:{to:'W',t0:T*.32,t1:T*.52},shotDir:'away',
     labels:{drive:['↩','Zum Korb schneiden'],shot:['→','Platz machen']},prompt:'Du hast gepasst. Wohin läufst du jetzt?',
     why:v==='cut'?'Nach deinem Pass hat dein Verteidiger zum Ball geschaut und ist zur Seite gesprungen. Der Weg zum Korb war frei: Schneide, und du bekommst den Ball zurück!'
@@ -576,7 +588,7 @@ function buildRimRun(v,T,L,M){
       else{goTo(H,[[.7,s*.8,-3.6]],true);later(.2,()=>passBad(H,finish,dH));}}
     else{goTo(H,[[.35,s*1.3,-5.6]]);
       if(ok)later(.3,()=>passOk(H,finish));
-      else{goTo(dH,[[.6,s*1.1,-4.6]]);later(.35,()=>passTo(H,()=>{dH.armsUp=1.2;act(dH,'block',.8);shootFrom(H,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});}));}}};
+      else{goTo(dH,[[.6,s*1.1,-4.6]]);later(.35,()=>passTo(H,()=>{dH.armsUp=1.2;act(dH,'block',.8);shootFrom(H,false,()=>{flash('Daneben',TRY_COL);sfx.bad();finish(.6);});}));}}};
   const dir=1;
   return{ans:v==='run'?'drive':'shot',helper:null,fake:false,outcome,ballAt:'PG',shotDir:'stay',
     labels:{drive:['⤓','Zum Korb sprinten'],shot:['✋','Hinten bleiben']},prompt:'Schnellangriff! Wohin läufst du?',
@@ -649,7 +661,7 @@ function buildCFlash(v,T,L,M){
     else{goTo(H,[[.4,hD.x,hD.z+.15]]);
       if(ok){later(.15,()=>passOk(OW,finish));later(.4,()=>goTo(dO,[[1.1,lerp(oHelp.x,oD.x,.6),lerp(oHelp.z,oD.z,.6)]]));}
       else later(.5,()=>{goTo(dW,[[.4,lerp(dW.x,W.x,.6),lerp(dW.z,W.z,.6)]]);later(.2,()=>{dW.armsUp=1.2;act(dW,'block',.8);});
-        shootFrom(W,false,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.6);});});}};
+        shootFrom(W,false,()=>{flash('Chance verpasst',TRY_COL);sfx.bad();finish(.6);});});}};
   const n=Math.hypot(.16,1);
   return{ans:v==='flash'?'drive':'shot',helper:null,fake,outcome,ballAt:'W',driveTo:elbow,shotDir:'stay',rel:['W','dW','OW','dOW'],camSide:-s,
     camFix:{x:-s*.9,z:-5.6,dx:s*.16/n,dz:1/n},
@@ -923,7 +935,9 @@ function buildInbound(v,T,L,M){
     safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!'};
   const far='Der Pass quer über das ganze Feld ist lang und langsam. Der Verteidiger in der Mitte hätte den Pass abgefangen.';
   return{ans:'pass:'+{come:'W',back:'W',post:'C',safe:'OW'}[v],helper:null,fake:false,hold:true,onBall:true,outcome,camSide:-s,
-    camFix:{x:s*3.6,z:-10.6,dx:-s*.18,dz:.984},wideMini:true,rel:['dW','dC','dOW'],
+    camFix:{x:s*3.6,z:-10.6,dx:-s*.18,dz:.984},wideMini:true,
+    // Hochformat: schräg hinter dem Einwerfer (innerhalb der Bande bei |x| = 9,4), Spieler größer als von hinter der Zone
+    camHi:{x:s*9,y:6.4,z:-14,lx:s*1,lz:-2},rel:['dW','dC','dOW'],
     labels:{drive:null,shot:null},prompt:'Einwurf! Du hast 5 Sekunden. Wohin passt du?',why:WHY[v],rule:RULE[v],
     slowNote:'Beim Einwurf hast du nur 5 Sekunden. Danach bekommt der Gegner den Ball. Schau schon, bevor du den Ball bekommst, wer frei wird.',
     notes:{'pass:W':'Dein Flügelspieler war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.','pass:C':'Dein Center war zugestellt: Sein Verteidiger stand zwischen ihm und dem Ball.',
@@ -1036,13 +1050,13 @@ function buildP3on1(v,T,L,M){
   if(lay)notes['pass:'+far.role]='Dieser Flügel war noch hinter dir. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.';
   const outcome=(choice,ok,finish)=>{
     if(choice==='pass:'+far.role&&lay){passTo(far,()=>{goTo(dA,[[.7,far.x*.5,-5.0]]);goTo(dH,[[.9,far.x*.6,far.z+3.2]],true);
-      later(.7,()=>{flash('Die Abwehr ist zurück','#ff7b72');sfx.bad();finish(.9);});});return;}
+      later(.7,()=>{flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
     if(choice&&choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,dA);return;}
     if(choice==='drive'){if(ok){ball.hold=false;const sx=-s,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(H.x-tx,H.z-tz)/6.3);
         goTo(H,[[du,tx,tz]],true);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
       else blocked(H,dA,finish);return;}
     goTo(H,[[.1,H.x,H.z]]);goTo(dA,[[.4,lerp(dA.x,H.x,.7),H.z+.9]]);later(.2,()=>{dA.armsUp=1.2;act(dA,'block',.8);});
-    shootFrom(H,false,()=>{flash('Daneben','#ff7b72');sfx.bad();finish(.6);});};
+    shootFrom(H,false,()=>{flash('Daneben',TRY_COL);sfx.bad();finish(.6);});};
   return{ans:lay?'drive':'pass:'+far.role,helper:lay?null:'dA',fake:false,onBall:true,outcome,
     q:lay?{t:'Wo stand der Verteidiger?',r:'dA'}:{t:'Wer war frei?',r:far.role},prompt:'Drei gegen eins! Was machst du?',
     why:lay?'Der einzige Verteidiger ist bei einem Flügel geblieben, der andere Flügel war noch hinter dir. Vor dir war der Weg zum Korb frei: Mach den Korbleger!'
@@ -1127,7 +1141,7 @@ function buildWRun(v,T,L,M){
       if(ok)later(.3,()=>passTo(H,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();ball.hold=false;goTo(H,[[1.2,s*4.2,-15.5]],true);finish(1.2);}));
       else later(.4,()=>passTo(H,()=>{ball.hold=false;goTo(H,[[1.2,s*4.6,-16.2]],true);
         players.forEach(p=>{if(p.team==='def'&&p!==dC)goTo(p,[[1.2,p.x*.5,Math.max(p.z,-6)+rand(-.6,.6)]],true);});
-        later(1.1,()=>{G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück','#ff7b72');finish(1.0);});}));}};
+        later(1.1,()=>{G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück',TRY_COL);finish(1.0);});}));}};
   return{ans:run?'drive':'shot',helper:null,fake:false,outcome,ballAt:'C',hold:true,driveTo:go,shotTo:meet,rel:['C','dC','dH'],camSide:-s,
     camFix:{x:s*1.4,z:-13.6,dx:-s*.12,dz:-.993}, // Blick zurück zum Rebound: Center, sein Verteidiger und deiner im Bild
     labels:{drive:['↗','Nach vorne sprinten'],shot:['↩','Zum Ball kommen']},prompt:'Rebound für dein Team! Was machst du?',
@@ -1171,11 +1185,11 @@ function buildPTrail(v,T,L,M){
     if(choice==='shot'){goTo(H,[[.7,H.x*.6,H.z-1.0]]);ball.hold=true;
       players.forEach(p=>{if(p.team==='off'&&p!==H&&p.z<-7)goTo(p,[[1.1,p.x*1.1,Math.min(-4.6,p.z+5)]],true);if(p.team==='def'&&p.z<-8&&p!==dH)goTo(p,[[1.1,p.x*.8,Math.min(-3.8,p.z+5.5)]],true);});
       if(ok)later(.9,()=>{G.slowT=.3;flash('Ball gesichert!','#7ff0ad');sfx.good();finish(1.0);});
-      else later(.9,()=>{G.slowT=.3;flash('Chance verpasst','#ff7b72');sfx.bad();finish(1.0);});return;}
+      else later(.9,()=>{G.slowT=.3;flash('Chance verpasst',TRY_COL);sfx.bad();finish(1.0);});return;}
     const Wp=role(choice.slice(5));
     if(Wp===C&&ok){passOk(C,finish);return;}
     if(Wp===C&&lay){passTo(C,()=>{players.forEach(p=>{if(p.team==='def'&&p.z<-8)goTo(p,[[1.0,p.x*.8,-4.5]],true);});
-      later(.9,()=>{flash('Die Abwehr ist zurück','#ff7b72');sfx.bad();finish(.9);});});return;}
+      later(.9,()=>{flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
     passBad(Wp,finish,GUARD[Wp.role]);};
   const WHY={trail:'Zwei Verteidiger waren schon zurück: einer beim Flügel, einer kam dir entgegen. Vorne gab es keinen Vorteil. Aber dein Center kam hinterher, und keiner hat auf ihn geachtet. Er war frei!',
     lay:'Nur ein Verteidiger war zurück, und er ist bei deinem Flügel geblieben. Vor dir war der Weg frei: Mach den Korbleger!',
@@ -1224,7 +1238,7 @@ function buildWReb(v,T,L,M){
       fly({x:rb.x,y:2.05,z:rb.z},.65,.7,()=>{ball.owner=P;ball.hold=true;sfx.catch(P);then();},{receiver:P});});
     if(sc.rimDone)go();else sc.reb=go;};
   const fastBreak=R0=>{const run=back?dH:role('dPG')||dH,to=pt(run.x*.4+s*.6,-17.5);goTo(run,[[1.3,to.x,to.z]],true);
-    later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen','#ff7b72');finish0(1.1);}));};
+    later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen',TRY_COL);finish0(1.1);}));};
   let finish0=null;
   const outcome=(choice,ok,finish)=>{finish0=finish;
     if(choice==='drive'){
@@ -1236,7 +1250,7 @@ function buildWReb(v,T,L,M){
     else{goTo(H,[[.6,runBack.x,runBack.z]],true);
       const R0=back?role('dC'):dH,ra=goTo(R0,[[.45,rb.x,rb.z]]);
       grab(R0,ra,()=>{if(ok){goTo(R0,[[.5,lerp(rb.x,runBack.x,.12),rb.z-1.0]]);later(.4,()=>{G.slowT=.35;flash('Gut gesichert!','#7ff0ad');sfx.good();finish(1.0);});}
-        else later(.35,()=>{flash('Rebound für die anderen','#ff7b72');sfx.bad();finish(.9);});});}};
+        else later(.35,()=>{flash('Rebound für die anderen',TRY_COL);sfx.bad();finish(.9);});});}};
   return{ans:back||boxed?'shot':'drive',helper:null,fake:false,outcome,ballAt:'S',shotUp:{t0,by:'dS'},driveTo:rb,shotTo:runBack,rel:['S','dS'],camSide:-s,
     camFix:back?{x:-s*1.0,z:-13.0,dx:s*.2,dz:.98}:{x:s*.8,z:-11.0,dx:0,dz:1}, // back: schräg, damit dein Verteidiger nicht hinter dir verschwindet
     labels:{drive:['↗','Zum Rebound'],shot:['↩','Zurück sichern']},prompt:'Dein Mitspieler wirft! Was machst du?',
@@ -1279,7 +1293,7 @@ function buildWPass(v,T,L,M){
     else{goTo(H,[[.8,gap.x,gap.z]]);
       if(ok){H.finish='shot';goTo(dH,[[.8,lerp(close.x,cE.x,.5),lerp(close.z,cE.z,.5)]]);later(.85,()=>passOk(H,finish));} // dein Verteidiger hilft beim Center aus
       else{goTo(dH,[[1.0,lerp(gap.x,cE.x,.25),lerp(gap.z,cE.z,.25)]]);goTo(dC,[[.5,cE.x-q0*.3,cE.z-q1*.3]]);
-        later(.7,()=>{dC.armsUp=1.2;act(dC,'block',.8);shootFrom(C,false,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.6);});});}}};
+        later(.7,()=>{dC.armsUp=1.2;act(dC,'block',.8);shootFrom(C,false,()=>{flash('Chance verpasst',TRY_COL);sfx.bad();finish(.6);});});}}};
   return{ans:cut?'drive':'shot',helper:null,fake,outcome,give:{to:'C',t0:T*.32,t1:T*.52},driveTo:rim,shotTo:gap,rel:['C','dC'],camSide:s,
     camFix:{x:s*2.4,z:-10.4,dx:s*.14,dz:.99}, // von oben wie „Pass zum Center“: du, dein Verteidiger und der Center nebeneinander
     labels:{drive:['↩','Zum Korb schneiden'],shot:['↗','In die Lücke']},prompt:'Du hast zum Center gepasst. Wohin läufst du jetzt?',

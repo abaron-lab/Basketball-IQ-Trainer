@@ -15,6 +15,7 @@ so viele Pixel höher (z. B. 390x664 mit --bar 100).
 import argparse, asyncio, os, pathlib, threading, functools, http.server, json
 from playwright.async_api import async_playwright
 from browser import launch_kw
+from smoke_test import Server
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -86,7 +87,7 @@ async def one(b, url, three, size, a):
 
 async def run(a):
     three = open(a.three, 'rb').read()
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
+    srv = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
     os.makedirs(a.out, exist_ok=True)

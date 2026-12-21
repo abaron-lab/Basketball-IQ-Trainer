@@ -50,7 +50,10 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           check(G.choice===answer,'Lösung');pause();until('feedbackDemo');
           $('guideRetry').click();until('decide');
           check(frame()===frames.at(-1)&&!G.replay,'Übungsstopp');
-          resolve(chain&&answer==='drive'&&passers().length?'pass:'+passers()[0].role:answer);
+          const practice=chain&&answer==='drive'&&passers().length?'pass:'+passers()[0].role:answer;
+          G.dStart-=10000;
+          resolve(practice);
+          check(G.choice===practice,'Übung ohne Zeitlimit');
           until('feedbackDemo');
           $('guideSkip').click();
           check(G.phase==='feedback'&&!G.quiz&&!$('feedback').querySelector('.card').classList.contains('quiz')&&state()===before,'Wertung');
@@ -71,9 +74,10 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         page.evaluate("__ffUntil(()=>G.phase==='decide')")
         page.get_by_text('Auflösen',exact=True).click()
         page.evaluate('draw(0)')
-        assert page.evaluate('''()=>bubbles.length===1&&['guideBar','orbitControls'].every(id=>{
-          const el=$(id);
-          return el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().bottom<=innerHeight+1;
+        assert page.evaluate('''()=>bubbles.length===1&&[$('guideBar'),$('orbitControls'),...$('orbitControls').children].every(el=>{
+          const r=el.getBoundingClientRect();
+          return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&
+            el.scrollWidth<=el.clientWidth&&(!el.matches('button')||r.height>=44);
         })'''), (w,h)
         page.get_by_text('Vormachen',exact=True).click()
         page.locator('#guidePause').click()

@@ -2,14 +2,13 @@
 CHROME=/usr/bin/chromium python3 tools/team_test.py three.min.js [qrcode.js]
 """
 import functools
-import http.server
 import os
 import sys
 import threading
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 from browser import launch_kw
-from homework_test import ROOT, Quiet
+from homework_test import ROOT, Quiet, Server
 
 PREFIX = "projects/test/databases/(default)/documents/"
 
@@ -17,6 +16,7 @@ PREFIX = "projects/test/databases/(default)/documents/"
 def test(browser, base):
     errors, docs, sent, public = [], {}, {}, []
     offline = False
+    old_rules = False
     anon = 0
 
     def firebase(route):
@@ -74,7 +74,12 @@ def test(browser, base):
                 if "updateMask" in req.url:
                     fields = body["fields"]
                     assert "currentDocument.exists=true" in req.url
-                    docs[path]["fields"]["best"]["mapValue"].setdefault("fields", {}).update(fields["best"]["mapValue"]["fields"])
+                    if old_rules and "bestPlay" in fields:
+                        return route.fulfill(status=403, json={}, headers=headers)
+                    for field in ("best", "bestPlay"):
+                        if field in fields:
+                            docs[path]["fields"].setdefault(field, {"mapValue": {}})["mapValue"].setdefault(
+                                "fields", {}).update(fields[field]["mapValue"]["fields"])
                 else:
                     docs[path] = dict(body, name=PREFIX + path)
             else:
@@ -190,18 +195,50 @@ def test(browser, base):
     pid = child.evaluate("membership.uid")
     key = team+"/roster/"+pid
     assert docs[key]["fields"]["name"]["stringValue"] == "Sam"
+    child.locator("#taskList button").first.click()
+    assert child.inner_text("#hwStartMode") == "U10 · 4 gegen 4"
+    child.click('#hwAge [data-age="U12"]')
+    assert child.inner_text("#hwStartMode") == "U12 · 5 gegen 5"
+    child.click("#hwStart")
+    assert child.evaluate("G.mode") == 5
+    child.evaluate("toMenu()")
     offline = True
-    child.evaluate("""id=>{
-        startHomework(homework.find(x=>x.id===id));finishHomework(4,5);
-        G.results=Array.from({length:5},(_,i)=>({ok:i<4,lz:'luecke'}));
+    def try_task(task_id, correct, age):
+        child.evaluate("""([id,correct,age])=>{
+        document.querySelector('#age [data-age="'+age+'"]').click();
+        startHomework(homework.find(x=>x.id===id));finishHomework(correct,G.rounds);
+        G.results=Array.from({length:G.rounds},(_,i)=>({ok:i<correct,lz:'luecke'}));
         autoScore();saveScore()
-    }""", task)
+        }""", [task_id, correct, age])
+
+    try_task(task, 4, "U12")
     child.wait_for_function("$('nameHint').innerText.includes('später')")
     assert child.evaluate("Object.keys(membership.pending).length===1")
+    assert child.evaluate("Object.values(membership.pendingPlay)[0].mode") == 5
     offline = False
     child.reload(wait_until="domcontentloaded")
     child.wait_for_function("membership && !Object.keys(membership.pending).length")
     assert int(docs[key]["fields"]["best"]["mapValue"]["fields"][task]["integerValue"]) == 4
+    plays = docs[key]["fields"]["bestPlay"]["mapValue"]["fields"]
+    assert int(plays[task]["mapValue"]["fields"]["mode"]["integerValue"]) == 5
+    for correct in (4, 2):
+        try_task(task, correct, "U10")
+        child.wait_for_function("!Object.keys(membership.pending).length")
+        assert int(plays[task]["mapValue"]["fields"]["mode"]["integerValue"]) == 5
+    # Legacy-Warteschlange ohne Metadaten und Rollout mit alten Regeln.
+    secondary = child.evaluate("id=>homework.find(t=>t.id!==id).id", task)
+    offline = True
+    child.evaluate("""id=>{membership.pending[id]=0;saveMembership(membership);}""", secondary)
+    offline = False
+    child.reload(wait_until="domcontentloaded")
+    child.wait_for_function("membership && !Object.keys(membership.pending).length")
+    assert secondary not in plays
+    old_rules = True
+    try_task(secondary, 1, "U10")
+    child.wait_for_function("!Object.keys(membership.pending).length")
+    assert int(docs[key]["fields"]["best"]["mapValue"]["fields"][secondary]["integerValue"]) == 1
+    assert secondary not in plays
+    old_rules = False
     assert not public
     # Ein zweites Profil auf demselben Gerät darf nicht die Bestwerte des ersten übernehmen.
     child.evaluate("useSlot('other')")
@@ -220,8 +257,11 @@ def test(browser, base):
     trainer.evaluate('loadCoachTeam()')
     trainer.click('#coachTabs [data-t="home"]')
     trainer.click("#dashTeam")
+    assert trainer.locator("#tmBoard option").last.inner_text() == "Öffentliche Einzel-Links · Allgemeine Rangliste"
+    trainer.select_option("#tmTask", secondary)
+    assert "Spielform unbekannt" in trainer.inner_text("#tmList")
     trainer.select_option("#tmTask", task)
-    trainer.wait_for_function("$('tmList').textContent.includes('80 %')")
+    trainer.wait_for_function("$('tmList').textContent.includes('80 % · 5 gegen 5')")
     labels = trainer.locator("#tmList .coachLine span").all_text_contents()
     assert len(set(labels)) == 2 and "Sam #"+pid[-4:] in labels
     snapshot(trainer, "results")
@@ -258,7 +298,7 @@ def test(browser, base):
     assert not errors, errors
     print("Widerruf, Austritt und Löschung beider Teams OK")
 if __name__ == "__main__":
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as server:
+    with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with sync_playwright() as pw:
             test(pw.chromium.launch(**launch_kw(os.environ.get("CHROME"))),
