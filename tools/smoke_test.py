@@ -26,16 +26,19 @@ from browser import launch_kw  # --gpu: echte Grafikkarte statt SwiftShader
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Bildschirm-Position des gesuchten Spielers auf der Mini-Karte (wie der pointerdown-Handler in index.html rechnet)
-QUIZ_XY = '''()=>{const G=window.__G,q=G.quiz,m=document.getElementById('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height),M=window.__miniMap(),
-  p=G.snap.find(p=>p.role===q.r);return [r.left+(r.width-m.width*k)/2+M.sx(p.x)*k, r.top+(r.height-m.height*k)/2+M.sz(p.z)*k];}'''
+QUIZ_XY = '''()=>{const m=document.getElementById('mini'),r=m.getBoundingClientRect(),k=Math.min(r.width/m.width,r.height/m.height),
+  t=miniMarkers(true).find(t=>t.p.role===window.__G.quiz.r);
+  return [r.left+(r.width-m.width*k)/2+t.x*k, r.top+(r.height-m.height*k)/2+t.y*k];}'''
 
 # Einen sichtbaren Schaftabschnitt auf dem Parkett antippen.
 DEFENSE_XY = '''choice => {
     const rect = cv.getBoundingClientRect();
     const arrow = defenseArrows.find(a => a.choice === choice);
     const points = arrow?.shaft.map(p => projectArrowPoint(p, rect));
-    const hit = points?.find(({x,y}) =>
-        document.elementFromPoint(x,y) === cv && defenseArrowAt(x,y,rect,0) === choice);
+    // Abstand vom gemeinsamen Ursprung halten, damit Rundung keinen Nachbarpfeil trifft.
+    const hits = points?.filter(({x,y}) =>
+        document.elementFromPoint(x,y) === cv && defenseArrowAt(x,y,rect,0) === choice) || [];
+    const hit = hits[Math.floor(hits.length/2)];
     return hit && [hit.x, hit.y];
 }'''
 
@@ -221,6 +224,7 @@ async def run(a):
                     xy = await pg.evaluate(QUIZ_XY)
                     await pg.mouse.click(xy[0], xy[1])
                 assert not await pg.evaluate('!!window.__G.quiz'), 'Antippen auf der Karte hat die Frage nicht beantwortet'
+                assert await pg.is_visible('#fbQ.ok'), 'Richtiger Spieler auf der Karte nicht erkannt'
                 want = await pg.evaluate('g=>g?window.__snd.voice.fem(window.__G.sc.rule):window.__G.sc.rule', bool(a.girl))  # Mädchen-Version: fem() stellt um
                 assert await pg.inner_text('#fbRule') == want, 'Merksatz fehlt'
                 rf = await pg.evaluate('[window.__G.sc.rule, window.__snd.voice.file(window.__G.sc.rule)]')

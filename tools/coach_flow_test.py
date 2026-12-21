@@ -63,8 +63,14 @@ def flow(app):
         expect(p.get_by_role("button",name=re.compile("Backdoor.*Los"))).to_be_visible()
         return p
 
-    def play(p,n,best):
+    def start_homework(p):
         p.get_by_role("button",name=re.compile("Backdoor.*U12 Tigers")).click()
+        setup=p.get_by_role("dialog",name="Homework",exact=True)
+        setup.get_by_role("button",name=re.compile("U12.*5 gegen 5")).click()
+        button(setup,"Spielen").click()
+
+    def play(p,n,best):
+        start_homework(p)
         result=p.evaluate(PLAY,n)
         check(f"{n}/5 über Spieluhr, Bestwert {best}", result==["summary",5,n,best])
         expect(p.get_by_text("Dein Bestwert ist nur",exact=False)).to_be_visible()
@@ -155,7 +161,10 @@ def flow(app):
     shot(t,"dashboard")
     button(t,"Auswertung ansehen").click()
     for name,expected in [("Paul","5/5"),("Emma","4/5"),("Jonas","3/5"),("Ben","Noch kein Ergebnis")]:
-        expect(t.get_by_text(name,exact=True).locator("..")).to_contain_text(expected)
+        row=t.get_by_text(name,exact=True).locator("..")
+        expect(row).to_contain_text(expected)
+        if name!="Ben":
+            expect(row).to_contain_text("5 gegen 5")
         check(name+" · "+expected,True)
     shot(t,"auswertung")
     t.get_by_label("Aktives Team").select_option(label="U10")
@@ -178,7 +187,7 @@ def flow(app):
     check("Nach Entzug kein Zugriff mehr",not a.get_by_label("Aktives Team").is_visible())
     a.context.close()
     ben=kids[0]
-    ben.get_by_role("button",name=re.compile("Backdoor.*U12 Tigers")).click()
+    start_homework(ben)
     home(t)
     button(t,"Team verwalten").click()
     t.get_by_text("Homework verwalten (1)", exact=True).click()

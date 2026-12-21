@@ -84,7 +84,10 @@ function buildDRot(v,T,L,M5){
     stay={x:m.x+u0*.8,z:m.z+u1*.8,name:'bei deinem Gegenspieler',res:'driveB',note:'Der Ballführer war an seinem Verteidiger vorbei. Weil keiner ausgeholfen hat, hatte er freie Bahn zum Korb.'},
     chase={x:b.x-v0*1.0+s*.7,z:b.z-v1*1.0,name:'hinter dem Ballführer',res:'driveB',note:'Hinter dem Ballführer kannst du ihn nicht mehr stoppen. Stell dich vor ihn, zwischen ihn und den Korb.'};
   const spots=mkSpots([good,stay,chase]);
-  return defRet(good,spots,{ballAt:'B',slowRes:'driveB',camFix:{x:s*.8,z:-10.2,dx:0,dz:1},q:{t:'Wer war durch?',r:'B'},
+  // mid: Kamera schräg hinter dir von der Seite deines Gegenspielers. Von hinten (Mittellinie) lagen „in den Weg“ und
+  // „hinter dem Ballführer“ im Bild fast übereinander, der Ballführer stand am Rand und hinter seinem Verteidiger.
+  const cf=mid?{x:s*3.2,z:-6.5,dx:-s*Math.SQRT1_2,dz:Math.SQRT1_2}:{x:s*.8,z:-10.2,dx:0,dz:1};
+  return defRet(good,spots,{ballAt:'B',slowRes:'driveB',camFix:cf,q:{t:'Wer war durch?',r:'B'},
     why:'Der Ballführer ist an seinem Verteidiger vorbeigezogen. Jetzt hilfst du aus: Stell dich ihm in den Weg, bevor er am Korb ist. Danach schnell zurück zu deinem Gegenspieler.',
     rule:'Ist der Ballführer durch, hilf aus und stell dich in den Weg!'});
 }
@@ -458,7 +461,7 @@ function defCheer(){
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
   const du=goTo(Hd,[[.45,sp.x,sp.z]]);later(du,()=>defRun(sp.res,finish));}
 function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
-  const bad=()=>{flash('Korb für die anderen','#ff7b72');sfx.bad();finish(.7);},good=t=>{flash(t,'#7ff0ad');sfx.good();defCheer();};
+  const bad=()=>{flash('Korb für die anderen',TRY_COL);sfx.bad();finish(.7);},good=t=>{flash(t,'#7ff0ad');sfx.good();defCheer();};
   const withM=fn=>ball.owner===Mp?fn():passTo(Mp,fn);
   const dribble=P=>{if(ball.owner===P)ball.hold=false;}; // wer mit dem Ball läuft, dribbelt
   if(res==='stopDrive'){const D=Hb;dribble(D);const tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{act(H,'block',.6);H.armsUp=1;ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}

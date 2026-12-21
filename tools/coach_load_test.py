@@ -52,8 +52,8 @@ def test(app):
     expect(select.locator("option")).to_have_count(102)
     assert select.locator("option").last.inner_text().endswith("Nr. 1")
     assert sum(m=="GET" and path.endswith("/tasks") for m,path,_ in app.calls)>=2
-    expect(p.get_by_text("✓ Erledigt · 4/5 · 80 %",exact=True)).to_have_count(25)
-    expect(p.get_by_text("In Arbeit · 3/5 · 60 %",exact=True)).to_have_count(25)
+    expect(p.get_by_text("✓ Erledigt · 4/5 · 80 % · Spielform unbekannt",exact=True)).to_have_count(25)
+    expect(p.get_by_text("In Arbeit · 3/5 · 60 % · Spielform unbekannt",exact=True)).to_have_count(25)
     shot(p,"grosses-team")
     print("OK 10 Teams, 101 Aufgaben, 50 Kinder, 25 erledigt, mehrere Seiten")
 

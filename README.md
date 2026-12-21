@@ -30,9 +30,7 @@ Mit [`?halle=vergleich`](index.html?halle=vergleich) kannst du beim „Durchbruc
 
 Alles bewusst **ohne Blöcke/Screens** und ohne Doppeln (DBB-Miniregeln). Jeder Spielzug hat mehrere Varianten (wer hilft, wo steht der Verteidiger), Seite und Positionen sind zufällig.
 
-**Altersklasse:** U10 und U12 spielen auf 2,60 m, U14 auf 3,05 m. Die Auswahl wird im Spielerprofil gespeichert und gilt unabhängig von der Spielform.
-
-**Spielform:** 4 gegen 4 (Miniregeln U10/U12) oder 5 gegen 5 (leistungsorientierte U12 und U14, zusätzlich ein Spieler in der Ecke).
+**Altersklasse und Spielform in der App:** Das Spielerprofil bestimmt beides. U10 spielt 4 gegen 4 auf 2,60 m, U12 spielt 5 gegen 5 auf 2,60 m und U13/U14 spielt 5 gegen 5 auf 3,05 m. Vor einer Homework können Kinder die Einstellung prüfen und ändern.
 
 **Lernziele:** Jede Situation gehört zu einer der sieben taktischen Grundfertigkeiten aus dem DBB-Leitfaden Minibasketball (Lücke erkennen, Gegenspieler umspielen, Überzahl nutzen, In den Lauf passen, Zusammenspiel, Anbieten und Orientieren, Ins Ziel treffen, im Spiel als Wurfauswahl „Guter Wurf“) oder zur „Mann-Mann-Verteidigung“. Die Spielerkarte zeigt den Stand je Lernziel. Inhalte aus dem FIBA Coaching Manual Mini-Basketball: Flash-Cut, Seite wechseln, beim Pass mitgehen, im Umschalten erst Korb, dann Ball.
 
@@ -103,7 +101,9 @@ Der Firebase-`apiKey` ist kein Geheimnis, er darf im Code stehen. Wer möchte, k
 
 **Private Teamaufgaben** · Vor der Veröffentlichung die aktuellen [Firestore-Regeln](firestore.rules) einspielen und in Firebase Authentication die Anmeldung per E-Mail-Link sowie **Anonym** aktivieren. Der [Trainerbereich](docs/TRAINER.md#ein-team-für-wiederkehrende-homework) liest nur die eigenen Zuordnungen unter `accounts/<uid>/coaching/<CODE>`. Ein Head Coach kann mehrere Teams erstellen. Assistant Coaches erhalten persönlich weitergegebene, an die bestätigte E-Mail gebundene Einladungen unter `teams/<CODE>/invites/<token>`. Die Annahme erfolgt gemeinsam mit der Rollenzuordnung. Nur der Head Coach kann weitere Trainer hinzufügen oder das Team auflösen.
 
-Der Team-Code erlaubt den Abruf von Name und Aufgaben. Ein anonym angemeldetes Spielerprofil verwaltet seinen eigenen Eintrag in `teams/<CODE>/roster/<uid>`. Nur Head Coach und Assistant Coaches können die Liste lesen. Einträge enthalten Spitzname und Bestwerte pro Aufgabe. Teamaufgaben schreiben nie in `scores`. Bestehende Einzel-Links behalten die öffentliche Rangliste.
+Der Team-Code erlaubt den Abruf von Name und Aufgaben. Ein anonym angemeldetes Spielerprofil verwaltet seinen eigenen Eintrag in `teams/<CODE>/roster/<uid>`. Nur Head Coach und Assistant Coaches können die Liste lesen. Einträge enthalten Spitzname, Bestwerte pro Aufgabe und die Spielform des jeweiligen Bestwerts, sofern sie erfasst wurde. Teamaufgaben schreiben nie in `scores`. Bestehende Einzel-Links behalten die öffentliche Rangliste.
+
+Für die Veröffentlichung der Spielform-Auswertung zuerst die aktualisierte `firestore.rules` im zugehörigen Firebase-Projekt veröffentlichen, danach die Website aktualisieren. Bis zur Freigabe der Regeln kann die App Bestwerte weiterhin ohne Spielform senden. Solche Einträge werden als „Spielform unbekannt“ angezeigt.
 
 **Einträge löschen** (z. B. Quatsch-Namen): in der Firebase-Konsole unter Firestore → `teams` → Teamname → `scores`.
 

@@ -211,6 +211,13 @@ function frameScenario(info,T,seed,play,variant,owner){
     fitPts.push([e.x-dir.x*.6,0,e.z-dir.z*.6],[e.x+rx*.95,0,e.z+rz*.95],[e.x-rx*.95,0,e.z-rz*.95]);}
   if(info.driveTo)fitPts.push([info.driveTo.x,0,info.driveTo.z],[info.driveTo.x,.9,info.driveTo.z]);
   if(info.shotTo)fitPts.push([info.shotTo.x,0,info.shotTo.z],[info.shotTo.x,.9,info.shotTo.z]);
+  // Orange Laufweg ohne Ball (routeTarget in js/ui.js: zum Ball hin oder mit shotDir 'away' vom Ball weg) mit ins Bild nehmen.
+  // Bei „Pass und raus“ (give:stay) lag der Pfeil sonst links außerhalb des Bildes.
+  else if(info.outcome&&!info.onBall&&info.labels?.shot&&info.shotDir!=='stay'){
+    const bo=role(info.give?.to||info.ballAt||'PG');
+    if(bo&&bo!==Hd){const h=end(Hd),b=end(bo),d=Math.hypot(b.x-h.x,b.z-h.z);
+      if(d>.2){const k=info.shotDir==='away'?-2.4:Math.min(2.1,d*.45),x=clamp(h.x+(b.x-h.x)/d*k,-HW+.7,HW-.7),z=clamp(h.z+(b.z-h.z)/d*k,-13.5,BASE-.7);
+        fitPts.push([x,0,z],[x,.9,z]);}}}
   if(info.spots){
     info.spots.forEach(p=>fitPts.push([p.x,0,p.z],[p.x,1.2,p.z]));
     const opponent=role('M');

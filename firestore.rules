@@ -111,11 +111,25 @@ service cloud.firestore {
         }
         allow update: if player() && activeTeam(code) && validScore(request.resource.data);
         function validScore(p) {
-          return p.keys().hasOnly(['name','best','task']) && p.name == resource.data.name
+          return p.keys().hasOnly(['name','best','task','bestPlay']) && p.name == resource.data.name
             && p.task.matches('[a-f0-9]{16}') && p.best is map
             && p.best.diff(resource.data.best).affectedKeys().hasOnly([p.task])
             && p.best[p.task] is int && p.best[p.task] >= resource.data.best.get(p.task,0)
-            && p.best[p.task] <= get(/databases/$(database)/documents/teams/$(code)/tasks/$(p.task)).data.rounds;
+            && p.best[p.task] <= get(/databases/$(database)/documents/teams/$(code)/tasks/$(p.task)).data.rounds
+            && validBestPlay(p);
+        }
+        function validBestPlay(p) {
+          let previous = resource.data.get('bestPlay', {});
+          let plays = p.get('bestPlay', {});
+          let changes = plays.diff(previous).affectedKeys();
+          let attempt = plays.get(p.task, {});
+          // Frühere Clients können weiterhin nur best erhöhen. Eine Spielform
+          // gilt nur für die Punktzahl, mit der sie gemeinsam geschrieben wurde.
+          return changes.size() == 0
+            || (changes.hasOnly([p.task]) && p.best[p.task] > resource.data.best.get(p.task,-1)
+              && attempt is map && attempt.keys().hasOnly(['score','mode'])
+              && attempt.score is int && attempt.score == p.best[p.task]
+              && attempt.mode is int && attempt.mode in [4,5]);
         }
         allow delete: if player() || head(code);
       }

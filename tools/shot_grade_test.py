@@ -1,4 +1,4 @@
-"""Only good shots can score. Replays preserve the original outcome."""
+"""Correct shots go in, incorrect shots miss. Replays preserve the original flight."""
 import functools
 import threading
 from pathlib import Path
@@ -14,17 +14,17 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
     for variant in ['sag','helpL']:
         print(variant,page.evaluate("""variant=>{
           const check=(v,m)=>{if(!v)throw Error(m)};
-          const ok=variant==='sag',seen=new Set();
+          const ok=variant==='sag',seeds=ok?40:3;
           const until=(phase,dt)=>{__ffUntil(()=>G.phase===phase,30,dt);check(G.phase===phase,phase);};
           const launch=dt=>{
             __ffUntil(()=>!!ball.fl?.shot,2,dt);
             const f=ball.fl;
             check(f?.shot,'Kein Wurf');
-            if(!ok)check(f.make===false,"Falscher Wurf kann treffen");
+            check(f.make===ok,ok?'Richtiger Wurf geht daneben':'Falscher Wurf kann treffen');
             return JSON.stringify([f.a,f.b,f.d,f.h,f.make,f.bank]);
           };
           let first;
-          for(let seed=1;seed<=(ok?40:3)&&seen.size<2;seed++){
+          for(let seed=1;seed<=seeds;seed++){
             auditStart({mode:5,level:2,seed,play:'top',variant});
             G.task={best:42};G.noLimit=true;
             until('decide',1/60);
@@ -32,16 +32,13 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             const flight=launch(1/60);
             until('feedback',1/30);
             const made=G.sc.finishPlan.make;
-            seen.add(made);
+            check(made===ok,'Wurfergebnis bei Seed '+seed);
             const r=G.results[0];
             check(G.results.length===1&&r.ok===ok&&G.score===(ok?100:0),'Punkte');
             const grade=()=>JSON.stringify([G.score,G.streak,G.task.best,r.lz,r.lz2,G.results.length]);
             first??=grade();check(first===grade(),'Wurfglück verändert Wertung');
             check(!!G.quiz!==ok,'Quiz');
-            if(!ok){
-              check(made===false,'Treffer trotz falscher Wahl');
-              check($('fbTitle').textContent==='Schau noch mal hin','Rückmeldung');
-            }else if(!made)check($('fbTitle').textContent.includes('Gute Wahl'),'Rückmeldung');
+            check($('fbTitle').textContent===(ok?'Gute Wahl und Treffer!':'Schau noch mal hin'),'Rückmeldung');
             $('replayBtn').click();until('decide',1/30);
             $('orbitControls').lastElementChild.click();
             $('orbitControls').lastElementChild.click();
@@ -52,8 +49,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
             until('feedbackDemo',1/30);$('guideSkip').click();
             check(first===grade(),'Übung');
           }
-          if(ok)check(seen.size===2,'Treffer und Fehlwurf erwartet');
-          return [...seen];
+          return {seeds,made:ok};
         }""",variant),flush=True)
     for w,h in [(390,664),(375,667),(844,390),(667,375),(320,568)]:
         page.set_viewport_size(dict(width=w,height=h))

@@ -216,13 +216,14 @@ async function loadCoachTeam(preferred){
         t.role==='head'?coachDocs(base+'/invites'):[]]);
       if(req!==coachRequest)return;
       t.tasks=tasks;
-      t.players=roster.map(d=>({id:docId(d),name:d.fields.name.stringValue,best:d.fields.best.mapValue.fields||{}}))
+      t.players=roster.map(d=>({id:docId(d),name:d.fields.name.stringValue,best:d.fields.best.mapValue.fields||{},
+        bestPlay:d.fields.bestPlay?.mapValue?.fields||{}}))
         .sort((a,b)=>a.name.localeCompare(b.name,'de'));
       t.invites=invites.map(d=>({token:docId(d),email:d.fields.email.stringValue,exp:+d.fields.exp.integerValue,uid:d.fields.uid.stringValue}));
       coaching=t;sess.set('coach_'+uid,t.code);
       for(const x of teams)$('coachTeams').add(new Option(x.name,x.code));
       $('coachTeams').value=t.code;
-      $('tmBoard').replaceChildren(new Option('Privat · '+t.name,t.board),new Option('Öffentliche Einzel-Links · '+TEAMID,'public'));
+      $('tmBoard').replaceChildren(new Option('Privat · '+t.name,t.board),new Option('Öffentliche Einzel-Links · '+boardName(TEAMID),'public'));
       renderCoachTeam();setHomeworkMode();
     }else if(!pendingAssistant())showCreate();
     coachNote('');
@@ -256,7 +257,7 @@ function renderCoachTeam(){
   $('coachTasks').replaceChildren();
   if(!t.tasks.length)$('coachTasks').textContent='Noch keine Homework.';
   for(const x of t.tasks){
-    const row=coachLine(['Nr. '+(t.tasks.length-t.tasks.indexOf(x)),taskTitle(x),x.txt,x.due?'bis '+taskDate(x.due):'',x.r+' Runden'].filter(Boolean).join(' · '));
+    const row=coachLine(['Nr. '+(t.tasks.length-t.tasks.indexOf(x)),taskTitle(x),x.txt,x.due?'bis '+taskDate(x.due):'',x.r+' Runden',LVN[x.l-1]].filter(Boolean).join(' · '));
     row.append(coachButton('Entfernen',()=>{
       if(!confirm('„'+taskTitle(x)+'“ für alle Spieler entfernen?'))return;
       coachAction(async()=>{
@@ -291,7 +292,9 @@ function renderRoster(t){
     const row=coachLine(label);
     if(task){
       const n=p.best[task.id]?.integerValue,done=+n>=taskGoal(task.r),result=document.createElement('small');
-      result.textContent=n==null?'Noch kein Ergebnis':(done?'✓ Erledigt':'In Arbeit')+' · '+n+'/'+task.r+' · '+Math.round(+n/task.r*100)+' %';
+      const play=p.bestPlay[task.id]?.mapValue?.fields;
+      const mode=play?.score&&+play.score.integerValue===+n?+play.mode?.integerValue:undefined;
+      result.textContent=n==null?'Noch kein Ergebnis':(done?'✓ Erledigt':'In Arbeit')+' · '+n+'/'+task.r+' · '+Math.round(+n/task.r*100)+' % · '+modeLabel(mode);
       if(done)result.className='done';row.append(result);
     }else if(t.role==='head')row.append(coachButton('Entfernen',()=>{
       if(!confirm(label+' aus der Liste entfernen und alle Bestwerte löschen?'))return;
@@ -380,6 +383,7 @@ $('dashTeam').onclick=()=>openReport();
 $('dashInvite').onclick=()=>{openReport();$('coachTeam').open=true;};
 $('dashAssistant').onclick=()=>{openReport();$('assistBox').open=true;$('assistEmail').focus();};
 $('coachFirst').onclick=$('dashHw').onclick=()=>{
+  coachNote('');
   HWS.params=null;coachTab('hw');
   if(!coaching.tasks.length)$('hwIntro').textContent='3 von 3 · Erste Homework für „'+coaching.name+'“';
 };
@@ -416,7 +420,7 @@ $('hwPublish').onclick=()=>{
     if(team!==coaching)return;
     team.tasks.unshift(t);
     renderCoachTeam();
-    $('hwPublished').textContent='„'+taskTitle(t)+'“ erscheint beim nächsten Start im Team '+team.name+'.';
+    $('hwPublished').textContent='„'+taskTitle(t)+'“ · '+t.r+' Runden · '+LVN[t.l-1]+' · Erscheint beim nächsten Start im Team.';
     $('hwIntro').textContent='Für „'+team.name+'“ · Ergebnisse nur für das Trainerteam.';
     if(membership?.code===team.code)syncMembership();
   },'hwPublished');

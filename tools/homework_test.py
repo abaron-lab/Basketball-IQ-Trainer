@@ -80,11 +80,11 @@ def test(browser, base):
     assert "5 gegen 5" in page.inner_text("#hwPlays")
     ev("""$('hwRounds').querySelector('[data-r="5"]').click();
         $('hwDue').value=taskToday();$('hwTxt').value='Übung für Freitag';
-        for(const box of $('hwPlays').children)box.firstChild.checked=box.firstChild.value==='wspace:corner';
+        for(const box of $('hwPlays').children)box.firstChild.checked=box.firstChild.value==='dkick:kickK';
         hwLink();$('hwCopy').click()""")
     url = page.input_value("#hwLink")
     q = parse_qs(urlparse(url).query)
-    assert q["s"] == ["wspace:corner"] and q["r"] == ["5"] and q["bis"]
+    assert q["s"] == ["dkick:kickK"] and q["r"] == ["5"] and q["bis"]
     if len(sys.argv) > 2:
         ev("$('hwQR').click()")
         page.wait_for_selector("#hwCanvas:not(.hidden)")
@@ -96,7 +96,11 @@ def test(browser, base):
     assert "Übung für Freitag" in page.inner_text("#taskList")
     visit(base + "?team=anderes")
     ev("$('taskList').firstChild.click()")
-    assert ev("G.bag.length===5&&G.bag.every(([p,v])=>p==='wspace'&&v==='corner')")
+    assert "4 gegen 4" in page.inner_text("#hwStartMode")
+    assert page.is_disabled("#hwStart")
+    page.click('#hwAge [data-age="U12"]')
+    page.click("#hwStart")
+    assert ev("G.bag.length===5&&G.bag.every(([p,v])=>p==='dkick'&&v==='kickK')")
     # Fünf echte Runden, mit einem Zeitablauf.
     ev("""()=>{
       function until(phase){
@@ -110,6 +114,13 @@ def test(browser, base):
       }
     }""")
     assert ev("G.phase==='summary'&&G.task.best===4&&taskDone(G.task)")
+    ev("$('againBtn').click()")
+    assert "U12 · 5 gegen 5" in page.inner_text("#hwStartMode")
+    page.click('#hwAge [data-age="U10"]')
+    assert page.is_disabled("#hwStart")
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#hwSetup") and ev("G.phase==='summary'")
+    assert ev("PROFILE.age==='U12' && G.mode===5")
     assert not posts
     ev("$('nameIn').value='Sam';saveScore()")
     assert posts[0]["fields"]["task"]["stringValue"] == q["a"][0]
@@ -129,6 +140,7 @@ def test(browser, base):
     page.select_option("#tmTask", q["a"][0])
     page.wait_for_function("$('tmList').textContent.includes('80 %')")
     assert "Kein Eintrag" in page.inner_text("#tmList")
+    assert "5 gegen 5" in page.inner_text("#tmList")
     assert "limit" not in queries[-1] and queries[-1]["where"]["fieldFilter"]["field"]["fieldPath"] == "task"
     assert ev("""()=>{
       if(parseTask(new URLSearchParams('aufgabe=ecke&s=wspace:gap')))return false;
@@ -142,7 +154,9 @@ def test(browser, base):
       return true;
     }""")
     print(ev("THEMES.length*12"),"Themen- und Rundeneinstellungen OK")
-    ev("""$('coachClose').click();$('taskList').firstChild.click();finishHomework(2,5);toMenu()""")
+    ev("""$('coachClose').click();$('taskList').firstChild.click();$('hwStart').click();finishHomework(2,5)""")
+    assert "Diesmal 2/5 richtig · Dein Bestwert 4/5 · ✓ Homework schon erledigt" in page.inner_text("#taskResult")
+    ev("toMenu()")
     assert ev("!G.task&&completedTasks()===1&&homework[0].best===4")
     visit(base + "?aufgabe=hilfe&bis=2000-01-01")
     assert ev("homework.length===1&&!incomingTask")
@@ -151,7 +165,10 @@ def test(browser, base):
     assert ev("homework.length===1&&incomingTask.theme==='einseins'")
     assert page.is_visible("#wGo") and "HAUSAUFGABE" in page.inner_text("#wGo")
     page.fill("#wName", "Toni")
-    ev("""$('wGo').click();finishHomework(6,10)""")
+    page.click("#wGo")
+    assert "U10 · 4 gegen 4" in page.inner_text("#hwStartMode")
+    page.click("#hwStart")
+    ev("finishHomework(6,10)")
     assert ev("store.get('pgt_name')==='Toni'&&!accOn()&&G.phase==='approach'")
     assert ev("G.rounds===10&&!taskDone(G.task)")
     ev("finishHomework(7,10)")

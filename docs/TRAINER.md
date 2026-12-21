@@ -6,6 +6,12 @@ Die Inhalte orientieren sich an offiziellen Unterlagen des Deutschen Basketball 
 
 Im Spiel findet sich eine Kurzfassung dieser Seite unter **Trainer → Info** (Klemmbrett-Symbol im Menü).
 
+## Orientierung auf dem Handy
+
+Der gelbe Ring und „DU“ markieren die eigene Figur. Bei wenig Platz zeigt das Spiel für einen Pass nur die Positionsnummer an. Eine dünne Linie verbindet weiter entfernte Schilder mit dem Mitspieler oder der Pfeilspitze. Für einen Pass können Kinder auf die Figur oder ihr Schild tippen. Bei einem Laufweg funktioniert auch ein Tipp auf den Pfeil. Wenn „Stehen bleiben“ zur Wahl steht, genügt ein Tipp auf die Mitte der eigenen Figur oder auf die Taste unten.
+
+Beim Einwurf und beim Kick-out kann die Kamera im Hochformat schräg auf das Feld schauen. Fragt die Kinder zuerst, welcher Verteidiger hilft und wer dadurch frei wird. Falls sich die Figuren überlagern, hilft oft das Querformat.
+
 ## Was trainiert wird: die Lernziele
 
 Jede Situation im Spiel gehört zu einem Lernziel. Der *DBB-Leitfaden Minibasketball* (Kap. 7.2) nennt sieben taktische Grundfertigkeiten: „Lücke erkennen“, „Gegenspieler umspielen“, „Überzahl nutzen“, „In den Lauf passen“, „Zusammenspiel“, „Ins Ziel treffen“ und „Anbieten und Orientieren“. Sechs davon übt das Spiel direkt. „Ins Ziel treffen“ ist eine Technik, die man in der Halle übt. Im Spiel steckt davon die Entscheidung, *wann* ein Wurf gut ist. Das Lernziel heißt deshalb „Guter Wurf“. Dazu kommt die Mann-Mann-Verteidigung:
@@ -26,7 +32,7 @@ Die Spielerkarte (Reiter **Lernziele**) zeigt für jedes Kind, wie oft es welche
 ## Was aus den Unterlagen übernommen wurde
 
 **DBB-Spielregeln Minibasketball (2024)**
-- U10 und U12 spielen **4 gegen 4**. 5 gegen 5 ist nur in der leistungsorientierten U12 erlaubt. Deshalb heißen die Spielformen im Spiel „4 gegen 4 (Miniregeln U10/U12)“ und „5 gegen 5 (U12 Leistung · U14)“.
+- Die Miniregeln beschreiben für U10 und U12 **4 gegen 4** und sehen **5 gegen 5** für die leistungsorientierte U12 vor. In der App bestimmt das Spielerprofil die Spielform: U10 spielt **4 gegen 4**, U12 und U13/U14 spielen **5 gegen 5**.
 - **Keine Blöcke und keine Übergaben aus der Hand.** Im Spiel gibt es deshalb keine Screens.
 - **Doppeln ist generell verboten.** Beim Center-Spielzug „Ball am Brett“ kommt deshalb kein zweiter Verteidiger zum stehenden Center. Beim „Offensiv-Rebound“ läuft der zweite Verteidiger zum Ball am Ring, nicht zum Center: Unter dem Korb wird es eng, und draußen ist jemand frei. Erst wenn sich der Center zur Mitte dreht und zum Korb zieht, hilft ein Mitspieler des Verteidigers aus. In der Abwehr ist „zum Ballführer laufen“ eine falsche Antwort, mit dem Hinweis, dass Doppeln verboten ist.
 - **Mann-Mann-Verteidigung ist Pflicht.** Dafür gibt es die Position **Abwehr**.
@@ -266,8 +272,8 @@ Für die Online-Auswertung muss die aktuelle Datei `firestore.rules` mit dem Fel
 2. Einen Teamnamen ohne persönliche Angaben eingeben und **Team erstellen** wählen. Über **+** weitere Teams anlegen. Oben das aktive Team wählen.
 3. **Link kopieren** und einmal an die Eltern schicken oder den **QR-Code** mit der Handykamera öffnen. Alternativ unter **Profil** den Team-Code eingeben. Den Code zum Koppeln eines Elternkontos bitte nur in der eigenen Familie verwenden.
 4. Kinder wählen ihr Profil oder geben einen Spitznamen ein. **Zum Team → Beitreten** speichert die Verbindung für dieses Profil in diesem Browser. Jedes beigetretene Profil hat einen eigenen Eintrag in der Spielerliste. Bei gleichen Spitznamen zeigt die Liste eine kurze Kennung, die das Kind unter **Profil** wiederfindet. Beim Gerätewechsel können doppelte Einträge entstehen. Alte Einträge kann der Head Coach in der Spielerliste entfernen.
-5. In **Homework** die Spielsituationen auswählen und **Für „…“ veröffentlichen** antippen. Beim nächsten Start lädt das Spiel die Aufgaben. Unter **Profil** kann das Kind sie auch manuell laden oder das Team verlassen. Ohne Netz bleiben bereits geladene Aufgaben spielbar. Die App sendet ausstehende Bestwerte nach, wenn die Verbindung zurückkehrt.
-6. In der **Übersicht** steht der Fortschritt der neuesten aktiven Aufgabe. **Aktualisieren** lädt neue Ergebnisse. In **Team** unter **Auswertung** eine Aufgabe oder die Spielerliste wählen. „Noch kein Ergebnis“ schließt eine offline gespielte Runde nicht aus. Unter **Aufgaben verwalten** können beide Trainerrollen Aufgaben entfernen.
+5. In **Homework** Spielsituationen, Stufe und Rundenzahl auswählen und **Für „…“ veröffentlichen** antippen. Beim nächsten Start lädt das Spiel die Aufgaben. Vor dem Spielen sieht das Kind die Altersklasse aus seinem Profil und die dazugehörige Spielform und kann die Auswahl ändern. Unter **Profil** kann das Kind Aufgaben manuell laden oder das Team verlassen. Ohne Netz bleiben bereits geladene Aufgaben spielbar. Die App sendet ausstehende Bestwerte nach, wenn die Verbindung zurückkehrt.
+6. In der **Übersicht** steht der Fortschritt der neuesten aktiven Aufgabe. **Aktualisieren** lädt neue Ergebnisse. In **Team → Auswertung** steht beim Bestwert die dabei gespielte Spielform. Steht dort „Spielform unbekannt“, wurde sie zu diesem Bestwert nicht erfasst. Unter **Aufgaben verwalten** können beide Trainerrollen Aufgaben entfernen.
 7. Unter **Assistant Coach einladen** die E-Mail-Adresse eingeben und den persönlichen Link selbst an diese Person schicken. Er gilt 48 Stunden und nur für diese bestätigte Adresse. Der eingeladene Trainer meldet sich an und wählt **Einladung annehmen**. Bei Anmeldung auf einem anderen Gerät dort auch den Einladungslink erneut öffnen. Assistant Coaches dürfen Spieler einladen, Aufgaben veröffentlichen und entfernen und die private Auswertung lesen. Nur der Head Coach darf Trainer einladen oder entfernen, die Spielerliste bereinigen oder das Team löschen.
 
 Beispiel für die Elterngruppe

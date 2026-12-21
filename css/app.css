@@ -38,7 +38,7 @@ canvas#c{position:fixed;left:0;top:0;display:block;width:100%;height:100%;height
 #banner.show{opacity:1;transform:none}
 #banner .t{font-family:'Bebas Neue',Impact,sans-serif;font-size:clamp(38px,9vw,78px);letter-spacing:2px;text-shadow:0 4px 24px rgba(0,0,0,.7);line-height:1}
 #banner .s{display:inline-block;margin-top:6px;font-weight:900;font-size:15px;background:rgba(8,12,24,.75);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
-#flash{position:fixed;left:0;right:0;top:28%;text-align:center;font-family:'Bebas Neue',Impact,sans-serif;font-size:clamp(46px,12vw,100px);letter-spacing:2px;pointer-events:none;z-index:7;opacity:0;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+#flash{position:fixed;left:0;right:0;top:28%;text-align:center;font-family:'Bebas Neue',Impact,sans-serif;font-size:clamp(46px,12vw,100px);letter-spacing:2px;pointer-events:none;z-index:7;opacity:0;text-shadow:0 2px 0 rgba(10,14,28,.85),0 0 3px rgba(10,14,28,.9),0 6px 30px rgba(0,0,0,.6)}
 #flash.go{animation:fl 1.3s ease-out forwards}
 @keyframes fl{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.08)}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
 #tags{position:fixed;inset:0;z-index:4;pointer-events:none}
@@ -155,6 +155,7 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 #joinTitle{margin-top:0;color:#7ff0ad}
 #hwPublished:empty{display:none}
 #coach .hwAction{flex:none;padding:10px 0}
+#coach #hwPublishSettings{margin:0 0 4px;font-weight:900}
 #coach .cpane:not(.on)+.hwAction{display:none}
 #coach .hwAction:has(#hwPublish.hidden),
 #coach .card:has(.cpane.on+.hwAction #hwPublish:not(.hidden))>.foot{display:none}
@@ -225,7 +226,6 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .chip.sel .ck:after{content:'';width:6px;height:3px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(0,-1px)}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;color:#d7deef;cursor:pointer;margin:10px 0 0;padding:6px 8px 6px 12px;border-radius:14px;background:rgba(255,255,255,.04);font-size:14px}
 .tog small{color:#8496bd;font-size:12px;font-weight:700}
-.venue-choice select{color-scheme:dark;border:1px solid #34416a;border-radius:9px;background:#0c1222;color:#fff;font:800 16px Nunito,system-ui,sans-serif;cursor:pointer;padding:4px 8px;max-width:65%}
 #venueStatus{margin:5px 12px 0;color:#d7deef;font-size:12px}
 .tog input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:#2b3557;position:relative;flex:0 0 auto;cursor:pointer;transition:background .2s;margin:0}
 .tog input:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 5px rgba(0,0,0,.3)}
@@ -319,7 +319,7 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 @media (max-width:560px){.swap{font-size:13.5px;gap:6px}.swap .arr,.swap .mine .i{display:none}.swap .mine:before{content:'Deine Wahl:';font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase}}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid #fff}
 .legend .ln{display:inline-block;width:16px;height:0;border-top:3px solid #16c060;margin-right:4px;vertical-align:3px}
-.legend .ln.d{border-top:3px dashed #ff4d4d}
+.legend .ln.d{border-top:3px dashed #6ea8ff}
 .fbtext{flex:0 0 auto}
 .fbq{display:flex;gap:10px;align-items:center;background:rgba(111,165,255,.12);border:1px solid rgba(111,165,255,.35);border-radius:13px;padding:9px 11px;margin:2px 0 4px}
 .fbq>.i{width:26px;height:26px;color:#8fb4ff;flex:0 0 auto}.fbq>div{flex:1}.fbq b{display:block;font-size:16px;color:#fff}.fbq span{font-size:12.5px;color:#aab7d6;font-weight:700}
@@ -761,6 +761,10 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #coach .cpane>.btn,#coach .coachBlock>.btn{flex:none;font-size:16px}
 #coach .cpane>.btn.sec,#coach .coachBlock>.btn.sec{font-size:15px}
 #coach .cpane{gap:12px}
+@media (max-height:640px){
+  #coach .cpane[data-t="hw"]{gap:6px}
+  #coach .cpane[data-t="hw"]>label{margin:2px 0 0}
+}
 #coach .cpane>.teamBox,#coach .coachBlock.teamBox{padding:16px}
 #coach summary{min-height:34px}
 #coach details[open] summary{margin-bottom:6px}
@@ -795,8 +799,9 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #acct.invited #joinBtn{padding:14px}
 
 /* Geführte Wiederholung verwendet die Fläche der Entscheidungstasten. */
-#orbitControls{position:absolute;inset:0;display:flex;align-items:center;gap:8px;
-  padding:10px;background:#101932;pointer-events:auto;z-index:5}
+#orbitControls{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:8px;
+  padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:#101932;pointer-events:auto;z-index:5}
 #orbitControls input{min-width:0;flex:1;accent-color:#ffc434}
 #orbitControls button{border:0;min-height:44px;padding:10px;border-radius:12px;background:white;color:#101932;font-weight:800}
 
@@ -860,7 +865,7 @@ dialog.possession::backdrop{background:#03050cc9}
 .tog input:checked{background:var(--emerald)}
 .dot.l1{background:var(--emerald)}.dot.l3{background:var(--orange)}
 
-/* Menü: Spielort als zwei Tasten, #venue bleibt als (unsichtbares) Auswahlfeld für Tests und Tastatur */
+/* Spielort über zwei Tasten, #venue hält den ausgewählten Wert. */
 .venue-choice{position:relative;display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:0 0 0 12px;border-radius:14px;background:rgba(255,255,255,.04);font-size:14px;font-weight:800;color:#d7deef}
 .vlbl{flex:0 0 auto;cursor:default}
 .vseg{margin-left:auto;display:flex;gap:3px;padding:3px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
@@ -868,7 +873,6 @@ dialog.possession::backdrop{background:#03050cc9}
 #venueSeg .vbtn .i{width:16px;height:16px}
 #venueSeg .vbtn.sel{background:linear-gradient(180deg,#ffd862,#f5b01f);color:#1d1500;box-shadow:0 4px 12px rgba(255,200,61,.28),inset 0 1px 0 rgba(255,255,255,.55)}
 #venueSeg .vbtn:active{transform:scale(.96)}
-.vsel{position:absolute;left:12px;bottom:2px;width:1px;height:1px;padding:0;margin:0;border:0;opacity:0;pointer-events:none;appearance:none;-webkit-appearance:none;font-size:16px}
 #venueStatus{margin:5px 12px 0;font-weight:800}
 @media (max-width:380px){#venueSeg .vbtn{padding:0 9px;font-size:13px}#venueSeg .vbtn .i{display:none}}
 /* Menü: SPIELEN groß, Ballbesitz & Match daneben */
@@ -979,6 +983,17 @@ dialog.possession::backdrop{background:#03050cc9}
   #welcome .ageseg .lvb span+span{display:none}
   #welcome .card>.foot{padding-top:6px}
   #welcome .btn.big{padding-block:9px 7px}
+}
+@media (max-width:360px) and (max-height:600px) and (orientation:portrait){
+  #welcome .jersey{flex-basis:60px;height:62px}
+  #welcome .jersey b{font-size:30px}
+  #welcome .wl-top h2{font-size:26px}
+  #welcome .wl-top .sub{display:none}
+  #welcome .wl-form label,#welcome .sec-t{margin:6px 0 4px}
+  #welcome #wG .lvb{padding-inline:1px}
+  #welcome #wG b{font-size:12px}
+  #welcome #wPos .pico{display:none}
+  #welcome #wPos .lvb{min-height:44px}
 }
 
 /* Ballbesitz & Match */
@@ -1117,6 +1132,13 @@ body:has(#rotHint.show) #banner{margin-top:40px}
   #welcome .wl-top .sub{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   #welcome .ageseg .lvb span{display:none}
 }
+@media (max-width:630px) and (orientation:landscape){
+  #welcome .wl-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);column-gap:12px}
+  #welcome .gseg .lvb{padding-inline:1px}
+  #welcome .gseg b{font-size:13px}
+  #welcome .wl-top .sub{display:none}
+  #welcome .wlinks .lnk{min-height:34px}
+}
 @media (max-height:400px) and (orientation:landscape){#menu .pltog,#menu .tog{padding-top:4px;padding-bottom:4px}}
 /* Anpassen: „Spieler entfernen“ ohne Scrollen sichtbar */
 #pcard .lnk.del{margin-top:6px}
@@ -1185,3 +1207,8 @@ body:has(#rotHint.show) #banner{margin-top:40px}
 .standOption.stayBtn .rar{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.22)}
 .standOption.stayBtn .rar svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .standOption.stayBtn.hint{background:linear-gradient(180deg,#3ee08a,var(--emerald));border-color:#fff}
+/* Schilder weichen Spielern aus: „DU“ notfalls unter den Füßen, Laufweg-Schilder neben der Pfeilspitze ohne Spitze */
+#meTag.below:after{top:-8px;bottom:auto;border-width:0 6px 7px;border-color:transparent transparent #fff}
+.tag.loose:after{display:none}
+/* Verbindungslinie zum Spieler bzw. zur Pfeilspitze, wenn das Schild bei Platzmangel weiter weg steht (tagLead) */
+.tag .tagLead{position:absolute;height:2px;margin-top:-1px;background:#fff;border-radius:1px;box-shadow:0 0 0 1px rgba(30,16,80,.55);transform-origin:0 50%;pointer-events:none}

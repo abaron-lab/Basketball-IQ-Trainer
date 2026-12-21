@@ -134,8 +134,31 @@ def run():
     def score(n):
         return fields(task=task, best={"mapValue": fields(**{task: n})})
     mask = "?currentDocument.exists=true&updateMask.fieldPaths=task&updateMask.fieldPaths=best.%60"+task+"%60"
+    play_mask = mask+"&updateMask.fieldPaths=bestPlay.%60"+task+"%60"
+
+    def play_score(n, mode, recorded=None):
+        body = score(n)
+        attempt = {"mapValue": fields(score=n if recorded is None else recorded, mode=mode)}
+        body["fields"]["bestPlay"] = {"mapValue": fields(**{task: attempt})}
+        return body
+
+    check(kid, "PATCH", player+mask, score(2))
+    check(kid, "PATCH", player+play_mask, play_score(2, 4), denied=True)
+    check(kid, "PATCH", player+play_mask, play_score(3, 6), denied=True)
+    check(kid, "PATCH", player+play_mask, play_score(3, 4, recorded=2), denied=True)
+    unexpected = play_score(3, 4)
+    extra_task = secrets.token_hex(8)
+    unexpected["fields"]["bestPlay"]["mapValue"]["fields"][extra_task] = unexpected["fields"]["bestPlay"]["mapValue"]["fields"][task]
+    check(kid, "PATCH", player+play_mask+"&updateMask.fieldPaths=bestPlay.%60"+extra_task+"%60", unexpected, denied=True)
+    check(kid, "PATCH", player+play_mask, play_score(4, 5))
+    check(kid, "PATCH", player+play_mask, play_score(4, 4), denied=True)
+    check(kid, "PATCH", player+play_mask, play_score(3, 4), denied=True)
+    check(sibling, "PATCH", player+play_mask, play_score(5, 4), denied=True)
     check(kid, "PATCH", player+mask, score(4))
     check(kid, "PATCH", player+mask, score(5))
+    report = check(assistant, "GET", player)["fields"]
+    assert report["best"]["mapValue"]["fields"][task]["integerValue"] == "5"
+    assert report["bestPlay"]["mapValue"]["fields"][task]["mapValue"]["fields"] == fields(score=4, mode=5)["fields"]
     check(kid, "PATCH", player+mask, score(3), denied=True)
     check(kid, "PATCH", player+mask, score(6), denied=True)
     check(sibling, "PATCH", player+mask, score(5), denied=True)

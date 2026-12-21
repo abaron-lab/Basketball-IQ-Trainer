@@ -27,7 +27,8 @@ CHECK = """() => {
   ray.camera = cam;  // Sprites (Lichter) brauchen eine Kamera, zählen aber nicht als Wand
   const keep = {level: G.level, mode: G.mode, CP: {...CP}};
   // Wie computeFit(): t = 0 Querformat, t = 1 Hochformat
-  const formats = [0, 1].map(t => ({h: lerp(2.6, CAM_HI.h, t), back: lerp(4.8, CAM_HI.back, t), look: lerp(7, 4, t), side: lerp(.85, .6, t), label: t ? 'hoch' : 'quer'}));
+  // hi: schräge Hochformat-Kamera (camHi, z. B. Kick-out und Einwurf), h0: ohne Anhebung aus computeFit
+  const formats = [0, 1].map(t => ({h: lerp(2.6, CAM_HI.h, t), h0: lerp(2.6, CAM_HI.h, t), back: lerp(4.8, CAM_HI.back, t), look: lerp(7, 4, t), side: lerp(.85, .6, t), hi: t, label: t ? 'hoch' : 'quer'}));
   const keepClub = clubHallVisible;
   let poses = 0;
   const check = (where, hx, hz, dx, dz, px, pz) => {

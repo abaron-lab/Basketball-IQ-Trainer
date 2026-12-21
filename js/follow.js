@@ -94,7 +94,7 @@ const FOLLOW_BUILD={
         else later(.25,()=>passBad(H,finish,dH));}
       else{goTo(H,[[1.0,away.x,away.z]]);goTo(dH,[[1.0,lerp(dH.x,away.x,.8),lerp(dH.z,away.z,.8)+.6]]);
         if(ok)later(.35,()=>{goTo(DX,[[.9,lerp(DX.x,0,.5),lerp(DX.z,0,.5)-1.2]]);layup(X,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);});});
-        else later(.7,()=>{flash('Chance verpasst','#ff7b72');sfx.bad();finish(.8);});}};
+        else later(.7,()=>{flash('Chance verpasst',TRY_COL);sfx.bad();finish(.8);});}};
     return{ans:cut?'drive':'shot',cutRead:{},helper:null,fake,outcome,give:{to:X.role,t0:0,t1:Math.max(.35,tf+PASS_SET+.05)},shotDir:'away',
       labels:{drive:['↩','Zum Korb schneiden'],shot:['→','Platz machen']},prompt:'Du hast gepasst. Wohin läufst du jetzt?',rel:[X.role,DX.role],
       camFix:{x:H.x+c0*.6,z:H.z+c1*.6,dx:c0,dz:c1},

@@ -4,8 +4,9 @@ const formatTeamCode=c=>c.match(/.{4}/g).join('-');
 const cleanTeamCode=s=>s.toUpperCase().replace(/[-\s]/g,'');
 let coaching=null;
 function boardName(id){
-  return [coaching,membership].find(t=>t?.board===id)?.name||id;
+  return id==='team'?'Allgemeine Rangliste':[coaching,membership].find(t=>t?.board===id)?.name||id;
 }
+const boardTitle=id=>id==='team'?boardName(id):'Team „'+boardName(id)+'“';
 function teamInfo(code,fields){
   const name=taskText(fields?.name?.stringValue).slice(0,24),board=fields?.board?.stringValue;
   return teamPattern.test(code)&&name&&/^hw_[a-f0-9]{16}$/.test(board)?{code,name,board}:null;
@@ -94,8 +95,8 @@ function showMembership(){
   $('joinForm').classList.toggle('hidden',!!membership);
   for(const id of ['joinLeave','joinRefresh'])$(id).classList.toggle('hidden',!membership);
   $('joinTitle').textContent=membership?membership.name+' · '+membership.nick+' '+playerTag(membership.uid):'Team-Code für Homework';
-  $('joinNote').textContent=membership?membershipNotice||'Dein Trainerteam sieht deinen Spitznamen und deine Bestwerte.':
-    'Ohne eigenes Konto. Beim Beitritt sieht dein Trainerteam deinen Spitznamen und danach automatisch deine Bestwerte bei Teamaufgaben. Bitte nur mit Einverständnis deiner Eltern beitreten.';
+  $('joinNote').textContent=membership?membershipNotice||'Dein Trainerteam sieht deinen Spitznamen, deine Bestwerte und die Spielform dazu.':
+    'Ohne eigenes Konto. Dein Trainerteam sieht deinen Spitznamen, deine Bestwerte bei Teamaufgaben und die Spielform dazu. Bitte nur mit Einverständnis deiner Eltern beitreten.';
 }
 // Einzellinks und Teamaufgaben haben getrennte Ergebnisse, selbst bei gleicher Kennung.
 function mergeTeamTasks(board,tasks){
@@ -148,13 +149,43 @@ function clearMembership(note){
   showMembership();
   if(note)$('joinNote').textContent=note;
 }
-async function flushPrivate(m){
-  for(const [id,value] of Object.entries(m.pending)){
+function clearPrivatePending(m,id){
+  delete m.pending[id];
+  if(m.pendingPlay)delete m.pendingPlay[id];
+}
+const privateFlushes=new WeakMap();
+function flushPrivate(m){
+  if(!privateFlushes.has(m)){
+    const flush=sendPrivatePending(m).finally(()=>privateFlushes.delete(m));
+    privateFlushes.set(m,flush);
+  }
+  return privateFlushes.get(m);
+}
+async function sendPrivatePending(m){
+  while(Object.keys(m.pending).length){
     if(m!==membership)return;
-    const field=encodeURIComponent('best.`'+id+'`');
-    await fsReq('PATCH',rosterPath(m)+'?currentDocument.exists=true&updateMask.fieldPaths=task&updateMask.fieldPaths='+field,
-      {fields:{task:fsS(id),best:{mapValue:{fields:{[id]:fsI(value)}}}}},false,m);
-    if(m.pending[id]===value)delete m.pending[id];
+    const [id,value]=Object.entries(m.pending)[0],play=m.pendingPlay?.[id];
+    const scoreField=encodeURIComponent('best.`'+id+'`'),playField=encodeURIComponent('bestPlay.`'+id+'`');
+    const path=rosterPath(m)+'?currentDocument.exists=true&updateMask.fieldPaths=task&updateMask.fieldPaths='+scoreField;
+    const map=fields=>({mapValue:{fields}});
+    const fields={task:fsS(id),best:map({[id]:fsI(value)})};
+    try{
+      if(play?.score===value&&[4,5].includes(play.mode)){
+        try{
+          await fsReq('PATCH',path+'&updateMask.fieldPaths='+playField,
+            {fields:{...fields,bestPlay:map({[id]:map({score:fsI(value),mode:fsI(play.mode)})})}},false,m);
+        }catch(e){
+          if(e.status!==403)throw e;
+          // Während des Rollouts akzeptieren bisherige Regeln nur den Bestwert.
+          await fsReq('PATCH',path,{fields},false,m);
+        }
+      }else await fsReq('PATCH',path,{fields},false,m);
+    }catch(e){
+      if(e.status!==403)throw e;
+      const row=await fsReq('GET',rosterPath(m),null,false,m);
+      if(!(+row?.fields?.best?.mapValue?.fields?.[id]?.integerValue>=value))throw e;
+    }
+    if(m.pending[id]===value)clearPrivatePending(m,id);
     saveMembership(m);
   }
 }
@@ -169,7 +200,11 @@ function privateScore(t){
   if(!m||m.board!==t.team||G.results.length!==t.r||t.hidden){
     note('Dein Ergebnis bleibt auf diesem Gerät.');return;
   }
-  m.pending[t.id]=t.best;
+  if(m.pending[t.id]==null||t.best>m.pending[t.id]){
+    m.pending[t.id]=t.best;
+    if(t.bestPlay?.score===t.best)(m.pendingPlay||={})[t.id]=t.bestPlay;
+    else if(m.pendingPlay)delete m.pendingPlay[t.id];
+  }
   note('Bestwert wird an dein Trainerteam gesendet …');
   try{saveMembership(m);}catch(e){note('Speichern fehlgeschlagen.');return;}
   flushPrivate(m).then(()=>note('Dein Bestwert ist nur für dich und dein Trainerteam sichtbar.'))
@@ -208,7 +243,7 @@ async function syncMembership(raw){
       if(!row){idt('delete',{idToken:m.it}).catch(()=>{});clearMembership('Du bist nicht mehr im Team.');return;}
       const best=row.fields.best.mapValue.fields||{};
       for(const id of Object.keys(m.pending)){
-        if(!tasks.some(t=>t.id===id)||+best[id]?.integerValue>=m.pending[id])delete m.pending[id];
+        if(!tasks.some(t=>t.id===id)||+best[id]?.integerValue>=m.pending[id])clearPrivatePending(m,id);
       }
       saveMembership(m);
     }
