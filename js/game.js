@@ -122,7 +122,7 @@ function drawGuide(){
   tagsEl.insertAdjacentHTML('afterbegin',`<svg id="guidePath" width="100%" height="100%" stroke-width="4" aria-hidden="true">
     <line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}" stroke="#71ffbc" stroke-dasharray="9 6"/>
     ${ring(tx,ty,'#71ffbc')}${helper?ring(...project(helper),'#ffbd40'):''}</svg>`);
-  tagsEl.querySelector('.tag[data-r="'+target.role+'"]')?.classList.add('hint');
+  markHint('pass:'+target.role);
 }
 const CP={h:4,back:6,look:6,lookY:.9,side:.9};
 // Kamera im Hochformat (t = 1 in computeFit()): tiefer als früher (6,2 m plus Anhebung), näher an der Sicht des Spielers
@@ -177,9 +177,11 @@ function computeFit(){
   // erst im Entscheidungsmoment dazu: Platz dafür vorab freihalten, wenn eine Position auf dem eigenen Platz liegt.
   const ctrl=$('bottom'),hp=G.sc?.spots&&Hd?.path?.[Hd.path.length-1];
   const needStand=(hp&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3))||(G.sc&&isStayShot(G.sc));
-  const stand=needStand&&!standOptions.childElementCount?52:0;
+  // Mit Ball kommt die Wurf-Taste unten in der Mitte dazu (makeOffenseTargets), ebenfalls erst im Entscheidungsmoment.
+  const needShoot=G.sc&&hasBallControls(G.sc)&&(!G.replay||G.sc.ans===shotChoice(G.sc));
+  const stand=standOptions.childElementCount?0:needShoot?62:needStand?52:0;
   const ch=ctrl.classList.contains('hidden')?48:Math.max(ctrl.offsetHeight,26)+stand;
-  const top=56+(G.sc&&passers().length?32:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
+  const top=56+(G.sc&&passers().length?12:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);CP.hi=smooth(clamp((t-.15)/.35,0,1));
   const sc=G.sc;if(!sc)return;
@@ -394,8 +396,7 @@ function startDecide(){markFollow=null;
   showKickSwitch();
   cam.updateMatrixWorld();updRing();posMe();makeBubbles();
   if(G.match&&!guide)matchHint();
-  if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;const b=document.querySelector(`.cb[data-c="${a}"]`);b&&b.classList.add('hint');
-    const t=document.querySelector(`.tag[data-c="${a}"], .standOption[data-c="${a}"]`);t&&t.classList.add('hint');
+  if(G.replay){if(orbitTest)inspectReplay();const a=G.sc.ans;markHint(a);
   }
 }
 // Im Hintergrund (App gewechselt, Bildschirm aus) läuft die Entscheidungszeit nicht weiter.
@@ -624,7 +625,10 @@ function animateOutcome(choice,ok){
     goTo(role('dH'),[[.6,Hd.x,Math.min(Hd.z+1.4,-.5)]]);
     Object.entries(GUARD).forEach(([r,D])=>{if(!D||!role(r))return;const m=role(r),d=Math.hypot(m.x,m.z)||1;goTo(D,[[.8,m.x-m.x/d*.9,m.z-m.z/d*.9]]);});
     finish(1.5);return;}
-  if(sc.outcome){sc.outcome(choice,ok,finish);return;}
+  // Wurf-Taste und Korb gibt es mit Ball immer. Kennt der Spielzug diese Wahl nicht (keine Beschriftung, oder die
+  // orange Wahl ist kein Wurf: 'throw'), läuft der allgemeine Ablauf unten.
+  const generic=choice==='throw'||(sc.onBall&&((choice==='shot'&&!sc.labels.shot)||(choice==='drive'&&!sc.labels.drive)));
+  if(sc.outcome&&!generic){sc.outcome(choice,ok,finish);return;}
   if(choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish);return;}
   if(choice==='drive'){
     if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(Hd.x-tx,Hd.z-tz)/6.3);
@@ -632,11 +636,11 @@ function animateOutcome(choice,ok){
       later(t,()=>finishAttack(Hd,true,finish));}
     else blocked(Hd,blocker(),finish);
     return;}
-  if(choice==='shot'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
+  if(choice==='shot'||choice==='throw'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
 }
 
 // ================= Feedback =================
-function choiceName(c){const lb=G.sc.labels;if(c&&c.startsWith('spot:')){const sp=G.sc.spots.find(p=>'spot:'+p.id===c);return`Position ${sp.id}: ${sp.name}`;}if(c==='drive')return lb.drive[1]==='Zum Korb'?'Zum Korb ziehen':lb.drive[1];if(c==='shot')return lb.shot?lb.shot[1]:'Selbst werfen';if(c&&c.startsWith('pass:')){const p=role(c.slice(5));return'Pass: '+(p&&p.name?p.name:'Mitspieler');}return'';}
+function choiceName(c){const lb=G.sc.labels;if(c&&c.startsWith('spot:')){const sp=G.sc.spots.find(p=>'spot:'+p.id===c);return`Position ${sp.id}: ${sp.name}`;}if(c==='drive')return!lb.drive||lb.drive[1]==='Zum Korb'?'Zum Korb ziehen':lb.drive[1];if(c==='throw')return'Selbst werfen';if(c==='shot')return lb.shot?lb.shot[1]:'Selbst werfen';if(c&&c.startsWith('pass:')){const p=role(c.slice(5));return'Pass: '+(p&&p.name?p.name:'Mitspieler');}return'';}
 function wrongNote(sc,c){
   if(c&&c.startsWith('spot:')){const sp=sc.spots.find(p=>'spot:'+p.id===c);return sp&&sp.note||'';}
   if(c===null&&sc.def)return'Die Zeit war um, und du standest noch an der alten Stelle. In der Verteidigung musst du dich schon bewegen, während der Ball unterwegs ist.';
@@ -644,6 +648,8 @@ function wrongNote(sc,c){
   if(c===null&&sc.slowNote)return sc.slowNote;
   if(c===null)return'Die Zeit war um, und die Verteidigung konnte sich wieder sortieren. Schnell entscheiden ist im Spiel genauso wichtig wie richtig entscheiden!';
   if(c==='drive')return sc.driveNote||(sc.ans==='shot'?'Dein Verteidiger stand tief in der Zone und hat dort auf dich gewartet.':'Im Weg stand ein Verteidiger, da wärst du direkt hineingelaufen.');
+  if(c==='throw')return sc.ans.startsWith('pass:')?'Werfen ging zwar, aber ein Mitspieler war frei. Das ist die einfachere Lösung.'
+    :'Werfen ging zwar, aber es gab eine leichtere Lösung. Schau, wo dein Verteidiger stand!';
   if(c==='shot'){if(sc.shotNote)return sc.shotNote;const D=role('dH'),near=D&&Math.hypot(D.x-G.snap.find(p=>p.role==='H').x,D.z-G.snap.find(p=>p.role==='H').z)<2.3&&sc.helper==='dH';
     return near?'Dein Verteidiger stand zu nah, der Wurf wurde gestört.':sc.ans==='drive'?'Werfen ging zwar, aber ein freier Korbleger ist viel sicherer!':'Werfen ging zwar, aber ein Mitspieler war komplett frei. Das ist die einfachere Lösung.';}
   if(c.startsWith('pass:')){const p=role(c.slice(5));return`${p&&p.name?p.name:'Dieser Mitspieler'}: noch gedeckt, sein Verteidiger stand direkt bei ihm.`;}

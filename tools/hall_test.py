@@ -77,7 +77,7 @@ def capture(browser, url, three, out, width, height, detail=False):
     assert page.evaluate("G.sc.seed===4173 && G.sc.variant==='kickL' && G.sc.ans==='pass:LW'")
     page.wait_for_function("!$('banner').classList.contains('show')")
     if detail:
-        page.locator('.tag[data-r=LW]').click()
+        page.mouse.click(*page.evaluate("__tapXY('pass:LW')"))  # Pass: direkt auf den Mitspieler tippen
         advance_to(page, 'hallShotPaused')
         assert page.evaluate('camMode && ball.fl.motion.vy < 0 && ball.y > rimHeight()')
         pair(page, out, 'wurfkamera')

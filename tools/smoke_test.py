@@ -156,7 +156,8 @@ async def run(a):
                 if (i % 3 == 2 and not chain_next) or a.keyboard_quiz:
                     opts = await pg.evaluate(
                         '''() => __G.sc.spots?.map(p => 'spot:' + p.id) ??
-                        [...document.querySelectorAll('#controls .cb:not(.hidden), #tags .tag[data-c]')].map(e => e.dataset.c)'''
+                        [...new Set([...document.querySelectorAll('#bottom [data-c], #tags [data-c]')].map(e => e.dataset.c)
+                          .concat(passRings.map(r => 'pass:' + r.p.role)))]'''
                     )
                     ans = random.choice([o for o in opts if o != sc[2]] or opts)  # bewusst falsch: Frage in der Auswertung testen
                 if a.keyboard_quiz:
@@ -175,6 +176,11 @@ async def run(a):
                         xy = await pg.evaluate(DEFENSE_XY, ans)
                         assert xy, ('Pfeil ist nicht auswählbar', sc, ans)
                         await pg.mouse.click(*xy)
+                elif ans.startswith('pass:'):  # Pass: direkt auf den Mitspieler tippen (keine Schilder mehr)
+                    xy = await pg.evaluate('c => __tapXY(c)', ans)
+                    assert xy, ('Mitspieler ist nicht antippbar', sc, ans)
+                    await pg.mouse.click(*xy)
+                    assert await pg.evaluate('c => __G.choice === c || (__G.sc.chainOf && __G.phase === "approach") || __G.phase !== "decide"', ans), ('Tippen auf den Mitspieler', sc, ans)
                 else:
                     await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
                 if ans.startswith('spot:'):

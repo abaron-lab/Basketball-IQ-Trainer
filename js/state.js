@@ -22,7 +22,7 @@ function lzOf(play,variant,ans,off){if(PLAYS[play]&&PLAYS[play].pos==='def')retu
   if(off)return'anbieten';if(ans.startsWith('pass:'))return'zusammen';return ans==='drive'?'luecke':'wurf';}
 // Falscher Wurf (mit Ball): zählt zusätzlich als Fehlversuch bei „Guter Wurf“
 // noShot: Die orange Taste ist hier kein Wurf (z. B. „Grundlinie“, „Tempo raus“)
-function lz2Of(sc,choice,lz,off){return choice==='shot'&&sc.ans!=='shot'&&!off&&!sc.def&&!sc.noShot&&lz!=='wurf'?'wurf':null;}
+function lz2Of(sc,choice,lz,off){if(choice==='throw')return lz!=='wurf'?'wurf':null;return choice==='shot'&&sc.ans!=='shot'&&!off&&!sc.def&&!sc.noShot&&lz!=='wurf'?'wurf':null;}
 const lzKeys=r=>r.lz2?[r.lz,r.lz2]:[r.lz];
 // ================= Spielerprofil =================
 const PK='pgt_profile';

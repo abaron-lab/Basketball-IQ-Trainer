@@ -60,9 +60,7 @@ function matchHint(){
   const m=G.match;
   m.atStop=m.seconds;
   if(m.format!=='training')return;
-  document.querySelectorAll('.cb,.tag').forEach(el=>{
-    if(el.dataset.c===G.sc.ans)el.classList.add('hint');
-  });
+  markHint(G.sc.ans);
   $('prompt').querySelector('.a').textContent='Tipp · '+(G.sc.spots?'Position '+G.sc.ans.slice(5):choiceName(G.sc.ans));
 }
 

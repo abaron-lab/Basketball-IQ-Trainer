@@ -434,9 +434,25 @@ function makeDefenseArrows(){
   });
 }
 
+// Angriff im Entscheidungsmoment (ohne Pillen über den Spielern):
+// - Pass: direkt auf den Mitspieler tippen (lila Leuchtkranz am Boden zeigt, wer anspielbar ist, setPassRings in js/rig.js).
+// - Korb antippen = immer „Zum Korb“ (drive), auch wenn es die falsche Wahl ist. Ohne Ball nur, wenn der Weg zum Korb führt.
+// - Mit Ball gibt es immer die Wurf-Taste unten in der Mitte (#shootBtn), auch wenn Werfen die falsche Wahl wäre.
+//   Ist die orange Wahl des Spielzugs kein Wurf (noShot: „Grundlinie“, „Tempo raus“), heißt der Wurf 'throw'.
+// - Ohne Ball bleiben die Laufwege als Pfeile am Boden bzw. die Taste „Stehen bleiben“.
+const offBall=sc=>!!sc&&!!sc.outcome&&!sc.onBall;
+function hasBallControls(sc){return !!sc&&!sc.spots&&!sc.def&&!offBall(sc)&&!sc.passOnly;}
+function shotChoice(sc){return sc.noShot?'throw':'shot';}
+function hoopDrive(sc){
+  if(!sc||sc.spots||sc.def)return false;
+  if(hasBallControls(sc))return true;
+  if(!offBall(sc)||!sc.labels?.drive)return false;
+  return !sc.driveTo||Math.hypot(sc.driveTo.x,sc.driveTo.z)<2.2;
+}
+function driveLabel(sc){return sc.labels?.drive||['▲','Zum Korb'];}
 function isRoutePlay(sc){
   if(!sc||sc.spots||sc.def)return false;
-  return !!sc.labels?.drive||!!sc.labels?.shot;
+  return hoopDrive(sc)||hasBallControls(sc)||!!sc.labels?.drive||!!sc.labels?.shot;
 }
 function routeTarget(sc,choice){
   const origin=new T3.Vector2(Hd.x,Hd.z),onBall=!sc.outcome||sc.onBall;
@@ -468,32 +484,35 @@ function routeTarget(sc,choice){
   if(len>MAX_LEN)target=origin.clone().add(delta.normalize().multiplyScalar(MAX_LEN));
   return target;
 }
+// Orange Wahl als eigene Taste „Stehen bleiben“/„Tempo raus“ (statt Pfeil). Mit Ball nur, wenn sie kein Wurf ist.
 function isStayShot(sc){
   if(!sc||sc.spots||sc.def||!sc.labels?.shot)return false;
+  if(hasBallControls(sc)&&!sc.noShot)return false;
   return sc.shotDir==='stay'||(!sc.shotTo&&sc.labels.shot[0]==='✋'&&!routeTarget(sc,'shot'));
 }
-function isHoopShot(sc){
-  if(!sc||sc.spots||sc.def||!sc.labels?.shot)return false;
-  return !sc.shotTo&&!(sc.outcome&&!sc.onBall)&&!isStayShot(sc);
-}
+function onChoose(el,c){const go=e=>{e.preventDefault();if(G.phase==="decide"&&!G.replay)resolve(c);};el.addEventListener("pointerdown",go);el.addEventListener("click",go);}
 function makeOffenseTargets(){
   const sc=G.sc,origin=new T3.Vector2(Hd.x,Hd.z),routes=[];
-  const onHoop=c=>{
-    const l=sc.labels[c];
-    const tag=document.createElement('button');
-    tag.className=`tag hoopShot ${c==='drive'?'routeDrive':'routeShot'}`+(G.replay?' off hint':'');
-    tag.dataset.c=c;
+  const show=c=>!G.replay||c===sc.ans;
+  // Korb-Ziel: Ring um den Korb, darunter die Beschriftung der blauen Wahl.
+  if(hoopDrive(sc)&&show('drive')){
+    const l=driveLabel(sc),tag=document.createElement('button');
+    tag.type='button';
+    tag.className='tag hoopT'+(G.replay?' off hint':'');
+    tag.dataset.c='drive';
     tag.setAttribute('aria-label',l[1]);
-    tag.innerHTML=`<span class="in"><span class="rar">${icoSvg(l[0])}</span><span class="tx"><span class="nm"></span></span></span>`;
-    tag.querySelector('.nm').textContent=c==='shot'?'Werfen':l[1];
+    tag.innerHTML=`<span class="hring"></span><span class="hlb"><span class="rar">${icoSvg(l[0])}</span><span class="nm"></span></span>`;
+    tag.querySelector('.nm').textContent=l[1];
     addDecisionTag(tag);
-    bubbles.push({el:tag,p:{x:0,z:0,y:rimHeight()+.14},w:0,center:true});
-  };
-  for(const choice of ['drive','shot']){
-    if(!sc.labels?.[choice])continue;
-    if(G.replay&&choice!==sc.ans)continue;
-    if(choice==='shot'&&isHoopShot(sc)){onHoop('shot');continue;}
-    if(choice==='shot'&&isStayShot(sc)){
+    bubbles.push({el:tag,p:{x:0,z:0,y:rimHeight()},w:0,center:true});
+  }else if(sc.labels?.drive&&show('drive')){
+    const tip=routeTarget(sc,'drive');
+    if(tip){const d=tip.clone().sub(origin);routes.push({choice:'drive',tip,length:d.length(),angle:d.angle(),fan:0,label:sc.labels.drive});}
+  }
+  const ballCtl=hasBallControls(sc);
+  // Orange Wahl des Spielzugs, wenn sie kein Wurf ist (ohne Ball immer, mit Ball bei noShot)
+  if(sc.labels?.shot&&(!ballCtl||sc.noShot)&&show('shot')){
+    if(isStayShot(sc)){
       const l=sc.labels.shot,button=document.createElement('button');
       button.type='button';
       button.className='standOption stayBtn'+(G.replay?' hint':'');
@@ -501,19 +520,25 @@ function makeOffenseTargets(){
       button.lastChild.textContent=l[1];
       button.dataset.c='shot';
       button.disabled=G.replay;
-      button.addEventListener('pointerdown',e=>{e.preventDefault();if(G.phase==='decide'&&!G.replay)resolve('shot');});
-      button.addEventListener('click',()=>{if(G.phase==='decide'&&!G.replay)resolve('shot');});
+      onChoose(button,'shot');
       standOptions.appendChild(button);
-      continue;
+    }else{
+      const tip=routeTarget(sc,'shot');
+      if(tip){const d=tip.clone().sub(origin);routes.push({choice:'shot',tip,length:d.length(),angle:d.angle(),fan:0,label:sc.labels.shot});}
     }
-    const tip=routeTarget(sc,choice);
-    if(!tip){
-      if(choice==='drive')onHoop('drive');
-      continue;
-    }
-    const delta=tip.clone().sub(origin);
-    routes.push({choice,tip,length:delta.length(),angle:delta.angle(),fan:0,label:sc.labels[choice]});
   }
+  // Wurf-Taste: mit Ball immer da, unten in der Mitte
+  const sh=ballCtl?shotChoice(sc):null;
+  if(sh&&show(sh)){
+    const b=document.createElement('button');
+    b.type='button';b.id='shootBtn';
+    b.className='shootBtn'+(G.replay?' hint':'');
+    b.dataset.c=sh;b.disabled=G.replay;
+    b.innerHTML=`<span class="rar">${icoSvg('🏀')}</span><span>Werfen</span>`;
+    onChoose(b,sh);
+    standOptions.appendChild(b);
+  }
+  standOptions.classList.toggle('withShot',!!standOptions.querySelector('.shootBtn'));
   if(!routes.length)return;
   routes.sort((a,b)=>a.angle-b.angle||a.length-b.length);
   const minAngle=.78;
@@ -536,6 +561,12 @@ function makeOffenseTargets(){
     addDecisionTag(tag);
     bubbles.push({el:tag,p:{x:tip.x,z:tip.y,y:.15},w:0,route:true});
   });
+}
+// Lösung markieren (Wiederholung, Training im Match, Vormachen): Taste/Schild grün, beim Pass der Leuchtkranz.
+function markHint(c){
+  if(!c)return;
+  document.querySelectorAll(`#tags [data-c="${c}"], #bottom [data-c="${c}"]`).forEach(el=>el.classList.add('hint'));
+  if(c.startsWith('pass:'))hintPassRing(c.slice(5));
 }
 
 function arrowSegmentDistance(x,y,a,b){
@@ -585,6 +616,15 @@ function defenseArrowAt(x,y,rect,padding){
   return choice;
 }
 
+// Mitspieler als Strecke Füße–Kopf treffen (keine Pass-Schilder mehr), Toleranz wächst mit der Bildgröße der Figur.
+const tapV=new T3.Vector3();
+function tapScreen(x,y,z,rect){const v=tapV.set(x,y,-z).project(cam);return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2,z:v.z};}
+function headY(p){if(p.rig?.crown){p.rig.crown.getWorldPosition(tapV);return tapV.y;}return 1.9;}
+// Bildschirmpunkt einer Wahl (Mitte der Figur bzw. Ring), für Tests
+function choiceXY(c){const rect=cv.getBoundingClientRect();let q=null;
+  if(c==='drive'&&hoopDrive(G.sc))q=tapScreen(0,rimHeight(),0,rect);
+  else if(c.startsWith('pass:')){const r=passRings.find(o=>'pass:'+o.p.role===c);if(r)q=tapScreen(r.p.x,headY(r.p)*.5,r.p.z,rect);}
+  return q?[Math.round(q.x),Math.round(q.y)]:null;}
 // Nur beim Tippen nahe der Standposition prüfen, ob der eigene Körper
 // tatsächlich vor dem Pfeil liegt. Ein freier Schaft bleibt so antippbar.
 function hitsOwnTorso(x,y,rect){
@@ -631,8 +671,15 @@ function courtChoiceAt(e,precise){
       choice=action;distance=d;depth=v.z;
     }
   };
-  if(isHoopShot(G.sc))consider('shot',0,rimHeight(),0,touch?62:48,.23);
-  for(const p of passers())if(p.rig.root.visible)consider('pass:'+p.role,p.x,1.05,p.z,touch?46:34,.25);
+  // Korb = immer „Zum Korb“; Mitspieler mit Leuchtkranz über die ganze Figur
+  if(hoopDrive(G.sc)&&(!G.replay||G.sc.ans==='drive'))consider('drive',0,rimHeight(),0,touch?62:48,.23);
+  for(const {p} of passRings)if(p.rig.root.visible){
+    const f=tapScreen(p.x,.05,p.z,rect),t=tapScreen(p.x,headY(p),p.z,rect),len=Math.hypot(t.x-f.x,t.y-f.y);
+    if(Math.max(Math.abs(f.z),Math.abs(t.z))>1)continue;
+    let tol=Math.max(touch?30:20,len*.32);if(precise)tol=Math.min(tol,Math.max(10,len*.2));
+    const d=arrowSegmentDistance(e.clientX,e.clientY,f,t);
+    if(d<=tol&&(d<distance-1||(Math.abs(d-distance)<=1&&f.z<depth))){choice='pass:'+p.role;distance=d;depth=f.z;}
+  }
   if(stayBtn&&Hd)consider(stayBtn.dataset.c,Hd.x,.9,Hd.z,touch?48:36,.25);
   return choice;
 }
@@ -666,7 +713,8 @@ function addDecisionTag(tag){
 
 function clearBubbles(){
   tagsEl.innerHTML='';
-  standOptions.replaceChildren();
+  standOptions.replaceChildren();standOptions.classList.remove('withShot');
+  setPassRings([]);
   opponentMark.visible=false;
   bubbles=[];
   defenseArrows.forEach(({mesh,shadow})=>{
@@ -692,10 +740,8 @@ function makeBubbles(){clearBubbles();
       }
     }
     posBubbles(true);return;}
-  const targets=guide?.revealed?passers().filter(p=>'pass:'+p.role===G.sc.ans):passers();
-  targets.forEach(p=>{const b=document.createElement('button');b.className='tag'+(G.replay?' off':'');b.dataset.r=p.role;b.dataset.c='pass:'+p.role;b.setAttribute('aria-label','Pass zu '+(p.name||'Mitspieler'));
-    b.innerHTML=`<span class="in"><span class="no">${p.key}</span><span class="tx"><span class="cap">Pass</span><span class="nm"></span></span></span>`;const nm=p.name||'Mitspieler';b.querySelector('.nm').textContent=nm;if(nm.length>10&&nm.includes(' '))b.classList.add('two');
-    addDecisionTag(b);bubbles.push({el:b,p,w:0});});
+  // Keine Pillen mehr: Mitspieler direkt antippen. Der Leuchtkranz zeigt alle anspielbaren Mitspieler gleich (verrät nichts).
+  setPassRings(guide?.revealed?passers().filter(p=>'pass:'+p.role===G.sc.ans):passers());
   if(isRoutePlay(G.sc))makeOffenseTargets();
   posBubbles(true);}
 const pv=new T3.Vector3();
@@ -769,7 +815,10 @@ function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetH
   };
   const order=o=>o.b.center?0:o.b.route||o.b.spot?1:2;
   items.sort((a,c)=>order(a)-order(c)||c.ay-a.ay).forEach(o=>{const w=o.w,cands=[];let pin=false;
-    if(o.b.center){
+    if(o.b.el.classList.contains('hoopT')){
+      // Korb-Ring sitzt immer genau auf dem Ring (die Figur dahinter bleibt über den Ring hinweg antippbar)
+      cands.push([0,o.ay-th/2,0]);pin=false;
+    }else if(o.b.center){
       // Korb-Ziel: am Ring, sonst auf dem Brett darüber oder daneben (nicht auf dem Center unter dem Korb)
       for(const [dx,dy] of [[0,0],[0,-th-6],[0,-2*th],[-w*.75,-th*.5],[w*.75,-th*.5]])cands.push([dx,o.ay-th/2+dy,Math.abs(dy)*.3]);
     }else if(o.b.route||o.b.spot){
@@ -1071,7 +1120,7 @@ addEventListener('keydown',e=>{
     }
     if(e.key==='Enter'&&q.cursor){e.preventDefault();quizReveal(q.cursor===q.r);return;}
   }
-  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels;if(e.key==='ArrowUp'&&lb.drive)c='drive';else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(G.sc.spots&&/^[abc]$/i.test(e.key)){const sp=G.sc.spots.find(p=>p.id===e.key.toUpperCase());if(sp)c='spot:'+sp.id;}else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
+  if(G.phase==='decide'&&!G.replay){let c=null;const lb=G.sc.labels,bc=hasBallControls(G.sc);if(e.key==='ArrowUp'&&(lb.drive||hoopDrive(G.sc)))c='drive';else if(e.key===' '&&bc)c=shotChoice(G.sc);else if((e.key===' '||e.key==='ArrowDown')&&lb.shot)c='shot';else if(e.key==='ArrowDown'&&bc)c=shotChoice(G.sc);else if(G.sc.spots&&/^[abc]$/i.test(e.key)){const sp=G.sc.spots.find(p=>p.id===e.key.toUpperCase());if(sp)c='spot:'+sp.id;}else if(/^[1-5]$/.test(e.key)){if(G.sc.spots){const sp=G.sc.spots[+e.key-1];if(sp)c='spot:'+sp.id;}else{const p=players.find(q=>q.sel&&q.key===+e.key);if(p)c='pass:'+p.role;}}
     if(c){e.preventDefault();resolve(c);}}
   else if(G.phase==='feedback'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('nextBtn').click();}});
 addEventListener('resize',()=>{computeFit();if(camMode)camMode.snap=true;if(CARD.on)cardSize();if(bubbles.length){posMe();posBubbles(true);}drawGuide();});

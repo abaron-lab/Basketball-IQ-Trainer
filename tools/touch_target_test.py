@@ -19,7 +19,7 @@ CASES = [
     (5, 'dpass', 'post', 'spot:A', 'spot:B'),
     (4, 'dpick', 'wing', 'spot:B', 'spot:C'),
     (5, 'dpick', 'wing', 'spot:A', 'spot:C'),
-    *((5, 'wpost', v, 'pass:K', 'pass:OW') for v in ('behind', 'front', 'sag')),
+    # Pässe haben keine Schilder mehr (direkt auf den Mitspieler tippen, siehe input_test.py)
 ]
 
 START = """([mode,play,variant,choice,neighbor,kind])=>{
@@ -65,7 +65,7 @@ def check(page):
     count = redirected = 0
     for mode, play, variant, choice, neighbor in CASES:
         kinds = ['direct', 'label', 'edge', 'near', 'inside']
-        if (play, variant) in [('dpass', 'top'), ('wpost', 'behind')]:
+        if (play, variant) == ('dpass', 'top'):
             kinds += ['miss', 'Enter', 'Space']
         for kind in kinds:
             x, y, answer, dom = page.evaluate(START, [mode, play, variant, choice, neighbor, kind])

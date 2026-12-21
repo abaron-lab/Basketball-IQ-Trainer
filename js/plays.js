@@ -934,7 +934,7 @@ function buildInbound(v,T,L,M){
     post:'Center am Brett frei? Spiel den Ball rein!',
     safe:'Alle nah am Ball zugestellt? Spiel zu dem, der hoch zum Ball kommt!'};
   const far='Der Pass quer über das ganze Feld ist lang und langsam. Der Verteidiger in der Mitte hätte den Pass abgefangen.';
-  return{ans:'pass:'+{come:'W',back:'W',post:'C',safe:'OW'}[v],helper:null,fake:false,hold:true,onBall:true,outcome,camSide:-s,
+  return{ans:'pass:'+{come:'W',back:'W',post:'C',safe:'OW'}[v],helper:null,fake:false,hold:true,onBall:true,passOnly:true,outcome,camSide:-s,
     camFix:{x:s*3.6,z:-10.6,dx:-s*.18,dz:.984},wideMini:true,
     // Hochformat: schräg hinter dem Einwerfer (innerhalb der Bande bei |x| = 9,4), Spieler größer als von hinter der Zone
     camHi:{x:s*9,y:6.4,z:-14,lx:s*1,lz:-2},rel:['dW','dC','dOW'],

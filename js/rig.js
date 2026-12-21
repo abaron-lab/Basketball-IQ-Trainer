@@ -689,7 +689,25 @@ function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
   const w=elapsed%1,active=dec||intro;
   ringWave.material.color.setHex(intro?accent:0xffd43b);
   ringWave.scale.setScalar(1+(intro?.95:.62)*smooth(w));
-  ringWave.visible=active;ringWave.material.opacity=active?(intro?.82:.70)*(1-w)*(1-w):0;}
+  ringWave.visible=active;ringWave.material.opacity=active?(intro?.82:.70)*(1-w)*(1-w):0;updPassRings();}
+// Anspielbare Mitspieler im Entscheidungsmoment: weicher lila Leuchtkranz am Boden (statt der Pass-Schilder).
+// Alle anspielbaren Mitspieler sehen gleich aus, der Kranz verrät also nicht die Lösung; er zeigt nur, wen man antippen kann.
+// Bei der Lösung (Wiederholung, Training) wird der Kranz grün (hintPassRing).
+const passRingTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.42,'rgba(255,255,255,0)');g.addColorStop(.52,'rgba(255,255,255,.95)');
+  g.addColorStop(.6,'rgba(255,255,255,.8)');g.addColorStop(.8,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t;})();
+const passRingGeo=new T3.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
+const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRings=[];
+function setPassRings(list){
+  passRings.forEach(r=>scene.remove(r.m));passRings.length=0;
+  list.forEach(p=>{const m=new T3.Mesh(passRingGeo,passRingMat);m.position.set(p.x,.01,-p.z);m.renderOrder=1;scene.add(m);passRings.push({p,m});});
+}
+function hintPassRing(r){passRings.forEach(o=>{if(o.p.role===r){o.m.material=passRingHint;o.m.scale.setScalar(1.12);}});}
+function updPassRings(){if(!passRings.length)return;
+  const e=G.phase==='decide'?(performance.now()-G.dStart)*.001:0;passRingMat.opacity=.8+.2*Math.cos(e*4.2);}
 const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;

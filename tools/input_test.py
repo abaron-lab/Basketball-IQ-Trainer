@@ -27,12 +27,13 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
           const p=role('C'),v=(target==='body'?V(p.x,1.05,p.z):V(0,rimHeight(),0)).project(cam);
           const r=cv.getBoundingClientRect(),clientX=r.left+(1+v.x)*r.width/2,clientY=r.top+(1-v.y)*r.height/2;
           const tap=()=>cv.dispatchEvent(new PointerEvent('pointerdown',{pointerType,clientX,clientY}));
-          if(target==='button')document.querySelector('.hoopShot[data-c="shot"]').click();
+          // Korb antippen = Zum Korb, Wurf-Taste unten in der Mitte = Werfen
+          if(target==='button')document.getElementById('shootBtn').click();
           else tap();
           check(G.phase==='outcome',target);
           tap();
-          const pass=target==='body';
-          check(G.results.length===1&&G.choice===(pass?'pass:C':'shot')&&G.score===(pass?100:0),
+          const pass=target==='body',want={body:'pass:C',rim:'drive',button:'shot'}[target];
+          check(G.results.length===1&&G.choice===want&&G.score===(pass?100:0),
             [play,pointerType,target,G.choice]);
         }
       }
