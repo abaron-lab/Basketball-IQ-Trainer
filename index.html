@@ -168,11 +168,7 @@
       </div>
       <button class="pltog" id="playsTog" aria-expanded="false" aria-controls="plays"><span>Situationen <small id="playsSum">· alle</small></span><svg class="i"><use href="#i-down"/></svg></button>
       <div class="chips hidden" id="plays"></div>
-      <div class="togs">
-        <label class="tog"><span>Lernmodus <small><i>· </i>ohne Zeitlimit</small></span><input type="checkbox" id="noLimit"></label>
-        <label class="tog hidden" id="tiltRow"><span>Kippen <small><i>· </i>Kamera folgt</small></span><input type="checkbox" id="tilt" aria-label="Kamera schwenkt beim Kippen leicht nach links oder rechts" aria-describedby="tiltNote"></label>
-      </div>
-      <p class="hidden" id="tiltNote" role="status"></p>
+      <label class="tog"><span>Lernmodus <small>· ohne Zeitlimit</small></span><input type="checkbox" id="noLimit"></label>
       </div></div>
     </div>
     <div class="foot mfoot">
@@ -775,7 +771,6 @@
 <script src="js/account.js"></script>
 <script src="js/teams.js"></script>
 <script src="js/coaching.js"></script>
-<script src="js/tilt.js"></script>
 <script src="js/main.js"></script>
 <!-- three.js-Erweiterungen als ES-Module (gleiche Version 0.149.0); "three" zeigt per Importmap auf die globale THREE-Variable.
      Schlägt das Laden fehl (offline, file://), bleiben die alten Figuren. -->
