@@ -122,7 +122,7 @@ function advanceSimulation(rdt,raw){
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
   updRing();posMe();
-  updFans(gclock,G.excite);updHall(dt,sceneDt);updCam(sceneDt,false);
+  updFans(gclock,G.excite);updHall(dt,sceneDt);tiltUndo();updCam(sceneDt,false);tiltCam(rdt);
   if(SPORT)shotRibbon.advance(dt);else updTrail(dt);
   if(G.phase==='approach'&&G.stopElapsed===TAPE_STOP)startDecide();
   else if(bubbles.length)posBubbles();
