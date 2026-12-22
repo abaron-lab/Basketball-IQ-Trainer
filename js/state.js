@@ -102,6 +102,8 @@ function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 // 1,5-Fachen des Durchschnitts, bei linearen Wegen kommen Antritt und Bremsen dazu (evalPath). Rückgabe: Ankunftszeit,
 // damit Folgeaktionen (Korbleger, Ergebnis) erst dann starten.
 const RUN_MAX=7;
+// Obergrenze in movePlayers für alles zusammen: geplanter Weg plus Aufholen nach einem Umweg.
+const RUN_TOP=7.5;
 function goTo(p,list,lin){let x=p.x,z=p.z,t0=0,t1=0;const pts=[[0,x,z]];
   for(const[t,nx,nz]of list){const d=Math.hypot(nx-x,nz-z),need=lin?Math.max(d/RUN_MAX+.14,d*4/3/RUN_MAX):d*1.5/RUN_MAX;
     t1+=Math.max(t-t0,d>.05?need:0);t0=t;x=nx;z=nz;pts.push([t1,nx,nz]);}
@@ -214,6 +216,7 @@ function movePlayers(dt){
       // Nach einem Umweg dosiert zum geplanten Laufweg zurückkehren.
       const error=Math.hypot(x-p.x,z-p.z),gain=Math.min(1-Math.exp(-7*h),3*h/(error||1));
       p.dx=tx-x+(x-p.x)*gain;p.dz=tz-z+(z-p.z)*gain;
+      const fast=Math.hypot(p.dx,p.dz)/(RUN_TOP*h);if(fast>1){p.dx/=fast;p.dz/=fast;}
     }
     for(const p of players)steerStep(p,h);
     limitContact();
