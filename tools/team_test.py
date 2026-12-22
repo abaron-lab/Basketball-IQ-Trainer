@@ -103,7 +103,7 @@ def test(browser, base):
         page.route("https://firestore.googleapis.com/**", firebase)
         page.route("https://identitytoolkit.googleapis.com/**", firebase)
         page.add_init_script("""const raf=window.requestAnimationFrame;
-            window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);""")
+            window.requestAnimationFrame=f=>f.name==='frame'?(BOOT.open||openMenu(),0):raf(f);""")
         return page
 
     def login(page, name):

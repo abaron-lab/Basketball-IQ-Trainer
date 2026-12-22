@@ -87,7 +87,7 @@ class LocalApp:
         p.on("pageerror", lambda e: self.errors.append(str(e)))
         p.on("dialog", lambda d: d.accept())
         # Die Spieluhr steuern die Spieltests explizit. DOM, Eingaben und Netz bleiben aktiv.
-        p.add_init_script("const raf=window.requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);")
+        p.add_init_script("const raf=window.requestAnimationFrame;window.requestAnimationFrame=f=>f.name==='frame'?(BOOT.open||openMenu(),0):raf(f);")
         if init:
             p.add_init_script(init)
         p.goto(url or self.url, wait_until='domcontentloaded')

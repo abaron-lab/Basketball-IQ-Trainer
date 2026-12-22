@@ -143,14 +143,14 @@ function makeRig(team,num,look){
 // der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
 window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
-  if(!GLB.want||GLB.ok)return;
+  if(!GLB.want||GLB.ok){bootDone('player');bootDone('hoop');return;}
   const loader=new GLTFLoader();
-  if(url===PLAYER_GLB)loadHoopKit(loader);
+  if(url===PLAYER_GLB)loadHoopKit(loader).finally(()=>bootDone('hoop'));
   loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
       if(url===PLAYER_GLB)window.initGLB(GLTFLoader,skClone,PLAYER_GLB+'?neu='+Date.now());
-      else console.warn('player.glb veraltet, alte Figuren');
+      else{console.warn('player.glb veraltet, alte Figuren');bootDone('player');}
       return;}
     if(NEU_BIG!==1)g.scene.getObjectByName('Rig').scale.multiplyScalar(NEU_BIG);
     GLB.s=g.scene.getObjectByName('Rig')?.scale.y||1;
@@ -158,8 +158,8 @@ window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
     // Oberkörper-Fassungen von Pass und Fangen: Im Laufen laufen die Beine weiter
     // Dribbeln im Gehen: nur der Oberkörper aus dem Dribbel-Clip, die Beine laufen mit (sonst schleifen die Füße)
     ['pass','passO','catch','dribble','dribbleM'].forEach(n=>{const c=GLB.clips[n];if(c)GLB.clips[n+'U']=new T3.AnimationClip(n+'U',c.duration,c.tracks.filter(t=>UPPER.test(t.name)));});
-    if(G.phase==='menu')demo();if(CARD.on)cardRig();
-  },undefined,e=>console.warn('player.glb nicht geladen, alte Figuren',e));};
+    if(G.phase==='menu')demo();if(CARD.on)cardRig();bootDone('player');
+  },e=>bootPart('player',e.loaded),e=>{console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
 if(NEU)STRIDE.sprint=3.02; // Weg je Zyklus der Aufnahme (tools/mocap_neu.py)
 const SLIDE_WAY=NEU?.82:.64;

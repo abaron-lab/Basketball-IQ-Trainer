@@ -126,6 +126,7 @@ def check_venue_settings(browser, url, three, out):
     picker = page.locator('#venue')
     assert picker.input_value() == 'arena'
     page.wait_for_function('__glb()')
+    page.wait_for_selector('#loading.hidden', state='attached')
     assert page.evaluate('arenaDecor.visible && !clubHall')
     assert choices.get_by_role('button', name='Arena', pressed=True).is_visible()
     assert page.locator('#startBtn').evaluate('el => el.getBoundingClientRect().bottom <= innerHeight')
@@ -145,6 +146,7 @@ def check_venue_settings(browser, url, three, out):
     page.locator('#quitBtn').click()
     page.reload()
     page.wait_for_function("G.phase==='menu' && clubHallVisible")
+    page.wait_for_selector('#loading.hidden', state='attached')
     assert picker.input_value() == 'club'
     assert choices.get_by_role('button', name='Vereinshalle', pressed=True).is_visible()
     page.screenshot(path=out / 'spielort-menue.png')

@@ -206,7 +206,7 @@ def main():
             page.route('**/config.js', lambda r: r.fulfill(body='window.ONLINE_CONFIG=null',
                                                            content_type='application/javascript'))
             page.add_init_script("""const raf=requestAnimationFrame.bind(window);
-                window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);
+                window.requestAnimationFrame=f=>f.name==='frame'?(BOOT.open||openMenu(),0):raf(f);
                 localStorage.setItem('pgt_voice','0');localStorage.setItem('pgt_mute','1');""")
             page.goto(origin+'index.html', wait_until='domcontentloaded')
             page.wait_for_function('window.__glb?.() && window.__cordNet()', timeout=60000)

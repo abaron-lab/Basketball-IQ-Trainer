@@ -202,13 +202,13 @@ function loadClubHall(){
   if(clubHallPending)return;
   clubHallPending=clubLoader.then(module=>{
     if(!module)throw new Error('GLTFLoader nicht verfügbar');
-    return new module.GLTFLoader().loadAsync('vereinshalle.glb');
+    return new module.GLTFLoader().loadAsync('vereinshalle.glb',e=>bootPart('hall',e.loaded));
   }).then(installClubHall).catch(error=>{
     const message='Vereinshalle konnte nicht geladen werden. Die Arena ist spielbar.';
     venueStatus(message);
     if(HALL_COMPARE)$('hallStatus').textContent=message;
     console.warn('vereinshalle.glb nicht geladen',error);
-  }).finally(()=>{clubHallPending=null;});
+  }).finally(()=>{clubHallPending=null;bootDone('hall');});
 }
 
 function installClubHall({scene:hall}){

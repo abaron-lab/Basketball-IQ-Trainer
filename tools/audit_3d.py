@@ -19,7 +19,7 @@ def setup(browser, port, args, query="", *, lite=True):
     )
     p.on("pageerror", lambda e: print("JS:", e, flush=True))
     p.add_init_script("""const raf=requestAnimationFrame.bind(window);
-        window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);
+        window.requestAnimationFrame=f=>f.name==='frame'?(BOOT.open||openMenu(),0):raf(f);
         localStorage.setItem('pgt_voice','0');localStorage.setItem('pgt_mute','1');""")
 
     def route(r):
