@@ -764,7 +764,7 @@ function miniMarkers(quiz){
   }
   return markers;
 }
-const MINI=NEU?{wood:'#8a664b',area:'rgba(60,35,18,.14)',own:'#e0a437',pick:'#8fb7b2',best:'#6fb98a',spot:'#d9722e'}:{wood:'#d29b5f',area:'rgba(150,80,25,.18)',own:'#ffd23d',pick:'#6ea8ff',best:'#16c060',spot:'#ff8a5a'};
+const MINI=NEU?{wood:'#e59a66',area:'rgba(150,60,20,.14)',own:'#ffc928',pick:'#2f6fd0',best:'#1f9a5c',spot:'#ff6f14'}:{wood:'#d29b5f',area:'rgba(150,80,25,.18)',own:'#ffd23d',pick:'#6ea8ff',best:'#16c060',spot:'#ff8a5a'};
 function drawMini(choice,o){o=o||{};
   {const m=$('mini'),far=miniFar(),ww=far?368:640,hh=far?480:Math.round(34+miniDepth()*MINI_ZR);if(m.width!==ww)m.width=ww;if(m.height!==hh)m.height=hh;m.parentNode.style.setProperty('--ar',ww+'/'+hh);}
   const m=$('mini'),c=m.getContext('2d'),w=m.width,h=m.height,{S,zr,sx,sz,far}=miniMap();

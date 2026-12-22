@@ -1,5 +1,5 @@
 // ?look=neu (Probe): gemalter Zwei-Ton-Look wie in gezeichneten Erklärfilmen. Zwei Lichtstufen mit harter Schattenkante,
-// keine Umrisse, wenige erdige Farben, Figur aus player_neu.glb (tools/blender_build_neu.py).
+// keine Umrisse, kräftige Vereinsfarben (Weiß, Orange, Marineblau), Figur aus player_neu.glb (tools/blender_build_neu.py).
 // Teil des Spiels: Alle Dateien in js/ sind normale Skripte (kein Build), Reihenfolge wie in index.html.
 
 const NEU=/[?&]look=neu\b/i.test(location.search);
@@ -9,25 +9,27 @@ const SHOT_K=NEU?1.3:1;
 // Auf dem Handy eine Spur größere Figuren: Die Breite des Halbfelds bestimmt dort den Maßstab.
 const NEU_BIG=NEU&&Math.min(screen.width,screen.height)<500?1.1:1;
 const NEU_COL={
-  hall:0x5b5144,cream:'#efe6d3',orange:'#d9722e',navy:'#2b3b4e',floor:'#7d5c44',floorOut:'#5a4233',zone:'#634737',
+  // Vereinsfarben Weiß, Orange und Marineblau (im Zwei-Ton-Stil etwas heller als #19274a, sonst wird der Schatten schwarz).
+  // Petrol gehört nur Zone und Rand: Auf Marineblau wären die Gegner nicht zu erkennen.
+  hall:0x9ccbd6,cream:'#fbf7ef',orange:'#ff6f14',navy:'#22366f',floor:'#e59a66',floorOut:'#1f7d8c',zone:'#2b8599',
   skin:[0x8f5f41,0xb57f55,0xcd9d74,0xdbb08a,0x5f3f2e,0xe6c3a2],
   hair:[0x1d1816,0x33241b,0x5a3f2c,0xb08d58,0x8f4b2a,0x141110],
   // Materialnamen aus vereinshalle.glb (Anfang genügt) → Farbe und Art der Fläche
-  venue:[['Schieferblau',0x8d8170,'wand'],['Vereinsblau',0x6b5341,'holz'],['Petrol',0x3f7164,'matte'],['Vereinsorange',0xc98a56,'holz'],
-    ['Warmweiß',0xa08d76,'wand'],['Betongrau',0x978a7a,'wand'],['Honigholz',0xae8f72,'holz'],['Kühlweiß',0x93b0a6,'glas']]
+  venue:[['Schieferblau',0xf0dfc2,'wand'],['Vereinsblau',0x27459c,'holz'],['Petrol',0x27459c,'matte'],['Vereinsorange',0xff8434,'holz'],
+    ['Warmweiß',0xfaecd4,'wand'],['Betongrau',0xe6d3b4,'wand'],['Honigholz',0xf0a868,'holz'],['Kühlweiß',0xa9dfec,'glas']]
 };
-// Oberfläche: Die blauen Flächen aus css/app.css werden erdig, knallige Töne gedämpft; Formen und Abstände bleiben.
+// Oberfläche: Marineblau aus css/app.css bleibt und wird etwas heller, knallige Töne leicht gedämpft; Formen und Abstände bleiben.
 // Gelb, Lila und Türkis bleiben erkennbar, weil Texte sie nennen. Sonderregeln stehen in css/neu.css.
 function neuTone(r,g,b){
   r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;let l=(M+m)/2,s=d?d/(1-Math.abs(2*l-1)):0,h=0;
   if(d<.012)return null;
   h=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;h*=60;
-  if(h>192&&h<246){if(l<.36){h=28;s*=.42;l=l*1.02+.012;}else if(l>.66||s<.42){h=38;s*=.5;}else{h=176;s*=.38;l*=.86;}}
+  if(h>192&&h<246){if(l<.36){h=223;s=Math.min(s,.58);l=l*1.16+.03;}else if(l>.66||s<.42){h=220;s*=.6;}else{h=188;s*=.62;l*=.86;}}
   else if(h>=246&&h<300){s*=.5;l=l*.94+.02;}
   else if(h>165&&h<=192){s*=.55;l*=.94;}
   else if(h>95&&h<=165){h=h*.55+138*.45-6;s*=.55;l*=.92;}
-  else if(h>=36&&h<=58){h-=3;s*=.80;l*=.93;}
-  else if(h<20||h>340){h=h>340?h+12:h+8;s*=.78;l*=.95;}
+  else if(h>=36&&h<=58){h-=3;s*=.95;l*=.97;}
+  else if(h<20||h>340){h=h>340?h+12:h+8;s*=.9;l*=.97;}
   else{s*=.88;l*=.97;}
   h=(h+360)%360;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(h/60%2-1)),o=l-c/2,q=[[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][h/60|0];
   return q.map(v=>Math.round(255*clamp(v+o,0,1)));
@@ -36,7 +38,7 @@ function neuPaint(t){return t
   .replace(/rgba?\((\d+), ?(\d+), ?(\d+)/g,(a,r,g,b)=>{const q=neuTone(+r,+g,+b);return q?a.slice(0,a.indexOf('('))+'('+q.join(', '):a;})
   .replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi,(a,x)=>{if(x.length===3)x=[...x].map(c=>c+c).join('');const q=neuTone(...[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)));return q?`rgb(${q})`:a;});}
 if(NEU){
-  document.documentElement.classList.add('neu');document.querySelector('meta[name="theme-color"]').content='#1e1712';
+  document.documentElement.classList.add('neu');document.querySelector('meta[name="theme-color"]').content='#101c42';
   const walk=rules=>{for(const r of rules){if(r.cssRules&&!r.style)walk(r.cssRules);
     if(!r.style||/\.neu|tcard|pstrip|medal|\.sw\b/.test(r.selectorText||''))continue;
     for(const k of[...r.style]){const v=r.style.getPropertyValue(k);if(!/#|rgb/.test(v))continue;const n=/^--/.test(k)||!/^#/.test(v)?neuPaint(v):v;if(n!==v)r.style.setProperty(k,n,r.style.getPropertyPriority(k));}}};
@@ -62,7 +64,7 @@ function neuShader(sh,art){
       ${art==='figur'||art==='ding'?`
       lit=smoothstep(.40,.60,lit)*${kit?'smoothstep(.36,.46,nAO)':'1.'};
       float up=.5+.5*nNor.y;
-      vec3 dark=base*mix(vec3(.40,.33,.34),vec3(.52,.47,.47),up);
+      vec3 dark=base*mix(vec3(.47,.40,.56),vec3(.60,.53,.65),up);
       outgoingLight=mix(dark,base*mix(.95,1.03,up),lit);`:
       art==='boden'?`
       lit=smoothstep(.35,.65,lit);
@@ -70,7 +72,7 @@ function neuShader(sh,art){
       base*=.90+.20*brush;
       // Tageslicht aus den Oberlichtern links: breite, weiche Bahnen
       float beam=smoothstep(.35,.95,sin((nPos.z+nPos.x*.55)*1.18)*.5+.5)*smoothstep(9.,-3.,nPos.x)*.16;
-      outgoingLight=base*(1.+beam*lit)*mix(vec3(.60,.55,.56),vec3(1.),lit);`:`
+      outgoingLight=base*(1.+beam*lit)*mix(vec3(.64,.52,.60),vec3(1.),lit);`:`
       lit=smoothstep(.30,.70,lit);
       vec2 q=abs(nNor.x)>.5?nPos.zy:abs(nNor.y)>.5?nPos.xz:nPos.xy;
       float brush=nn(q*vec2(.35,1.1))*.6+nn(q*vec2(1.7,4.))*.4;
@@ -80,13 +82,15 @@ function neuShader(sh,art){
       base*=.93+.14*smoothstep(-.4,.5,fract(cell.y)-.3*fract(cell.x));
       base=mix(base,vec3(.055,.075,.066),smoothstep(.465,.475,max(e.x,e.y)));
       outgoingLight=base;`:`
+      // Orange Deckenbalken blasser: Hochkant füllen sie das halbe Bild und lenken sonst vom Feld ab
+      base=mix(base,vec3(.66,.47,.31),smoothstep(5.6,6.6,nPos.y)*step(base.b,base.r)*.8);
       ${art==='holz'?'base*=.90+.22*nn(q*vec2(.8,14.));':'base*=.92+.16*brush;'}
       base*=mix(.80,1.,smoothstep(-.2,3.0,nPos.y))*mix(1.,.88,smoothstep(5.2,8.5,nPos.y));
       float corner=smoothstep(0.,3.2,10.6-abs(nPos.x));base*=mix(.90,1.,corner);
       outgoingLight=base*mix(vec3(.80,.76,.76),vec3(1.),lit)*(nNor.y>.6?1.14:1.);`}
       // Luftperspektive: Fernes wird heller, ruhiger und weniger bunt
       float far=smoothstep(10.,34.,length(nPos-cameraPosition));
-      outgoingLight=mix(outgoingLight,vec3(.235,.195,.150),far*.45);`}
+      outgoingLight=mix(outgoingLight,vec3(.42,.52,.72),far*.26);`}
       outgoingLight+=totalEmissiveRadiance;`);
   sh.fragmentShader=f;
 }
@@ -106,13 +110,13 @@ function neuify(o,art='ding'){
   o.traverse(x=>{if(!x.material)return;const a=x.isSkinnedMesh?'figur':art;x.material=Array.isArray(x.material)?x.material.map(m=>neuMat(m,a)):neuMat(x.material,a);});
   return o;
 }
-// Arena: kaltes Blau wird zu dunklem Petrol, Schriftbänder und Banner werden als Bild umgefärbt.
+// Arena: kaltes Blau wird zum Marineblau des Vereins, Schriftbänder und Banner werden als Bild umgefärbt.
 function neuArena(root){
-  const hsl={},seen=new Set(),tint=c=>{c.getHSL(hsl);if(hsl.h>.52&&hsl.h<.74)c.setHSL(.46,hsl.s*.52,hsl.l*.62);};
+  const hsl={},seen=new Set(),tint=c=>{c.getHSL(hsl);if(hsl.h>.52&&hsl.h<.74)c.setHSL(.62,Math.min(hsl.s,.56),hsl.l*.95);};
   const paint=t=>{const cv=t.userData.canvas||t.image;if(!cv?.getContext||seen.has(t))return;seen.add(t);
     const g=cv.getContext('2d'),d=g.getImageData(0,0,cv.width,cv.height),p=d.data;
     for(let i=0;i<p.length;i+=4){const r=p[i],gg=p[i+1],b=p[i+2];
-      if(b>r*1.15&&b>gg*1.02&&r<150){const l=(r+gg+b)/3;p[i]=l*.55;p[i+1]=l*1.02;p[i+2]=l*.88;}
+      if(b>r*1.15&&b>gg*1.02&&r<150){const l=(r+gg+b)/3;p[i]=l*.58;p[i+1]=l*.88;p[i+2]=l*1.75;}
       else{p[i]=r*.93;p[i+1]=gg*.88;p[i+2]=b*.78;}}
     g.putImageData(d,0,0);t.needsUpdate=true;};
   root.traverse(o=>{for(const m of[o.material].flat()){if(!m||seen.has(m))continue;seen.add(m);if(m.color)tint(m.color);if(m.map)paint(m.map);}

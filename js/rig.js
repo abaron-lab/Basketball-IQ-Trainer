@@ -714,12 +714,12 @@ ringFill.renderOrder=1;ring.add(ringFill);
 const ringEdge=ringM(.43,.78,0x0b1428,.86,2),ringIn=ringM(.51,.67,0xffd43b,1,3),ringRole=ringM(.67,.74,0x3b82f6,.92,3),ringWave=ringM(.66,.76,0xffd43b,0,4);
 ringRole.position.y=.001;ringWave.position.y=.002;
 // Neuer Look: ein ruhiger, gemalter Ring ohne zweite Randfarbe
-if(NEU){ringEdge.material.color.setHex(0x2a1a10);ringEdge.material.opacity=.55;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xe3aa3c);ringRole.visible=false;}
+if(NEU){ringEdge.material.color.setHex(0x0b1640);ringEdge.material.opacity=.55;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xffa800);ringRole.visible=false;}
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
   const def=!!G.sc?.def,dec=G.phase==='decide',intro=G.phase==='approach'&&G.t<1.6;
-  const accent=NEU?0xe0a437:def?0xff4d4f:0x3b82f6;
+  const accent=NEU?0xffc928:def?0xff4d4f:0x3b82f6;
   ringRole.material.color.setHex(accent);
-  ringFill.material.color.setHex(NEU?0xe0a437:def?0xff5a5f:0xffd43b);
+  ringFill.material.color.setHex(NEU?0xffc928:def?0xff5a5f:0xffd43b);
   ringFill.material.opacity=NEU?.12:dec?.26:.18;
   const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):intro?G.t*1.25:0;
   ringIn.material.opacity=dec?.86+.14*Math.cos(elapsed*6.28):1;
@@ -735,8 +735,8 @@ const passRingTex=(()=>{const c=document.createElement('canvas');c.width=c.heigh
   g.addColorStop(.6,'rgba(255,255,255,.8)');g.addColorStop(.8,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');
   x.fillStyle=g;x.fillRect(0,0,128,128);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t;})();
 const passRingGeo=new T3.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
-const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x9d86d6:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
-const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x5fae7c:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x8a5cf0:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x35b872:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
 const passRings=[];
 function setPassRings(list){
   passRings.forEach(r=>scene.remove(r.m));passRings.length=0;
@@ -749,8 +749,8 @@ const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;
 {
-  const outline=new T3.MeshBasicMaterial({color:NEU?0x2a1a10:0x102336,transparent:true,opacity:NEU?.5:.8,depthWrite:false,toneMapped:false});
-  const blue=new T3.MeshBasicMaterial({color:NEU?0x55b9bd:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
+  const outline=new T3.MeshBasicMaterial({color:NEU?0x14234f:0x102336,transparent:true,opacity:NEU?.5:.8,depthWrite:false,toneMapped:false});
+  const blue=new T3.MeshBasicMaterial({color:NEU?0x2fd6d2:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
   // Zwei offene Bögen lassen die Füße sichtbar und unterscheiden den Gegenspieler vom DU-Ring.
   for(const angle of [0,Math.PI]){
     for(const [inner,outer,halfSpan,material,order] of [

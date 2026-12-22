@@ -43,7 +43,7 @@ const spots=[];(SPORT?[[0,-5]]:[[-6,-3],[6,-3],[0,-16]]).forEach(([x,z])=>{const
     Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;}}
 
 // ================= Spielfeld =================
-const CLUB_WHITE=NEU?NEU_COL.cream:'#f5f3ee',CLUB_ORANGE=NEU?NEU_COL.orange:SPORT?'#ff7a2f':'#ff6600',CLUB_NAVY=NEU?NEU_COL.navy:SPORT?'#13203b':'#19274a',COURT_ZONE=NEU?'#5f4636':'#77818a',CLUB_LINE=NEU?'#f2e7d8':'#fff';
+const CLUB_WHITE=NEU?NEU_COL.cream:'#f5f3ee',CLUB_ORANGE=NEU?NEU_COL.orange:SPORT?'#ff7a2f':'#ff6600',CLUB_NAVY=NEU?NEU_COL.navy:SPORT?'#13203b':'#19274a',COURT_ZONE=NEU?NEU_COL.zone:'#77818a',CLUB_LINE=NEU?'#fff':'#fff';
 const BASE=1.575,HW=7.5,R3=6.75,TC=6.6,TA=Math.asin(TC/R3);
 const XMIN=-9.5,XMAX=9.5,ZMIN=-27.8,ZMAX=3.4,PPM=NEU?84:56;
 function courtTexture(featured=false){
@@ -81,7 +81,7 @@ function courtTexture(featured=false){
   }
   const half=(hz,d)=>{const bz=hz+BASE*d;
     g.beginPath();g.moveTo(X(-TC),Y(bz));for(let i=0;i<=48;i++){const a=lerp(-TA,TA,i/48);g.lineTo(X(Math.sin(a)*R3),Y(hz-d*Math.cos(a)*R3));}g.lineTo(X(TC),Y(bz));g.closePath();
-    g.fillStyle=NEU?'rgba(60,30,15,.10)':'rgba(150,80,25,.18)';g.fill();
+    g.fillStyle=NEU?'rgba(150,60,20,.10)':'rgba(150,80,25,.18)';g.fill();
     g.fillStyle=NEU?NEU_COL.zone:featured?'rgba(20,94,104,.92)':COURT_ZONE;g.fillRect(X(-2.45),Math.min(Y(bz),Y(bz-5.8*d)),4.9*PPM,5.8*PPM);
     g.strokeStyle=CLUB_LINE;g.lineWidth=.05*PPM;
     g.beginPath();g.moveTo(X(-TC),Y(bz));for(let i=0;i<=48;i++){const a=lerp(-TA,TA,i/48);g.lineTo(X(Math.sin(a)*R3),Y(hz-d*Math.cos(a)*R3));}g.lineTo(X(TC),Y(bz));g.stroke();
@@ -137,7 +137,7 @@ else if(!LITE)floorMaterial.onBeforeCompile=shader=>{
 };
 {const m=new T3.Mesh(new T3.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN),floorMaterial);
   m.rotation.x=-Math.PI/2;m.position.copy(V((XMIN+XMAX)/2,0,(ZMIN+ZMAX)/2));m.receiveShadow=true;scene.add(m);
-  const f=new T3.Mesh(new T3.PlaneGeometry(90,110),new T3.MeshStandardMaterial({color:NEU?0x1b0f0a:0x13203b,roughness:.9}));f.rotation.x=-Math.PI/2;f.position.copy(V(0,-.04,-10));f.receiveShadow=true;scene.add(f);}
+  const f=new T3.Mesh(new T3.PlaneGeometry(90,110),new T3.MeshStandardMaterial({color:NEU?0x14234f:0x13203b,roughness:.9}));f.rotation.x=-Math.PI/2;f.position.copy(V(0,-.04,-10));f.receiveShadow=true;scene.add(f);}
 
 // ================= Halle =================
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;t.userData.canvas=c;return t;}
@@ -410,10 +410,10 @@ const ledMat=new T3.MeshStandardMaterial({map:ledTex,emissive:0xffffff,emissiveM
 // Videowand
 const vbTex=canvasTex(1024,440,()=>{});
 function drawBoard(){const c=vbTex.userData.canvas,g=c.getContext('2d'),w=c.width,h=c.height;
-  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,NEU?'#33291f':'#213453');gr.addColorStop(NEU?0:1,NEU?'#241b14':'#0d1528');g.fillStyle=gr;g.fillRect(0,0,w,h);
-  g.fillStyle=NEU?'#e0a437':'#ffc83d';g.fillRect(0,0,w,8);
-  g.fillStyle=NEU?'#2c5247':'#145e68';g.fillRect(26,303,w-52,92);
-  g.textAlign='center';g.fillStyle=NEU?'#e0a437':'#ffc83d';g.font='800 48px Arial,sans-serif';g.fillText('BASKETBALL IQ TRAINER',w/2,85);
+  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,NEU?'#22366f':'#213453');gr.addColorStop(NEU?0:1,NEU?'#1a2a58':'#0d1528');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle=NEU?'#ff8434':'#ffc83d';g.fillRect(0,0,w,8);
+  g.fillStyle=NEU?'#1f7d8c':'#145e68';g.fillRect(26,303,w-52,92);
+  g.textAlign='center';g.fillStyle=NEU?'#ff8434':'#ffc83d';g.font='800 48px Arial,sans-serif';g.fillText('BASKETBALL IQ TRAINER',w/2,85);
   g.fillStyle='#fff';g.font='900 150px Arial,sans-serif';g.fillText(G.match?matchScore():String(G.score),w/2,268);
   g.fillStyle='#ecf7ff';g.font='800 40px Arial,sans-serif';g.fillText(G.match?matchStatus():G.phase==='menu'?'BEREIT?':`${POS[G.pos].short.toUpperCase()}  ·  ${G.mode===5?'5 GEGEN 5':'4 GEGEN 4'}  ·  SPIELZUG ${Math.max(1,Math.min(G.round,G.rounds))}/${G.rounds}  ·  SERIE ${G.streak}`,w/2,363,w-92);
   vbTex.needsUpdate=true;}
@@ -500,8 +500,8 @@ const basketMount=new T3.Group();
 let rimG=null,basketPost=null,basketBase=null,farHoop=null;
 function rimHeight(){return rimG.position.y+basketMount.position.y;}
 {const g=basketMount;
-  const dark=new T3.MeshStandardMaterial({color:NEU?0x2a2019:0x1d2433,roughness:.5,metalness:.4});
-  const pad=new T3.MeshStandardMaterial({color:NEU?0x0d2c26:'#646e68',roughness:.85});
+  const dark=new T3.MeshStandardMaterial({color:NEU?0x1a2547:0x1d2433,roughness:.5,metalness:.4});
+  const pad=new T3.MeshStandardMaterial({color:NEU?0x22366f:'#646e68',roughness:.85});
   const base=new T3.Mesh(new T3.BoxGeometry(1.5,1.1,2.2),pad);base.position.copy(V(0,.55,3.9));base.castShadow=true;scene.add(base);basketBase=base;
   const post=new T3.Mesh(new T3.BoxGeometry(.28,3.4,.28),dark);post.position.copy(V(0,2.6,3.5));post.castShadow=true;scene.add(post);basketPost=post;
   const arm=new T3.Mesh(new T3.BoxGeometry(.2,.2,3.1),dark);arm.position.copy(V(0,3.55,1.95));arm.castShadow=true;g.add(arm);

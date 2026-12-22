@@ -300,7 +300,8 @@ const defenseArrowMaterial=new T3.MeshStandardMaterial({color:0x6953c4,roughness
 const driveArrowMaterial=new T3.MeshStandardMaterial({color:0x3b7bff,roughness:.36,metalness:.08});
 const shotArrowMaterial=new T3.MeshStandardMaterial({color:0xf57c20,roughness:.36,metalness:.08});
 const hintArrowMaterial=new T3.MeshStandardMaterial({color:0x22c55e,roughness:.35,metalness:.08});
-if(NEU){[[defenseArrowMaterial,0x8a74c4],[driveArrowMaterial,0x4f8d8a],[shotArrowMaterial,0xd9722e],[hintArrowMaterial,0x5fae7c]].forEach(([m,c])=>m.color.setHex(c));}
+// Neuer Look: etwas eigenes Leuchten, sonst sind die Pfeilkanten in der Arena schwarz
+if(NEU){[[defenseArrowMaterial,0x7a4fe0],[driveArrowMaterial,0x1d8791],[shotArrowMaterial,0xff6f14],[hintArrowMaterial,0x23a560]].forEach(([m,c])=>{m.color.setHex(c);m.emissive.setHex(c);m.emissiveIntensity=.3;});}
 const defenseArrows=[];
 const ARROW_BEVEL=.022, ARROW_DEPTH=.055, ARROW_BASE=.005+ARROW_BEVEL;
 const ARROW_Y=ARROW_BASE+ARROW_DEPTH, ARROW_START=ringIn.geometry.parameters.outerRadius;
