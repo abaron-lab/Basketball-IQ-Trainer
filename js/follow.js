@@ -38,10 +38,10 @@ function makeFollow(base,kind,seed){
     dside:p.dside,crossBeat:p.crossBeat,avoidRole:p.avoid?.role,avoidSide:p.avoidSide
   }));
   const startOwner=ball.owner?.role,startBall={x:ball.x,y:ball.y,z:ball.z,hold:ball.hold};
-  players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;});
+  // Erst auslaufen lassen, dann die Folge bauen: So rechnet sie mit der Stelle, an der jeder wirklich ankommt (pathEnd).
+  players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;coast(p);});
   const info=FOLLOW_BUILD[kind](base,T);
   Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant,route:base.route}});
-  players.forEach(coast);
   const owner=role(startOwner)||Hd;
   const sc=frameScenario(info,T,base.seed,base.play,base.variant,owner);
   return sc;}
@@ -73,14 +73,14 @@ const FOLLOW_BUILD={
   },
   // ---- Nach dem Pass: schneiden oder Platz machen ----
   give(base,T){
-    const H=Hd,X=role(base.ans.slice(5)),DX=GUARD[X.role],dH=role('dH'),s=Math.sign(X.x-H.x)||1;
+    const H=Hd,X=role(base.ans.slice(5)),E=pathEnd(X),DX=GUARD[X.role],dH=role('dH'),s=Math.sign(E.x-H.x)||1;
     players.forEach(p=>p.sel=false);
-    const tf=passT(Math.hypot(X.x-H.x,X.z-H.z));
+    const tf=passT(Math.hypot(E.x-H.x,E.z-H.z));
     // Sein Verteidiger läuft zu ihm zurück (Close-out): Der Fänger kann nicht sofort werfen und hält den Ball.
     closeOut(DX,X,PASS_SET+tf*.25);
-    const[u0,u1]=unitV(-H.x,-H.z),[b0,b1]=unitV(X.x-H.x,X.z-H.z);
+    const[u0,u1]=unitV(-H.x,-H.z),[b0,b1]=unitV(E.x-H.x,E.z-H.z);
     // Je weiter der Helfer vom Fänger weg ist, desto eher sichert dH den Passweg.
-    const closeTime=Math.hypot(DX.x-X.x,DX.z-X.z)/5.2;
+    const closeTime=Math.hypot(DX.x-E.x,DX.z-E.z)/5.2;
     const reach=clamp(.15+clamp(closeTime-tf,-.35,.35)+R()*1.45,.25,1.8);
     const stay=pt(H.x+u0*1.15,H.z+u1*1.15),jump=pt(H.x+b0*reach+u0*.35,H.z+b1*reach+u1*.35),cut=reach>1;
     const fin=cut?jump:stay,oth=cut?stay:jump;let fake=false;

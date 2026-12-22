@@ -212,7 +212,7 @@ async function renderTeam(){
     String(e.lz||'').split(',').forEach(t=>{const m=/^(\w+):(\d+)\/(\d+)$/.exec(t);if(m&&LZ[m[1]]){const a=o.lz[m[1]]||(o.lz[m[1]]=[0,0]);a[0]+=+m[2];a[1]+=+m[3];}});});
   const rows=Object.values(by).map(o=>{const a=tmSel==='all'?[o.ok,o.n]:(o.lz[tmSel]||[0,0]);return{o,a,q:a[1]?a[0]/a[1]:-1};}).sort((x,y)=>y.q-x.q||y.a[1]-x.a[1]);
   const el=$('tmList');el.innerHTML='';if(!rows.length){el.innerHTML='<div class="lb-st">Noch keine Einträge.</div>';return;}
-  rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#ff8a80';
+  rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#9fc3ff';
     d.innerHTML=`<span></span><small>${a[1]?pc+' % · '+a[0]+'/'+a[1]:'noch nicht geübt'}</small><i><em style="width:${pc}%;background:${col}"></em></i>`;d.querySelector('span').textContent=o.name+' ('+o.games+' Spiele)';el.appendChild(d);});}
 $('coachBtn').onclick=()=>{tmData=null;loadCoachTeam();renderThemes();$('infoPane').innerHTML=INFO_HTML;$('coach').classList.remove('hidden');coachTab('home');};
 $('coachClose').onclick=$('coachX').onclick=()=>$('coach').classList.add('hidden');
@@ -254,6 +254,7 @@ function renderCard(){const P=PROFILE,R=ratings(),L=lvlOf(P.xp),tier=TIERS[L.i];
   const ng=nextGoal(),pct=P.rounds?Math.round(P.correct/P.rounds*100):0;
   $('pcSide').innerHTML=`<div class="psb"><small>Level</small><b>${L.name}</b><i class="pxp"><em style="width:${Math.round(L.f*100)}%"></em></i><span>${L.b?`noch ${L.b-P.xp} XP bis ${LEVELS[L.i+1][1]}`:`${P.xp} XP`}</span></div>`
     +(ng?`<button class="psb psg" id="pcsGoal">${medal(ng.b,false)}<div><small>Nächstes Abzeichen</small><b>${ng.b.n}</b><span><em class="pd">${ng.b.d} </em>${ng.pr?`${ng.pr.c} von ${ng.pr.g}`:''}</span>${bpBar(ng.pr)}</div></button>`:'')
+    +`<div class="psv">${R.it.map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>`
     +`<div class="psn"><div><b>${P.games}</b><span>Spiele</span></div><div><b>${pct} %</b><span>richtig</span></div><div><b>${got.length}/${BADGES.length}</b><span>Abzeichen</span></div></div>`;
   if(ng)$('pcsGoal').onclick=()=>{pcTab('badges');const c=$('bGrid').querySelector(`.bcell[data-i="${BADGES.indexOf(ng.b)}"]`);if(c)c.click();};
   $('bGrid').innerHTML=BADGES.map((b,i)=>{const on=!!P.badges[b.id];return`<button class="bcell${on?' on':''}" data-i="${i}">${medal(b,on)}<span>${b.n}</span>${on?'':bpBar(bProg(b))}</button>`;}).join('');
@@ -1292,7 +1293,9 @@ function startFlow(){if(accLanding()){accLabel();return;}accStart();
   maybeWelcome();}
 
 // ================= Demo im Menü =================
-function demo(){let ps=playsOf(G.pos);if(!ps.length)ps=playsOf('pg');const p=pick(ps);const v=pick(PLAYS[p].vars(G.mode,1));G.sc=buildScenario((Math.random()*1e9)|0,p,v);G.t=0;computeFit();camDir=startDir();updCam(0,true);}
+function demo(){let ps=playsOf(G.pos);if(!ps.length)ps=playsOf('pg');const p=pick(ps);const v=pick(PLAYS[p].vars(G.mode,1));G.sc=buildScenario((Math.random()*1e9)|0,p,v);G.t=0;
+  players.forEach(p=>{if(p.path)p.path.rollOut=false;}); // im Menü geht es nach dem Anlauf nicht weiter: normal abbremsen
+  computeFit();camDir=startDir();updCam(0,true);}
 function startDir(){const sc=G.sc;if(sc.camFix)return{x:sc.camFix.dx,z:sc.camFix.dz};const d0=Math.hypot(Hd.x,Hd.z);return d0<3.5?{x:sc.dir.x,z:sc.dir.z}:{x:-Hd.x/d0,z:-Hd.z/d0};}
 
 

@@ -28,11 +28,15 @@ function missBall(sc){const f=sc.feed;
   if(f.st===2&&G.t>=f.t1-.3){sc.fed=true;Hd.armsUp=1;act(Hd,'block',.62);}}
 // Wurf im Anlauf (shotUp, Ausblocken): Der Ballführer wirft bei t0, im Entscheidungsmoment ist der Ball in der Luft.
 // Am Ring setzt der Flug sc.rimDone und ruft sc.reb auf, das defRun nach der Entscheidung setzt (wer holt den Rebound).
-function shotUp(sc){const u=sc.shotUp;if(u.st===2||G.t<u.t0)return;
-  if(!u.st){u.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
-  if(G.t>=u.t0+.24*SHOT_K){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
+// Bei langem Anlauf wirft er etwas später als t0, damit der Ball den Ring erst kurz nach dem Stopp erreicht und nicht dort wartet.
+function shotUp(sc){const u=sc.shotUp;if(u.st===2)return;
+  if(!u.st&&G.t<Math.max(u.t0,sc.T+.1-.24*SHOT_K-.75-Math.hypot(ball.owner?.x||0,ball.owner?.z||0)*.04))return;
+  if(!u.st){u.st=1;u.at=G.t;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
+  if(G.t>=u.at+.24*SHOT_K){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
     const legacy=!cordNet;
-    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
+    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;
+      // Holt noch keiner den Rebound, springt der Ball vom Ring hoch und bleibt nicht in der Luft stehen
+      if(sc.reb)sc.reb();else ball.free={vx:-S.x/d*1.1,vy:4,vz:.25};},{shot:true});}}
 // Die Geschwindigkeit fällt mit einer S-Kurve auf null. Die Fläche bleibt eine halbe TAPE_STOP.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;

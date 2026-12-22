@@ -10,7 +10,13 @@ const FLOW={acc:6.5,run:5.6,cut:3.1,lane:1.35};
 const ownPace=(p,k=1)=>((p.num*.618+(p.team==='def'?.41:0)+players.indexOf(p)*.271)*k)%1;
 // Zufall für Reaktionen (wer jubelt, wer enttäuscht ist): hängt nur an Runde und Figur, damit „Nochmal ansehen“ gleich abläuft
 const moodRoll=(p,n)=>mulberry(((G.sc?.fseed??G.sc?.seed??0)^(players.indexOf(p)*7919+n))>>>0)();
-const pathDone=p=>!p.path||p.pt>=p.path[p.path.length-1][0]-.03; // Rundungsrest am Entscheidungsmoment zählt nicht
+// Weg zu Ende? Ein Rundungsrest am Entscheidungsmoment zählt nicht. Wer ausweichen musste und noch neben seinem Weg ist,
+// darf erst ankommen (höchstens 0,4 s), sonst ginge das Ziel aus goTo verloren.
+function pathDone(p){
+  if(!p.path)return true;
+  const e=p.path[p.path.length-1],over=p.pt-e[0];
+  return over>=-.03&&(over>=.4||G.t<.1||Math.hypot(p.x-e[1],p.z-e[2])<.3);
+}
 
 // Nach dem Bau der Aufstellung: Wer im Entscheidungsmoment mitten im Lauf ist, bremst dafür nicht ab (Endpunkt und Zeit
 // bleiben gleich), und Nebenfiguren laufen nicht alle im selben Takt los.
@@ -106,16 +112,34 @@ function clearOfAction(p,g,from){
   const own=(p.x-from.x)*uz-(p.z-from.z)*ux,push=(Math.sign(own)||1)*FLOW.lane-across;
   g.x+=uz*push;g.z-=ux*push;
 }
+// Abpraller nach einem Fehlwurf: Der nächste freie Verteidiger läuft hin und hebt den Ball auf, statt dass alle zuschauen.
+function looseBall(){
+  const f=ball.free;
+  if(!f||f.inNet||f.flight?.make!==false)return null;
+  let c=f.chaser;
+  if(!c){let best=7;
+    for(const p of players){
+      const d=Math.hypot(p.x-ball.x,p.z-ball.z);
+      if(p.team==='def'&&p!==Hd&&d<best&&pathDone(p)&&!(p.act&&!/cheer|sad/.test(p.act.k))){best=d;c=p;}
+    }
+    f.chaser=c;
+  }
+  // Erst nach der Auswertung des Wurfs (afterScore) aufheben, sonst ginge ihr Rückruf verloren
+  if(c&&!f.afterScore&&ball.y<1.25&&Math.hypot(c.x-ball.x,c.z-ball.z)<.62){
+    const y=ball.y;ball.owner=c;ball.hold=true;ball.free=null;act(c,'catch',.3);lowerBall(c,y,0,.35);return null;}
+  return c||null;
+}
 // Setzt für alle ohne Auftrag die Wunschgeschwindigkeit (p.flow.vx/vz), movePlayers macht daraus die Schritte.
 function flowPlayers(){
   if(G.phase!=='outcome'||!G.sc){for(const p of players)p.flow=p.mood=null;return;}
-  const carrier=ball.owner||ball.pass?.receiver||ball.fl?.receiver||null,mode=flowMode(carrier);
+  const carrier=ball.owner||ball.pass?.receiver||ball.fl?.receiver||null,mode=flowMode(carrier),chaser=looseBall();
   for(const p of players){
+    if(p===chaser){p.mood=null;if(p.act&&/cheer|sad/.test(p.act.k))p.act=null;}
     if(!pathDone(p)){p.flow=null;continue;}
     // Wer inzwischen den Ball hat oder bekommt, reagiert nicht mehr
     if(p.mood&&p===carrier)p.mood=null;
     if(p.mood&&!p.act&&p.spd<=MOOD_SPD){act(p,...p.mood);p.mood=null;}
-    if(p.mood||flowBusy(p,carrier)){
+    if(p.mood||p!==chaser&&flowBusy(p,carrier)){
       // Wartet auf seinen Einsatz oder reagiert: aus dem Lauf weich ausbremsen, danach stehen
       p.flow=p!==shooter&&p.spd>.4?{x:p.flow?.x??p.vx,z:p.flow?.z??p.vz,tx:0,tz:0,acc:5,mode:null,at:G.t}:null;
       continue;
@@ -126,14 +150,15 @@ function flowPlayers(){
     if(!f)f=p.flow={x:p.vx,z:p.vz,mode:null,at:G.t+(moving?0:.08+.35*ownPace(p,3)),goal:null};
     if(f.mode!==mode){if(f.mode)f.at=G.t+.05+.25*ownPace(p,5);f.mode=mode;f.fresh=true;}
     if(G.t>=f.at){
-      if(p.team==='def')f.goal=defendGoal(p,mode,carrier);
+      if(p===chaser)f.goal={...pt(ball.x+ball.free.vx*.35,ball.z+ball.free.vz*.35),v:4.4};
+      else if(p.team==='def')f.goal=defendGoal(p,mode,carrier);
       else if(f.fresh)f.goal=attackGoal(p,mode);
       f.fresh=false;
     }
     let tx=0,tz=0;
     if(f.goal){
       const g={x:clamp(f.goal.x,-7,7),z:Math.min(f.goal.z,.9)};
-      const act=carrier||shooter;if(mode!=='turn'&&act&&act.team==='off')clearOfAction(p,g,act);
+      const act=carrier||shooter;if(p!==chaser&&mode!=='turn'&&act&&act.team==='off')clearOfAction(p,g,act);
       const dx=g.x-p.x,dz=g.z-p.z,d=Math.hypot(dx,dz);
       // Weich ankommen: Tempo so, dass der Bremsweg reicht
       const v=d<.12?0:Math.min(f.goal.v*(.92+.16*ownPace(p,7)),Math.sqrt(2*FLOW.acc*.45*d));

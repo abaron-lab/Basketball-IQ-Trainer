@@ -308,7 +308,7 @@ p{margin:6px 0;line-height:1.4;color:#d7deef}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:11.5px;color:#9fb0d4;font-weight:800;padding:2px 0}
 .lgbtn,.more summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;background:none;border:0;padding:0 8px;color:#8fb4ff;font:900 13px Nunito,system-ui,sans-serif}
 .more summary{padding:0;list-style:none}.more summary::-webkit-details-marker{display:none}
-.more summary:before{content:'›';font-size:20px;line-height:1;transition:transform .2s}.more[open] summary:before{transform:rotate(90deg)}
+.more summary:before{content:'';flex:0 0 auto;width:7px;height:7px;margin:0 3px 0 2px;border:solid currentColor;border-width:2.5px 2.5px 0 0;transform:rotate(45deg);transition:transform .2s}.more[open] summary:before{transform:rotate(135deg)}
 .more p{margin:0 0 6px;font-size:14px;line-height:1.35;color:#c9d3ea}.more p b{display:block;color:#e3e9f7}
 /* Wahl-Zeile: eigene Wahl klein und neutral, daneben die Lösung als grüner Chip */
 .swap{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;flex:0 0 auto;font-weight:800;font-size:14.5px}
@@ -777,9 +777,9 @@ input.codein{text-transform:uppercase;letter-spacing:3px;font-weight:900}
 #coach #tmList .coachLine{padding:7px 0;border-bottom:1px solid var(--line)}
 #coach #tmList .done{color:#7ff0ad}
 @media(max-height:500px){
-  #coach.overlay{padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left))}
-  #coach .card{border-radius:0}
-  #coach .card>.body{padding-top:6px}
+  #coach.overlay{padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left))}
+  #coach .card{border-radius:18px;max-height:100%}
+  #coach .card>.body{padding-top:6px;padding-bottom:14px}
   #coach .cpane[data-t="hw"]{min-height:68px}
   #coach .bhead{margin-bottom:5px}
   #coach .bhead h2{font-size:23px}
@@ -936,7 +936,7 @@ dialog.possession::backdrop{background:#03050cc9}
 .mlock .i{position:static;width:58%;height:58%;opacity:1!important;stroke-width:2.6}
 .bcell .mlock,.bdesc .mlock,.psg .mlock,.goal .mlock{display:grid}
 .goal .medal .mlock .i{opacity:1}
-.bcell{border:1.5px solid rgba(255,255,255,.05);background:rgba(255,255,255,.035);color:#6f7ea3;transition:background .2s,border-color .2s,transform .12s var(--ease)}
+.bcell{border:1.5px solid rgba(255,255,255,.05);background:rgba(255,255,255,.035);color:#aab4cc;transition:background .2s,border-color .2s,transform .12s var(--ease)}
 .bcell.on{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border-color:rgba(255,255,255,.1)}
 .bcell:active{transform:scale(.96)}
 .bcell.sel{border-color:var(--gold);background:rgba(255,200,61,.1);box-shadow:0 0 0 3px rgba(255,200,61,.12)}
@@ -1233,3 +1233,27 @@ body:has(#rotHint.show) #banner{margin-top:40px}
 .shootBtn.hint{background:linear-gradient(180deg,#3ee08a,var(--emerald))}
 @media (max-height:500px) and (orientation:landscape){.shootBtn{min-height:46px;font-size:22px;padding:0 18px 0 7px}.shootBtn .rar{width:30px;height:30px}}
 @media (prefers-reduced-motion:reduce){.tag.hoopT .hring{animation:none}}
+
+/* Tippflächen: Kleine Tasten sehen gleich aus, reagieren aber auf mindestens 44 px Höhe */
+.seg .lvb,.fbq .vbtn,#menu .vbtn,.pltog,.tog,.sw button,#hairSel .chip,.lnk.del,.ibtn,.bhead .rbtn,.numsel .rbtn,#pcard .foot .btn{position:relative}
+.seg .lvb::after,#menu .vbtn::after,.pltog::after,.tog::before{content:'';position:absolute;inset:min(0px,calc((100% - 44px)/2)) 0}
+.fbq .vbtn::after{content:'';position:absolute;inset:-6px}
+.ibtn::after,.bhead .rbtn::after,.numsel .rbtn::after{content:'';position:absolute;inset:-4px}
+.sw button::after{content:'';position:absolute;inset:-6px}
+#hairSel .chip::after,#pcard .foot .btn::after{content:'';position:absolute;inset:-3px}
+.lnk.del::after{content:'';position:absolute;inset:-1px -8px -16px}
+/* Werte der Spielerkarte: im Handy-Querformat in der Seitenleiste, auf der kleinen Karte wären sie nicht lesbar */
+.psv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.05);text-align:center}
+.psv b{display:block;font-family:'Bebas Neue',Impact,sans-serif;font-size:20px;line-height:1;color:#fff}
+.psv span{display:block;font-size:10.5px;line-height:1.1;font-weight:900;color:#aab4cc}
+@media (max-height:500px) and (orientation:landscape){
+  #pcard .tc-stats,#pcard .tc-lv{display:none}
+  #pcard .tc-av{height:72%}#pcard .tc-name{top:80%}#pcard .tc-ovr span{font-size:max(9.5px,3.8cqh)}#pcard .tc-tier span{font-size:max(9px,3.4cqh);letter-spacing:.8px}
+  #pcard .pcside{gap:6px}#pcard .psb{padding:7px 12px}#pcard .psg .pd{display:none}
+  #pcard .psn div{display:flex;align-items:baseline;justify-content:center;gap:5px;padding:5px 4px}#pcard .psn b{font-size:18px}
+  #summary .stars{margin:0}#summary .stars .i{width:32px;height:32px}#summary .stars .i:nth-child(2){width:38px;height:38px;margin-top:-4px}
+  #summary .card>.body{padding-top:12px}#summary h2{font-size:28px;line-height:1}#summary .sub{margin:2px 0 6px}
+  #summary .stat{padding:5px 6px;display:flex;align-items:baseline;justify-content:center;gap:7px}#summary .stat b{font-size:24px}
+  #summary .stats{margin:4px 0 0}#summary .best{margin:4px 0 2px}#summary .goal{margin:6px 0 2px;padding:5px 10px}
+}
+@media (max-height:360px) and (orientation:landscape){#pcard .psn{display:none}#pcard .pcside{gap:4px}#pcard .psb{padding:4px 10px}#pcard .psv{padding:4px}}

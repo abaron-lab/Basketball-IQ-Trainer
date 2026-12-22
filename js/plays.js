@@ -1097,7 +1097,7 @@ function buildCTurn(v,T,L,M){
     if(choice==='drive'||choice==='shot'){ball.hold=false;
       if(!ok){blocked(H,dH,finish);return;}
       if(choice==='drive'){H.dside=-s;runLay(H,midTo.x,midTo.z,()=>layShot(H,done),.3);goTo(dH,[[.6,lerp(dH.x,hD.x,.5),lerp(dH.z,hD.z,.5)+.3]]);}
-      else{H.dside=s;goTo(H,[[.32,s*2.25,-.15]],true);H.path.rollOut=true;goTo(dH,[[.6,lerp(dH.x,hD.x,.4)-s*.3,lerp(dH.z,hD.z,.4)-.2]]);later(.32,()=>runLay(H,baseTo.x,baseTo.z,()=>layShot(H,done),.2));}
+      else{H.dside=s;const t=goTo(H,[[.32,s*2.25,-.15]],true);H.path.rollOut=true;goTo(dH,[[.6,lerp(dH.x,hD.x,.4)-s*.3,lerp(dH.z,hD.z,.4)-.2]]);later(t,()=>runLay(H,baseTo.x,baseTo.z,()=>layShot(H,done),.2));}
       return;}
     const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);};
   return{ans:mid?'drive':'shot',helper:'dH',fake:late,outcome,onBall:true,noShot:true,feed:{from:'W',t0:T*.5,t1:T*.76},hold:true,
@@ -1143,7 +1143,7 @@ function buildWRun(v,T,L,M){
         players.forEach(p=>{if(p.team==='def'&&p!==dC)goTo(p,[[1.2,p.x*.5,Math.max(p.z,-6)+rand(-.6,.6)]],true);});
         later(1.1,()=>{G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück',TRY_COL);finish(1.0);});}));}};
   return{ans:run?'drive':'shot',helper:null,fake:false,outcome,ballAt:'C',hold:true,driveTo:go,shotTo:meet,rel:['C','dC','dH'],camSide:-s,
-    camFix:{x:s*1.4,z:-13.6,dx:-s*.12,dz:-.993}, // Blick zurück zum Rebound: Center, sein Verteidiger und deiner im Bild
+    runCam:true,camFix:{x:s*1.4,z:-13.6,dx:-s*.12,dz:-.993}, // Blick zurück zum Rebound: Center, sein Verteidiger und deiner im Bild
     labels:{drive:['↗','Nach vorne sprinten'],shot:['↩','Zum Ball kommen']},prompt:'Rebound für dein Team! Was machst du?',
     why:run?'Dein Center hatte den Ball und war frei. Dein Verteidiger hat nur zum Ball geschaut. Jetzt zählt jede Sekunde: Sprint an der Seitenlinie nach vorne, dann kommt der lange Pass.'
       :'Dein Center wurde eng gedeckt und konnte nicht weit passen, und dein Verteidiger war schon zurückgelaufen. Ein langer Pass wäre abgefangen worden. Komm deinem Center entgegen und hol dir den kurzen Pass.',
@@ -1235,7 +1235,7 @@ function buildWReb(v,T,L,M){
   const runBack=back?pt(s*1.2,-12.8):pt(s*3.6,-11.4);
   // Rebound holen: P läuft zu rb (ist vor dem Ball dort), der Ball springt vom Ring zu ihm
   const grab=(P,arrive,then)=>{const sc=G.sc,start=G.t,go=()=>later(Math.max(0,start+arrive-.55-G.t),()=>{later(.3,()=>{P.armsUp=1;act(P,'block',.62);});
-      fly({x:rb.x,y:2.05,z:rb.z},.65,.7,()=>{ball.owner=P;ball.hold=true;sfx.catch(P);then();},{receiver:P});});
+      fly({x:rb.x,y:2.05,z:rb.z},.65,.7,()=>{ball.owner=P;ball.hold=true;if(P!==H)lowerBall(P,ball.y);sfx.catch(P);then();},{receiver:P});});
     if(sc.rimDone)go();else sc.reb=go;};
   const fastBreak=R0=>{const run=back?dH:role('dPG')||dH,to=pt(run.x*.4+s*.6,-17.5);goTo(run,[[1.3,to.x,to.z]],true);
     later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen',TRY_COL);finish0(1.1);}));};
@@ -1243,7 +1243,7 @@ function buildWReb(v,T,L,M){
   const outcome=(choice,ok,finish)=>{finish0=finish;
     if(choice==='drive'){
       if(!back&&!boxed){const tA=goTo(H,[[.5,rb.x,rb.z]],true);goTo(dH,[[.9,lerp(dH.x,rb.x,.6),lerp(dH.z,rb.z,.6)-.5]]);
-        grab(H,tA,()=>later(.15,()=>layShot(H,()=>{flash('Rebound und Korb!','#7ff0ad');sfx.good();finish(.8);})));}
+        grab(H,tA,()=>later(.3,()=>layShot(H,()=>{flash('Rebound und Korb!','#7ff0ad');sfx.good();finish(.8);})));}
       else{const R0=back?role('dC'):dH,ra=goTo(R0,[[.45,rb.x,rb.z]]);
         goTo(H,back?[[.6,s*1.0,-1.9]]:[[.45,hD.x-s*.55,hD.z-.1]],true); // back: zu spät am Korb; boxed: läuft in den Verteidiger
         grab(R0,ra,()=>fastBreak(R0));}}

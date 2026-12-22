@@ -254,6 +254,8 @@ function footSfx(p,dt){const P=p.path,t0=p.pt,t1=p.pt+dt;
     if(p.stepD>.55+.13*p.spd){p.stepD=0;sfx.step(p,clamp(.08+.035*p.spd,.1,.28));}}}
 function angTo(dx,dz){return Math.atan2(dx,-dz);}
 function wrapA(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+// Ball nach einem Rebound oder hohen Fang weich vor die Brust holen (y: Höhe jetzt, wait: Pause, d: Dauer)
+function lowerBall(p,y,wait=.12,d=.45){p.armsUp=0;p.bring={y,wait,d,t:0};}
 function faceP(p,dt){
   const r=p.rig;
   // Blickrichtung
@@ -269,8 +271,8 @@ function faceP(p,dt){
   // Empfänger schauen zum Passgeber, außer Angreifer im Sprint (Körper in Laufrichtung, nur der Kopf dreht zum Ball)
   const recv=(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p)&&!(p.team==='off'&&p.spd>2.2);
   if(p.targetLook&&(p.act?.k==='pass'||recv))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
-  // Beim Jubel nicht dem abprallenden Ball hinterherdrehen.
-  if(!p.act?.gesture)p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
+  // Beim Jubel nicht dem abprallenden Ball hinterherdrehen, beim Block nicht in der Luft umdrehen (nur der Kopf folgt dem Ball).
+  if(!p.act?.gesture&&!(p.jy>.03&&(p.act?.k==='block'||p.act?.k==='layup'&&ball.fl&&!ball.fl.shot)))p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
   // Spieler können am Bildrand herauslaufen oder verdeckt werden. Ein Abstand
   // zum eigenen Spieler oder zur Kamera darf sie mitten im Bild nicht ausblenden.
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
@@ -280,7 +282,7 @@ function poseP(p,dt){
   const r=p.rig,k=1-Math.exp(-dt*14),c=r.cur;
 
   const run=clamp(p.spd/5.5,0,1),ph=p.ph,def=p.team==='def',A=p.act;
-  let jy=0;if(A){A.t+=dt;if(A.t>=A.d)p.act=null;}
+  let jy=0;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d)p.act=null;}
   let crouch=def?(p.spd>3.5?.07:.15):(p===Hd?.06:.03);if(p.armsUp>0)crouch=0;
   const T={hipsY:.95-crouch*.85+Math.abs(Math.sin(ph))*.05*run,torsoX:run*.2+crouch*1.1};
   for(let i=0;i<2;i++){const sg=i?1:-1,sw=Math.sin(ph+(i?Math.PI:0));
@@ -396,6 +398,7 @@ function finishBallContact(){
         fly({x:r.x,y:1.24,z:r.z},.23,.16,null,{pass,receiver:r,tipped:true});
       }else if(pass){
         ball.owner=r;ball.hold=pass.hold;r.drib=0;
+        if(ball.y>1.34)r.bring={y:ball.y,wait:.05,d:.25,t:0};
         act(r,'catch',pass.catchTime);
         if(pass.from)pass.from.targetLook=null;r.targetLook=null;
         pass.after?.();
@@ -476,6 +479,17 @@ function bounceBall(f,dt){const F=BALLF;
       f.vy=v*F.e;f.vx*=F.fr;f.vz*=F.fr;if(f.vy<.7)f.vy=0;}}
   else{const k=Math.exp(-dt*F.roll);f.vx*=k;f.vz*=k;if(Math.hypot(f.vx,f.vz)<.04)ball.free=null;}
   ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;}
+// Der freie Ball prallt an Beinen und Hüfte ab, statt durch die Figuren zu rollen.
+function bodyBounce(f){
+  if(ball.y>1.05)return;
+  for(const p of players){
+    const x=ball.x-p.x,z=ball.z-p.z,d=Math.hypot(x,z),r=BALL_RADIUS+.17;
+    if(d>=r||d<.001||p.jy>ball.y)continue;
+    const nx=x/d,nz=z/d,v=f.vx*nx+f.vz*nz;
+    ball.x=p.x+nx*r;ball.z=p.z+nz*r;
+    if(v<0){f.vx-=1.45*v*nx;f.vz-=1.45*v*nz;}
+  }
+}
 function finishShot(f){
   const end=f.end;f.end=null;
   end?.(f.make,f.motion.hits);
@@ -565,7 +579,8 @@ function updBall(dt){
     if(u>=1&&!f.receiver){ball.fl=null;if(f.b.y<.3){sfx.bounce(ball);const vy=Math.max((f.b.y-f.a.y-4*f.h)/f.d,-BALLF.vmax);
       ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end?.();}}
   else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
-    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);}
+    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);
+      if(o.bring){const b=o.bring;b.t+=dt;const u=smooth(clamp((b.t-b.wait)/b.d,0,1));if(u===1||sa||o.act?.k==='layup')o.bring=null;else ball.y=lerp(b.y,ball.y,u);}}
     else{const ahead=NEU?.3+.16*clamp((o.spd-2)/4,0,1):.3;ball.x=o.x+lx*o.dside*.36+fx*ahead;ball.z=o.z+lz*o.dside*.36+fz*ahead;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
       ball.y=BALL_RADIUS+.84*4*phase*(1-phase);ball.spin+=dt*8;
       if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
@@ -577,7 +592,7 @@ function updBall(dt){
       }
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(ball);o.lastCos=c;}}
   else if(ball.free&&!ball.free.inNet){
-    const f=ball.free;bounceBall(f,dt);
+    const f=ball.free;bounceBall(f,dt);bodyBounce(f);
     if(f.flight&&f.afterScore){
       f.flight.motion.time+=dt;
       if(f.flight.motion.time>=(f.flight.firstHit??f.flight.d)+1.5){

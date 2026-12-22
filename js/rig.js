@@ -534,7 +534,7 @@ function poseGLB(p,dt){
   let yawT=0,slideWeight=0;
   // Haltung je nach Lage (neuer Look): Ist der Wurf in der Luft, richten sich alle auf und schauen zu. Wer nach vorn
   // läuft, läuft normal mit schwingenden Armen statt in der Hocke. Tief steht nur, wer verteidigt.
-  const shotAge=ball.fl?.shot?ball.fl.t:ball.free?9:0,watch=NEU&&shotAge>.12;
+  const shotAge=ball.fl?.shot?ball.fl.t:ball.free||G.sc?.rimDone&&!ball.owner?9:0,watch=NEU&&shotAge>.12;
   const ahead=s>.35?(p.vx*fx+p.vz*fz)/s:0;
   c.runs=NEU&&ahead>.55&&s>(c.runs?.9:1.4);
   const sideways=p.vx*lx+p.vz*lz;
@@ -733,7 +733,9 @@ function poseGLB(p,dt){
   }
   else if(A&&A.k==='pass'&&ball.owner!==p){T[0]=loc(-.16,1.3,.62);T[1]=loc(.16,1.3,.62);}
   else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){
-    const pass=ball.pass||ball.fl.pass,y=pass.bounce?1.05:1.22;
+    const pass=ball.pass||ball.fl.pass,f=ball.fl;
+    // Lange Pässe kommen von oben: Hände höher, sonst fliegt der Ball erst ins Gesicht
+    const y=pass.bounce?1.05:1.22+(f?clamp((f.h-.4)*.2,0,.34)*smooth(clamp((f.t/f.d-.45)/.35,0,1)):0);
     track=true;T[0]=loc(-.15,y,.43);T[1]=pass.tip?loc(.35,1.42,.58):loc(.15,y,.43);
   }
   else if(A&&A.k==='catch'){if(ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
@@ -800,7 +802,7 @@ function poseGLB(p,dt){
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
   const sad=A&&A.k==='sad'?1:0;c.sad=lerp(c.sad||0,sad,k);
-  if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.35*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.45*c.sad).clone());}
+  if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.24*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.38*c.sad).clone());}
 }
 // Markierung des eigenen Spielers: kontrastreicher Navy-Außenring + leuchtend goldener Kern + Rollen-Akzent
 // (Blau im Angriff, Korallrot in der Abwehr), mit deutlichem Lock-on-Puls am Anlaufstart und im Entscheidungsmoment.
@@ -811,7 +813,7 @@ ringFill.renderOrder=1;ring.add(ringFill);
 const ringEdge=ringM(.43,.78,0x0b1428,.86,2),ringIn=ringM(.51,.67,0xffd43b,1,3),ringRole=ringM(.67,.74,0x3b82f6,.92,3),ringWave=ringM(.66,.76,0xffd43b,0,4);
 ringRole.position.y=.001;ringWave.position.y=.002;
 // Neuer Look: ein ruhiger, gemalter Ring ohne zweite Randfarbe
-if(NEU){ringEdge.material.color.setHex(0x0b1640);ringEdge.material.opacity=.55;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xffa800);ringRole.visible=false;}
+if(NEU){ringEdge.material.color.setHex(0x0b1640);ringEdge.material.opacity=.8;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xffc928);ringRole.visible=false;}
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
   const def=!!G.sc?.def,dec=G.phase==='decide',intro=G.phase==='approach'&&G.t<1.6;
   const accent=NEU?0xffc928:def?0xff4d4f:0x3b82f6;
@@ -846,7 +848,7 @@ const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;
 {
-  const outline=new T3.MeshBasicMaterial({color:NEU?0x14234f:0x102336,transparent:true,opacity:NEU?.5:.8,depthWrite:false,toneMapped:false});
+  const outline=new T3.MeshBasicMaterial({color:NEU?0x14234f:0x102336,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
   const blue=new T3.MeshBasicMaterial({color:NEU?0x2fd6d2:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
   // Zwei offene Bögen lassen die Füße sichtbar und unterscheiden den Gegenspieler vom DU-Ring.
   for(const angle of [0,Math.PI]){

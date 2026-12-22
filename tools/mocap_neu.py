@@ -1,6 +1,6 @@
 """Echte Basketball-Bewegungen für player_neu.glb.
 
-Vorlage: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, frei verwendbar), BVH-Fassung von B. Hahne
+Vorlage: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, frei verwendbar, aber kein Weiterverkauf der Daten), BVH-Fassung von B. Hahne
 (cgspeed), z. B. aus https://github.com/una-dinosauria/cmu-mocap. Wird von blender_build_neu.py aufgerufen und ersetzt
 in den Clips gleichen Namens die Spuren von Körper, Armen und Beinen. Finger bleiben aus dem alten Clip.
 
@@ -9,6 +9,7 @@ deshalb über WARP auf die Zeiten im Spiel gelegt.
 """
 import numpy as np, struct
 from mathutils import Matrix, Quaternion, Vector
+from blender_retarget import MODEL_SCALE
 
 UNIT = .0564      # BVH-Einheit in Metern
 BONES = {'DEF-hips': 'Hips', 'DEF-spine.001': 'LowerBack', 'DEF-spine.002': 'Spine', 'DEF-spine.003': 'Spine1', 'DEF-neck': 'Neck', 'DEF-head': 'Head'}
@@ -138,7 +139,7 @@ def install(out, folder, palm, log=print):
             p = up(b)
             pos[b] = hip if p is None else pos[p] + np.array([r @ (restR[p].T @ (restP[b] - restP[p])) for r in rot[p]])
         return pos
-    RB = .122 / .91
+    RB = .122 / MODEL_SCALE
     def grip(name, times, rot, hip):
         """Ball zwischen die Hände legen und beide Handflächen an die Kugel bringen, bis der Ball weg ist."""
         n = len(times); pos = fk(rot, hip); rel = .24 if name == 'shot' else .28; ball = np.zeros((n, 3)); s_ = {}
