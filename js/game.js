@@ -170,7 +170,7 @@ function camInside(hx,hz,ox,oz){let k=1;
   return clamp(k,0,1);}
 const tmpCam=new T3.PerspectiveCamera(50,1,.1,200);
 // Hallendach über den Tribünen (Oberkante 7 m, z = 15,3): höchstens so viel der sichtbaren Höhe.
-const ROOF={max:.17,sit:.1,lift:1.8};
+const ROOF={max:.17,sit:.1,lift:1.8},ROOF_HI={max:.27,sit:.06,lift:2,top:5.4,last:-.1};
 const roofV=new T3.Vector3();
 // Anteil der Höhe über der Tribünenkante in Blickrichtung, für tmpCam mit Maßstab f und Bildmitte py
 function roofShare(f,py){
@@ -238,12 +238,15 @@ function computeFit(){
   // Rest der Höhe, der nach dem Einpassen frei bleibt: Der Anteil sagt, wie weit die Szene nach unten rückt.
   let sit=(sc.featured||sc.driveRead)?.06:NEU?lerp(.42,.22,t):.42;
   const place=()=>{const s=rh-m.f*(m.mxy-m.mny);return top+rh/2+m.f*(m.mny+m.mxy)/2+(s>0?s*sit:0);};
-  // Neuer Look, Querformat: Breite Aufstellungen (Einwurf, Durchbruch vom Flügel) ließen über den Tribünen ein Drittel
+  // Neuer Look: Breite Aufstellungen (Einwurf, Durchbruch vom Flügel) ließen über den Tribünen ein Drittel
   // Hallendach frei. Erst die Szene höher setzen, dann die Kamera etwas anheben (höchstens ROOF.lift), bis es passt.
-  if(NEU&&t<.25&&!replayAngle&&cameraChoice!=='player'&&cameraChoice!=='broadcast'){
-    const cap=Math.min(CP.h+ROOF.lift,camTop()-.1);
-    while(sit>ROOF.sit&&roofShare(m.f,place())>ROOF.max)sit=Math.max(ROOF.sit,sit-.04);
-    while(CP.h+.2<=cap&&m.fill<.8&&roofShare(m.f,place())>ROOF.max){CP.h+=.2;m=measure();}
+  // Hochformat (ROOF_HI): Dort war es im Mittel ein gutes Drittel, bei „Drehen am Brett“ mehr als die Hälfte. Die Kamera geht
+  // höchstens auf ROOF_HI.top (keine Draufsicht); reicht das nicht, rückt die Szene noch etwas höher (bis ROOF_HI.last).
+  if(NEU&&!replayAngle&&cameraChoice!=='player'&&cameraChoice!=='broadcast'){
+    const hi=t>=.25,lim=hi?ROOF_HI:ROOF,cap=Math.min(CP.h+(hi&&sc.roofLift||lim.lift),lim.top||9,camTop()-.1),much=()=>roofShare(m.f,place())>lim.max;
+    while(sit>lim.sit&&much())sit=Math.max(lim.sit,sit-.04);
+    while(CP.h+.2<=cap&&m.fill<.8&&much()){CP.h+=.2;m=measure();}
+    if(hi)while(sit>lim.last&&much())sit=Math.max(lim.last,sit-.04);
   }
   const{mnx,mxx,f}=m;
   const px=left+rw/2-f*(mnx+mxx)/2,py=place();

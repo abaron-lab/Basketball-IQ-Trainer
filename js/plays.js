@@ -1101,7 +1101,7 @@ function buildCTurn(v,T,L,M){
       return;}
     const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);};
   return{ans:mid?'drive':'shot',helper:'dH',fake:late,outcome,onBall:true,noShot:true,feed:{from:'W',t0:T*.5,t1:T*.76},hold:true,
-    camFix:{x:s*1.2,z:-2.0,dx:s*.94,dz:.34},camSide:-s,driveTo:midTo,shotTo:baseTo,rel:['dH'],
+    camFix:{x:s*1.2,z:-2.0,dx:s*.94,dz:.34},camSide:-s,roofLift:1,driveTo:midTo,shotTo:baseTo,rel:['dH'],
     labels:{drive:['↻','Zur Mitte'],shot:['↩','Grundlinie']},prompt:'Ball am Brett! Wo steht dein Verteidiger?',
     why:mid?'Dein Verteidiger stand auf der Seite zur Grundlinie. Die Seite zur Mitte war frei: Dreh dich zur Mitte, und du bist an ihm vorbei.'
       :'Dein Verteidiger stand auf der Seite zur Mitte. Die Grundlinie war frei: Dreh dich zur Grundlinie, und du bist an ihm vorbei.',
