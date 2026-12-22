@@ -35,7 +35,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         check(flight&&G.phase==='feedback'&&G.score===100&&G.results.length===1,'Abschluss');
         const original=frames,plan=G.sc.finishPlan,m=flight.motion;
         const row=[variant,seed,shooter.dside,plan.make,plan.bank,m.boards||0,m.hits,!!m.guided];
-        check(plan.make===!!flight.scored,'Treffer');
+        check(plan.make&&flight.scored,'Richtige Wahl trifft immer');
         $('replayBtn').click();__ffUntil(()=>G.phase==='decide',15,1/60);
         frames=[];
         $('orbitControls').lastElementChild.click();$('orbitControls').lastElementChild.click();
@@ -46,12 +46,11 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         if(variant==='drive'){
           check(plan.layup&&shooter.dside===-Math.sign(shooter.x),'Wurfhand');
           if(plan.bank)check(m.boards,'Brett');
-          if(!plan.make)check(m.hits,'Rebound');
         }
         cases.push(row);
         $('guideSkip').click();
       }
-      check(new Set(cases.filter(r=>r[0]==='drive').map(r=>r[2]+' '+r[3])).size===4,'Beide Seiten');
+      check(new Set(cases.filter(r=>r[0]==='drive').map(r=>r[2])).size===2,'Beide Seiten');
       return cases;
     }"""),flush=True)
     browser.close()

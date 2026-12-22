@@ -55,16 +55,18 @@ with Server(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         page.set_viewport_size(dict(width=width,height=height))
         results = page.evaluate("""()=>{
           const rows=[];
-          for(const [variant,seed,round] of [
-            ['drive',1,1],['drive',4,1],['sag',1,1],['sag',1,2],['drive',24,1],['sag',12,1]
+          // Richtige Wahl trifft immer, ein Fehlwurf (kein Jubel) kommt nur nach falscher Wahl.
+          for(const [variant,seed,round,wrong] of [
+            ['drive',1,1],['drive',4,1],['sag',1,1],['sag',1,2],['drive',24,1,'shot'],['helpL',12,1,'shot']
           ]){
             auditStart({mode:5,level:2,seed,play:'top',variant});
             G.round=round;G.noLimit=true;
             __ffUntil(()=>G.phase==='decide',10,1/30);
-            resolve(G.sc.ans);
+            resolve(wrong||G.sc.ans);
             __ffUntil(()=>shooter?.rig.cur.dt2>.4||G.phase==='feedback',15,1/30);
             const c=shooter.rig.cur;
             if(players.some(p=>p!==shooter&&p.act?.gesture))throw Error('Mitspieler');
+            if(G.sc.finishPlan.make!==!wrong)throw Error('Treffer');
             if(G.sc.finishPlan.make){
               if(!camMode?.celebration||!shooter.rig.root.visible||shooter.jy>0)
                 throw Error('Jubel nicht sichtbar oder vor der Landung');

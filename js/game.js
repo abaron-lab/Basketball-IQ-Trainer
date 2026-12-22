@@ -178,7 +178,8 @@ function computeFit(){
   const ctrl=$('bottom'),hp=G.sc?.spots&&Hd?.path?.[Hd.path.length-1];
   const needStand=(hp&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3))||(G.sc&&isStayShot(G.sc));
   // Mit Ball kommt die Wurf-Taste unten in der Mitte dazu (makeOffenseTargets), ebenfalls erst im Entscheidungsmoment.
-  const needShoot=G.sc&&hasBallControls(G.sc)&&(!G.replay||G.sc.ans===shotChoice(G.sc));
+  // Auch in der Wiederholung, wenn sie dort fehlt: So zeigt die Zeitlupe denselben Ausschnitt wie beim Spielen.
+  const needShoot=G.sc&&hasBallControls(G.sc);
   // Immer gleich viel Platz, egal ob die Tasten gerade schon da sind: Sonst verschiebt sich das Bild (z. B. beim Drehen des Handys).
   const stand=needShoot?(VH<=500&&W>VH?52:62):needStand?52:0;
   const own=ctrl.offsetHeight-(standOptions.childElementCount?standOptions.offsetHeight+6:0);
