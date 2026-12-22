@@ -222,21 +222,21 @@ document.querySelectorAll('#coachTabs .lvb').forEach(b=>b.onclick=()=>coachTab(b
 const CARD={r:null,on:false};
 function cardInit(){if(CARD.r)return true;if(CARD.fail)return false;
   try{const c=document.createElement('canvas'),r=new T3.WebGLRenderer({canvas:c,antialias:true,alpha:true});
-    r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.outputEncoding=T3.sRGBEncoding;r.toneMapping=T3.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+    r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.outputEncoding=T3.sRGBEncoding;r.toneMapping=NEU?T3.NoToneMapping:T3.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
     const sc=new T3.Scene();sc.add(new T3.HemisphereLight(0xe6eeff,0x4a3520,.95));
-    const k=new T3.DirectionalLight(0xfff2dd,1.5);k.position.set(1.6,3,3.2);sc.add(k);const rl=new T3.DirectionalLight(0x9cc0ff,1.3);rl.position.set(-2.2,2.2,-2.6);sc.add(rl);
+    const k=new T3.DirectionalLight(0xfff2dd,1.5);k.position.set(1.6,3,3.2);sc.add(k);const rl=new T3.DirectionalLight(0x9cc0ff,1.3);rl.position.set(-2.2,2.2,-2.6);sc.add(rl);if(NEU){k.color.setHex(0xffffff);k.intensity=1;k.position.set(-2.4,2.6,2.2);rl.visible=false;}
     const cm=new T3.PerspectiveCamera(24,1,.1,30),b=new T3.Mesh(ballMesh.geometry,ballMesh.material);
     Object.assign(CARD,{r,scene:sc,cam:cm,ball:b});return true;}catch(e){CARD.fail=true;return false;}}
 function cardRig(){if(!cardInit())return;if(CARD.rig){CARD.scene.remove(CARD.rig.root);CARD.rig.skeleton?.dispose();}const rg=(GLB.ok?makeGLBRig:makeRig)('home',PROFILE.num,myLook());CARD.rig=rg;CARD.scene.add(rg.root);
   // ball.glb ist eine Einheitskugel und wird über scale auf BALL_RADIUS gebracht; Geometrie, Material und Größe jedes Mal übernehmen
   CARD.ball.geometry=ballMesh.geometry;CARD.ball.material=ballMesh.material;CARD.ball.scale.copy(ballMesh.scale);
-  CARD.ball.position.set(0,rg.glb?1.03:1.19,rg.glb?.30:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
+  CARD.ball.position.set(0,rg.glb?1.03*NEU_BIG:1.19,rg.glb?.30*NEU_BIG:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
   rg.torso.rotation.x=.03;rg.hips.position.y=.94;
   for(let i=0;i<2;i++){const sg=i?1:-1;rg.sh[i].rotation.x=-.2;rg.sh[i].rotation.z=-sg*.3;rg.el[i].rotation.x=-1.35;rg.hip[i].rotation.z=sg*.07;rg.hip[i].rotation.x=-.05;rg.kn[i].rotation.x=.1;}
   CARD.ball.position.set(0,1.19,.34);rg.root.add(CARD.ball);}
 function cardMount(host){CARD.host=host;if(!cardInit()){host.innerHTML='';return;}host.appendChild(CARD.r.domElement);cardSize();}
 function cardSize(){const h=CARD.host;if(!h||!CARD.r)return;const w=Math.max(60,h.clientWidth),hh=Math.max(80,h.clientHeight);CARD.r.setSize(w,hh,false);
-  const c=CARD.cam,t=Math.tan(c.fov*Math.PI/360);c.aspect=w/hh;const glb=CARD.rig?.glb,d=Math.max((glb?.91:1.12)/t,(glb?.53:.62)/(t*c.aspect)),y=glb?.82:1.0;c.position.set(0,y+.02,d);c.lookAt(0,y,0);c.updateProjectionMatrix();}
+  const c=CARD.cam,t=Math.tan(c.fov*Math.PI/360);c.aspect=w/hh;const glb=CARD.rig?.glb,B=glb?NEU_BIG:1,d=Math.max((glb?(NEU?.97:.91)*B:1.12)/t,(glb?.53*B:.62)/(t*c.aspect)),y=glb?(NEU?.87:.82)*B:1.0;c.position.set(0,y+.02,d);c.lookAt(0,y,0);c.updateProjectionMatrix();}
 function cardFrame(){if(!CARD.on||!CARD.r||!CARD.rig)return;const rg=CARD.rig,ry=Math.sin(clock*.8)*.6;rg.root.rotation.y=ry;
   if(rg.glb){rg.A.idle.time=clock%rg.A.idle.getClip().duration;rg.mx.update(0);rg.root.updateMatrixWorld(true);const b=CARD.ball.getWorldPosition(new T3.Vector3());
     for(const ar of rg.arms){const lat=new T3.Vector3(Math.cos(ry),0,-Math.sin(ry)).multiplyScalar(ar.s);ik2(ar,b.clone().addScaledVector(lat,.16),b.clone().addScaledVector(lat,.7).add(new T3.Vector3(0,-.6,0)),1);}}
@@ -300,6 +300,7 @@ const defenseArrowMaterial=new T3.MeshStandardMaterial({color:0x6953c4,roughness
 const driveArrowMaterial=new T3.MeshStandardMaterial({color:0x3b7bff,roughness:.36,metalness:.08});
 const shotArrowMaterial=new T3.MeshStandardMaterial({color:0xf57c20,roughness:.36,metalness:.08});
 const hintArrowMaterial=new T3.MeshStandardMaterial({color:0x22c55e,roughness:.35,metalness:.08});
+if(NEU){[[defenseArrowMaterial,0x8a74c4],[driveArrowMaterial,0x4f8d8a],[shotArrowMaterial,0xd9722e],[hintArrowMaterial,0x5fae7c]].forEach(([m,c])=>m.color.setHex(c));}
 const defenseArrows=[];
 const ARROW_BEVEL=.022, ARROW_DEPTH=.055, ARROW_BASE=.005+ARROW_BEVEL;
 const ARROW_Y=ARROW_BASE+ARROW_DEPTH, ARROW_START=ringIn.geometry.parameters.outerRadius;

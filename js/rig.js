@@ -12,10 +12,10 @@ const GEO={thigh:new T3.CapsuleGeometry(.068,.3,4,10),shin:new T3.CapsuleGeometr
   delt:new T3.SphereGeometry(.066,10,8),tie:new T3.TorusGeometry(.03,.012,6,14),lash:new T3.BoxGeometry(.022,.006,.006),curtain:new T3.CapsuleGeometry(.05,.12,4,14),stripe:new T3.BoxGeometry(.02,.34,.16),side:new T3.BoxGeometry(.018,.46,.16)};
 const MAT={},matC=(k,o)=>MAT[k]||(MAT[k]=new T3.MeshStandardMaterial(Object.assign({envMapIntensity:.55},o)));
 const TEAM={
-  home:{jersey:CLUB_WHITE,jerseyStripe:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:CLUB_NAVY,shortsStripe:CLUB_WHITE,shoe:0xffffff,sole:CLUB_NAVY},
+  home:{jersey:CLUB_WHITE,jerseyStripe:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:NEU?CLUB_WHITE:CLUB_NAVY,shortsStripe:NEU?CLUB_NAVY:CLUB_WHITE,shoe:0xffffff,sole:CLUB_NAVY},
   away:{jersey:CLUB_NAVY,jerseyStripe:CLUB_ORANGE,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:'#fff3df',shorts:CLUB_NAVY,shortsStripe:CLUB_ORANGE,shoe:0x262626,sole:0xffffff}
 };
-const HAIRC=[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
+const HAIRC=NEU?NEU_COL.hair:[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
 const HAIRS=['Kurz','Locken','Zopf','Dutt','Stirnband','Zöpfe','Lang','Flechtzopf'];
 // Mitspieler und Gegner: in der Mädchen-Version eher lange Haare (Zopf, Flechtzopf, Zöpfe, offen, Dutt), sonst wie bisher
 const HAIR_W=[[2,3],[7,2],[5,1.5],[6,1.5],[3,1.5],[1,1]];
@@ -91,6 +91,7 @@ function toonMat(m){if(!m||!m.isMeshStandardMaterial)return m;let t=toonC.get(m)
   if(m.customProgramCacheKey!==T3.Material.prototype.customProgramCacheKey)t.customProgramCacheKey=m.customProgramCacheKey;
   toonC.set(m,t);return t;}
 function toonify(o){
+  if(NEU)return neuify(o);
   if(!COMIC)return o;o.traverse(x=>{if(x.material)x.material=Array.isArray(x.material)?x.material.map(toonMat):toonMat(x.material);});return o;}
 function makeRig(team,num,look){
   const C=TEAM[team],L=look||randLook(),si=L.skin;
@@ -141,16 +142,17 @@ function makeRig(team,num,look){
 // GLB.s = Maßstab der Figur (Knoten „Rig“ im GLB, aus tools/blender_retarget.py MODEL_SCALE). Schrittlänge und Fußkontakte
 // der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
-window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
+window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
   if(!GLB.want||GLB.ok)return;
   const loader=new GLTFLoader();
-  if(url==='player.glb')loadHoopKit(loader);
+  if(url===PLAYER_GLB)loadHoopKit(loader);
   loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
-      if(url==='player.glb')window.initGLB(GLTFLoader,skClone,'player.glb?neu='+Date.now());
+      if(url===PLAYER_GLB)window.initGLB(GLTFLoader,skClone,PLAYER_GLB+'?neu='+Date.now());
       else console.warn('player.glb veraltet, alte Figuren');
       return;}
+    if(NEU_BIG!==1)g.scene.getObjectByName('Rig').scale.multiplyScalar(NEU_BIG);
     GLB.s=g.scene.getObjectByName('Rig')?.scale.y||1;
     preparePlayer(g.scene);GLB.src=g.scene;GLB.clips={};g.animations.forEach(a=>GLB.clips[a.name]=a);GLB.clone=skClone;GLB.ok=true;
     // Oberkörper-Fassungen von Pass und Fangen: Im Laufen laufen die Beine weiter
@@ -159,6 +161,8 @@ window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
     if(G.phase==='menu')demo();if(CARD.on)cardRig();
   },undefined,e=>console.warn('player.glb nicht geladen, alte Figuren',e));};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
+if(NEU)STRIDE.sprint=3.02; // Weg je Zyklus der Aufnahme (tools/mocap_neu.py)
+const SLIDE_WAY=NEU?.82:.64;
 // Zusätzliche Clips aus Mixamo (tools/add_mixamo.mjs): dribble/dribbleM (rechte/linke Hand), ready (Grundstellung),
 // jogBack/runBack (rückwärts), cheer/clap (Jubel), sadWalk. Fehlen sie, laufen die alten Clips weiter.
 const CHEERS=['cheer','pump','clap','salute','victory'];
@@ -191,11 +195,12 @@ function jerseyNum(team,num){
   return playerMaterial('jersey'+team+num,c.jersey,`
     float back=step(.5,kitUV.x);
     vec2 printUV=vec2((kitUV.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(kitUV.y-${NUMP.height})/.37)+.5;
-    float edgeTrim=1.-smoothstep(.26,.86,vColor.r);
+    float edgeTrim=1.-${NEU?'smoothstep(.27,.33,vColor.r)':'smoothstep(.26,.86,vColor.r)'};
     diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
     diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,(${SIDE_PANEL})*(1.-edgeTrim));
-    if(all(greaterThan(printUV,vec2(0.)))&&all(lessThan(printUV,vec2(1.)))){
-      float coverage=texture2D(digits,printUV).a;
+    // Lesen außerhalb der Abfrage: Sonst springt am Rand des Feldes die Mipmap-Stufe und eine gestrichelte Linie erscheint
+    float coverage=texture2D(digits,clamp(printUV,.004,.996)).a;
+    if(all(greaterThan(printUV,vec2(.01)))&&all(lessThan(printUV,vec2(.99)))){
       diffuseColor.rgb=mix(diffuseColor.rgb,numberInk,smoothstep(.08,.72,coverage));
     }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},numberInk:{value:new T3.Color(c.number)},digits:{value:numMat(team,num).map}});
 }
@@ -236,7 +241,7 @@ function makeGLBRig(team,num,look){
     jersey:jerseyNum(team,num),
     shorts:playerMaterial('shorts'+team,c.shorts,`
       diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,${SIDE_PANEL});
-      diffuseColor.rgb=mix(accent,diffuseColor.rgb,smoothstep(.32,.89,vColor.r));`,
+      diffuseColor.rgb=mix(accent,diffuseColor.rgb,${NEU?'smoothstep(.42,.48,vColor.r)':'smoothstep(.32,.89,vColor.r)'});`,
       {sideInk:{value:new T3.Color(c.shortsStripe)},accent:{value:ink}}),
     skin:dye('skin'+L.skin,SKINC[L.skin]),
     shoe:playerMaterial('shoes'+team,c.shoe,`if(kitUV.x>.5){diffuseColor.rgb=mix(accent,vec3(.97),smoothstep(.58,.93,vColor.r));}
@@ -257,6 +262,18 @@ function makeGLBRig(team,num,look){
       const atlas=o.material.map;
       expression=mood=>{
         const material=playerMaterial('face'+L.skin+':'+cell.x+cell.y+':'+mood,SKINC[L.skin],`
+          ${NEU?`if(vColor.b<.25){ // Auge: Weiß, Iris, Pupille
+            float r=length((kitUV-.5)*2.);
+            vec2 q=(kitUV-.5)*2.;
+            vec3 iris=mix(vec3(.045,.020,.011),vec3(.145,.066,.030),smoothstep(-.25,.45,q.y));
+            diffuseColor.rgb=mix(vec3(.66,.60,.54),iris,smoothstep(.63,.57,r));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.006,.004),smoothstep(.07,.03,abs(r-.58))*.8);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),smoothstep(.29,.24,r));
+            totalEmissiveRadiance+=vec3(.85)*smoothstep(.13,.08,length(q-vec2(-.22,-.24)));
+          }else if(vColor.b<.75){diffuseColor.rgb=vec3(.018,.010,.008);}else{
+            vec4 ink=texture2D(map,(clamp(kitUV,.002,.998)+cell)*.5);ink.a*=step(.0001,kitUV.x);
+            diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*mix(vec3(1.),diffuseColor.rgb*1.6,.5),ink.a);
+          }`:`
           vec2 uvFace=kitUV;
           float mouthX=(kitUV.x-.5)/(.116+.018*cell.x);
           if(kitUV.y>.67&&kitUV.y<.89&&abs(mouthX)<1.1){
@@ -265,13 +282,17 @@ function makeGLBRig(team,num,look){
           }
           if(kitUV.y>.33&&kitUV.y<.456)uvFace.y+=mood*.011;
           vec4 ink=texture2D(map,(uvFace+cell)*.5);
-          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`,
+          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`}`,
           {cell:{value:cell},mood:{value:mood}},atlas);
-        o.material=COMIC?toonMat(material):material;
+        o.material=NEU?neuMat(material,'figur'):COMIC?toonMat(material):material;
+        if(NEU&&o.morphTargetDictionary.smile!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.smile]=.3+mood*.6;
       };
       expression(0);
     }else o.material=materials[part];
     if(o.morphTargetDictionary?.girl!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.girl]=GIRL?1:0;
+    // Neuer Look: Gesichtsformen je Figur mischen, damit nicht alle gleich aussehen
+    if(o.morphTargetDictionary?.formA!==undefined){const m=mulberry(num*31+L.skin*7+L.hair*3+1),w=[m(),m(),m()].map(v=>v*v),q=.85/(w[0]+w[1]+w[2]);
+      ['formA','formB','formC'].forEach((k,i)=>{o.morphTargetInfluences[o.morphTargetDictionary[k]]=w[i]*q;});}
     o.skeleton=skeleton||(skeleton=o.skeleton);
     o.castShadow=true;o.frustumCulled=false;
     lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
@@ -445,9 +466,10 @@ function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
   const viewZ=-_v1.set(p.x,.8,-p.z).applyMatrix4(cam.matrixWorldInverse).z;
   const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
-  const far=1.68*ppm<(c.far?126:108);
+  // Neuer Look: nach echten Bildpunkten schalten, sonst sieht man auf Retina die grobe Stufe
+  const far=NEU?1.68*ppm*renderer.getPixelRatio()<(c.far?165:148):1.68*ppm<(c.far?126:108);
   if(far!==c.far){for(const item of r.lod)item.mesh.geometry=far?item.far:item.near;c.far=far;}
-  let A=p.act;if(A){A.t+=dt;if(A.t>=A.d){p.act=null;A=null;}}
+  let A=p.act;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen
   const s=p.spd,W={};LOCO.forEach(([n])=>W[n]=0);const has=n=>!!r.A[n];
@@ -479,7 +501,7 @@ function poseGLB(p,dt){
   yawT*=1-slideWeight;
   // Am Standbein entscheidet der zurückgelegte Seitenweg über die Clip-Phase.
   const sideTravel=(p.x-p.startX)*lx+(p.z-p.startZ)*lz;
-  c.slidePhase=((c.slidePhase||0)+sideTravel/(.64*GLB.s))%1;
+  c.slidePhase=((c.slidePhase||0)+sideTravel/(SLIDE_WAY*GLB.s))%1;
   const phase=(c.slidePhase+1)%1;
   c.bk=lerp(c.bk||0,c.bm||0,1-Math.exp(-dt*8));
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
@@ -500,7 +522,7 @@ function poseGLB(p,dt){
   // Ballführer: Dribbel-Clip (Hand passend zur Ballseite), Takt an den Ball gekoppelt
   const sb=p.dside>0?1:-1;
   const drib=(!driving||p.travel===0)&&ball.owner===p&&!ball.hold&&has('dribble')&&!(A&&/shoot|layup|pass/.test(A.k))?1-clamp((s-.6)/1.6,0,1):0;
-  let cr=(def&&!(p.armsUp>0)?.5*(1-smooth(clamp((s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
+  let cr=(def&&!(p.armsUp>0)?(NEU?.86:.5)*(1-smooth(clamp((s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
   // im Stand der ganze Dribbel-Clip, in Bewegung nur sein Oberkörper (dribbleU)
   const dmv=has('dribbleU')?clamp((s-.25)/.5,0,1):0,dF=drib*(1-dmv),dU=drib*dmv;if(A&&/shoot|layup|block|cheer/.test(A.k))cr=0;
   const air=clamp(jy/.12,0,1),cheer=A&&A.k==='cheer'&&A.t>=(A.dl||0)?1:0;
@@ -543,6 +565,10 @@ function poseGLB(p,dt){
         c.aw=0;c.ac=next;
       }
     }
+  }
+  // Im Stand gefangen und dann losgelaufen: Die Beine müssen mitlaufen, also auf die Oberkörper-Fassung wechseln.
+  else if(NEU&&A&&/^(pass|passO|catch)$/.test(c.ac)&&s>1.4&&has(c.ac+'U')){
+    c.outgoing={name:c.ac,at:c.at,weight:smooth(c.aw)};c.aw=0;c.ac+='U';
   }
   if(cl)c.at=clamp(A.t/A.d,0,1);
   // Block und Ballannahme behalten ihr kurzes Fenster für Landung und Fußwechsel.
@@ -644,11 +670,20 @@ function poseGLB(p,dt){
     T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
   }
-  else if(def&&s<3.5){T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}
+  else if(def&&s<3.5){
+    if(NEU){ // Ellbogen gebeugt, die Hand auf der Ballseite höher (Passweg), die andere tiefer (Dribbling)
+      const side=clamp((ball.x-p.x)*lx+(ball.z-p.z)*lz,-1,1),sway=.03*Math.sin(c.it*2.6+c.off*6);
+      T[0]=loc(-.5,1.0-.13*side+sway,.34);T[1]=loc(.5,1.0+.13*side-sway,.34);
+    }else{T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}}
   else if(!def&&s<1.2&&p!==Hd){
     const ready=p.sel?.045*Math.sin(c.it*3+c.off):0;
     T[0]=loc(-.2,1.2+ready,.36);T[1]=loc(.2,1.2-ready,.36);
   }
+  // Gemerkte Handziele laufen und drehen mit der Figur mit. Sonst bleiben sie beim Lossprinten in der Halle stehen
+  // und die Arme greifen hinter den Rücken oder durch den Körper.
+  if(NEU&&c.lr){const [ox,oz,oa]=c.lr,q=wrapA(a-oa),cs=Math.cos(q),sn=Math.sin(q);
+    for(const t of[c.at0,c.at1])if(t){const x=t[0]-ox,z=t[2]-oz;t[0]=p.x+x*cs-z*sn;t[2]=p.z+x*sn+z*cs;}}
+  c.lr=[p.x,p.z,a];
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*16);if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
@@ -678,16 +713,18 @@ const ringFill=new T3.Mesh(new T3.CircleGeometry(.51,48).rotateX(-Math.PI/2),new
 ringFill.renderOrder=1;ring.add(ringFill);
 const ringEdge=ringM(.43,.78,0x0b1428,.86,2),ringIn=ringM(.51,.67,0xffd43b,1,3),ringRole=ringM(.67,.74,0x3b82f6,.92,3),ringWave=ringM(.66,.76,0xffd43b,0,4);
 ringRole.position.y=.001;ringWave.position.y=.002;
+// Neuer Look: ein ruhiger, gemalter Ring ohne zweite Randfarbe
+if(NEU){ringEdge.material.color.setHex(0x2a1a10);ringEdge.material.opacity=.55;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xe3aa3c);ringRole.visible=false;}
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
   const def=!!G.sc?.def,dec=G.phase==='decide',intro=G.phase==='approach'&&G.t<1.6;
-  const accent=def?0xff4d4f:0x3b82f6;
+  const accent=NEU?0xe0a437:def?0xff4d4f:0x3b82f6;
   ringRole.material.color.setHex(accent);
-  ringFill.material.color.setHex(def?0xff5a5f:0xffd43b);
-  ringFill.material.opacity=dec?.26:.18;
+  ringFill.material.color.setHex(NEU?0xe0a437:def?0xff5a5f:0xffd43b);
+  ringFill.material.opacity=NEU?.12:dec?.26:.18;
   const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):intro?G.t*1.25:0;
   ringIn.material.opacity=dec?.86+.14*Math.cos(elapsed*6.28):1;
   const w=elapsed%1,active=dec||intro;
-  ringWave.material.color.setHex(intro?accent:0xffd43b);
+  ringWave.material.color.setHex(NEU?accent:intro?accent:0xffd43b);
   ringWave.scale.setScalar(1+(intro?.95:.62)*smooth(w));
   ringWave.visible=active;ringWave.material.opacity=active?(intro?.82:.70)*(1-w)*(1-w):0;updPassRings();}
 // Anspielbare Mitspieler im Entscheidungsmoment: weicher lila Leuchtkranz am Boden (statt der Pass-Schilder).
@@ -698,8 +735,8 @@ const passRingTex=(()=>{const c=document.createElement('canvas');c.width=c.heigh
   g.addColorStop(.6,'rgba(255,255,255,.8)');g.addColorStop(.8,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');
   x.fillStyle=g;x.fillRect(0,0,128,128);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t;})();
 const passRingGeo=new T3.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
-const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
-const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x9d86d6:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x5fae7c:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
 const passRings=[];
 function setPassRings(list){
   passRings.forEach(r=>scene.remove(r.m));passRings.length=0;
@@ -712,8 +749,8 @@ const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;
 {
-  const outline=new T3.MeshBasicMaterial({color:0x102336,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
-  const blue=new T3.MeshBasicMaterial({color:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
+  const outline=new T3.MeshBasicMaterial({color:NEU?0x2a1a10:0x102336,transparent:true,opacity:NEU?.5:.8,depthWrite:false,toneMapped:false});
+  const blue=new T3.MeshBasicMaterial({color:NEU?0x55b9bd:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
   // Zwei offene Bögen lassen die Füße sichtbar und unterscheiden den Gegenspieler vom DU-Ring.
   for(const angle of [0,Math.PI]){
     for(const [inner,outer,halfSpan,material,order] of [
