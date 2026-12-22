@@ -133,11 +133,8 @@ STAND_POINT = """([mode,play,variant,prev,pv,kind])=>{
   if(kind==='label'){
     const b=button.getBoundingClientRect();
     xy=[Math.round(b.left+b.width/2),Math.round(b.top+b.height/2)];
-  }else if(kind==='covered'){
-    const a=defenseArrows.find(o=>o.choice==='drive');
-    const p=projectArrowPoint(a.shaft[Math.floor(a.shaft.length/2)],rect);
-    xy=[Math.round(p.x),Math.round(p.y)];
-    if(front(xy)!==Hd.role)throw Error('Schaft nicht hinter eigener Figur '+[mode,play,variant,xy]);
+  }else if(kind==='hoop'){
+    xy=choiceXY('drive');expected='drive';
   }else if(kind==='arrow'){
     const a=defenseArrows.find(o=>o.choice==='drive')||defenseArrows[0];
     const pts=a.shaft.map(q=>projectArrowPoint(q,rect)).map(p=>[Math.round(p.x),Math.round(p.y)]);
@@ -168,11 +165,10 @@ def check_stand_targets(page):
     count = 0
     for mode in [4, 5]:
         for play, variant, prev, pv in STAND_CASES:
-            kinds = ['label', 'arrow']
+            # Rim Run und „Kein Vorteil“: Der Weg zum Korb hat keinen Pfeil mehr, man tippt den Korb an.
+            kinds = ['label', 'hoop' if play in ('ptrail', 'rimrun') else 'arrow']
             if play != 'wrun':
                 kinds.append('body')
-            if play in ('ptrail', 'rimrun'):
-                kinds.append('covered')
             if play == 'rimrun' and variant == 'back':
                 kinds.append('inside')
             for kind in kinds:

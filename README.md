@@ -44,8 +44,8 @@ Alles bewusst **ohne Blöcke/Screens** und ohne Doppeln (DBB-Miniregeln). Jeder 
 
 **Mädchen-Version:** Beim ersten Start (und später in der Spielerkarte unter „Anpassen“) wählt man „Mädchen“ oder „Jungen“. In der Mädchen-Version sind alle Figuren Mädchen (Mitspielerinnen und Gegnerinnen, mit Zopf, Flechtzopf, Zöpfen, offenen Haaren oder Dutt), und alle Texte sprechen von Mitspielerin, Verteidigerin, Gegenspielerin usw. Spielzüge, Regeln und Altersstufen sind gleich, denn die DBB-Miniregeln gelten für Mädchen und Jungen. Die eigene Frisur ist frei wählbar. Trainer können im Aufgaben-Link „Mädchen“ vorwählen (`&g=w`), dann ist das bei neuen Spielerinnen schon eingestellt.
 
-**Bedienung:** Für einen Pass tippt man direkt auf das lila Schild über dem Mitspieler (am Computer auch Tasten 1–5). Unten sind nur noch zwei Tasten: blau „Zum Korb“ bzw. „Backdoor-Cut“, orange „Werfen“ bzw. „Ball fordern“.
-Tastatur: `1`–`4` Pass, `↑` blaue Taste, `Leertaste` orange Taste, `Enter` weiter. Bei Rückfragen auf der Taktiktafel mit den Pfeiltasten einen Spieler markieren und mit `Enter` bestätigen.
+**Bedienung:** Für einen Pass tippt man direkt auf einen Mitspieler (lila Leuchtkranz am Boden). Ein Tipp auf den Korb heißt immer „Zum Korb“. Mit Ball steht unten in der Mitte immer die Taste „Werfen“, auch wenn ein Wurf nicht die beste Wahl ist. Ohne Ball tippt man auf die Pfeile am Boden oder auf „Stehen bleiben“.
+Tastatur: `1`–`5` Pass (Position), `↑` zum Korb, `Leertaste` Werfen, `Enter` weiter. Bei Rückfragen auf der Taktiktafel mit den Pfeiltasten einen Spieler markieren und mit `Enter` bestätigen.
 
 ## Auf GitHub Pages veröffentlichen
 

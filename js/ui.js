@@ -788,7 +788,15 @@ function tagCost(r,obs,placed,ax,ay,near=.06){
   }
   return cost;
 }
-function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetHeight||36)-4,placed=ME.on?[{x:ME.x,y:ME.y,w:ME.w,h:ME.h||30}]:[];let bad=0;
+// Platz des Korb-Ziels (Ring und Beschriftung darüber, .tag.hoopT): Hier darf kein anderes Schild liegen, auch nicht „DU“.
+// Die Breite der Beschriftung ist geschätzt, damit „DU“ schon vor dem Einsetzen des Schilds richtig steht und nicht springt.
+function hoopRects(){
+  const sc=G.sc,q=hoopDrive(sc)&&(!G.replay||sc.ans==='drive')&&tagScr(0,rimHeight(),0);
+  if(!q)return[];
+  const w=38+driveLabel(sc)[1].length*7.4,x=clamp(q.x,34,W-34);
+  return[{x:x-28,y:q.y-28,w:56,h:56},{x:clamp(x-w/2,6,W-6-w),y:q.y-57,w,h:26}];
+}
+function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetHeight||36)-4,placed=[...(ME.on?[{x:ME.x,y:ME.y,w:ME.w,h:ME.h||30}]:[]),...hoopRects()];let bad=0;
   const obs=tagObstacles(),fitIn=r=>({x:clamp(r.x,6,W-6-r.w),y:clamp(r.y,56,bt-th),w:r.w,h:th});
   // Schaftmitten bleiben als Tippziele frei, auch bei kompakten Abwehrschildern.
   const mids=defenseArrows.map(a=>{
@@ -797,7 +805,7 @@ function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetH
   });
   const blocksArrow=(o,r)=>mids.some(({choice,m})=>m&&choice!==o.b.el.dataset.c&&
     m.x>r.x-4&&m.x<r.x+r.w+4&&m.y>r.y-4&&m.y<r.y+th+4);
-  const items=bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);const mw=b.center?36:30;return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini?mw:b.w};});
+  const items=bubbles.map(b=>{const{p}=b;projectPlayerTag(p,2.15);const mw=b.center?36:30;return{b,ax:(pv.x+1)/2*W,ay:(1-pv.y)/2*H,w:mini&&!b.el.classList.contains('hoopT')?mw:b.w};});
   const best=(o,candidates)=>{
     // Laufweg- und Positionsschilder gehören an ihre Pfeilspitze: Abstand dorthin zählt stärker.
     const near=(o.b.route||o.b.spot) ? .32 : .06;
@@ -817,7 +825,7 @@ function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetH
   items.sort((a,c)=>order(a)-order(c)||c.ay-a.ay).forEach(o=>{const w=o.w,cands=[];let pin=false;
     if(o.b.el.classList.contains('hoopT')){
       // Korb-Ring sitzt immer genau auf dem Ring (die Figur dahinter bleibt über den Ring hinweg antippbar)
-      cands.push([0,o.ay-th/2,0]);pin=false;
+      Object.assign(o,fitIn({x:clamp(o.ax,34,W-34)-w/2,y:o.ay-th/2,w}),{pin});placed.push(o);return;
     }else if(o.b.center){
       // Korb-Ziel: am Ring, sonst auf dem Brett darüber oder daneben (nicht auf dem Center unter dem Korb)
       for(const [dx,dy] of [[0,0],[0,-th-6],[0,-2*th],[-w*.75,-th*.5],[w*.75,-th*.5]])cands.push([dx,o.ay-th/2+dy,Math.abs(dy)*.3]);
@@ -893,7 +901,7 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
   let r=fit(0,0),below=false;
   // Im Entscheidungsbild steht alles still: Verdeckt „DU“ dort einen anderen Spieler (z. B. den Helfer direkt vor dir),
   // rückt es etwas höher oder zur Seite, notfalls unter deine Füße (Spitze zeigt dann nach oben).
-  if(ph==='decide'&&!G.replay){const obs=tagObstacles(Hd),cost=q=>tagCost(q,obs,[],ax,ay-41+ME.h/2);let bc=cost(r);
+  if(ph==='decide'&&!G.replay){const obs=tagObstacles(Hd),hoop=hoopRects(),cost=q=>tagCost(q,obs,hoop,ax,ay-41+ME.h/2);let bc=cost(r);
     // Unter den Füßen erst unterhalb des gelben Rings (Radius ca. 0,7 m), sonst lag „DU“ auf ihm.
     if(bc>8){const rb=[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].map(([dx,dz])=>tagScr(Hd.x+dx,0,Hd.z+dz)?.y).filter(y=>y!==undefined),fy=rb.length?Math.max(...rb)-ay+45:60;
       // Direkt unter dem Korb weist ein seitliches Schild oft auf den Verfolger.
@@ -903,6 +911,8 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
         [-ME.w*.7,-6,sidePenalty],[ME.w*.7,-6,sidePenalty],
         [-ME.w*.7,-24,sidePenalty+2],[ME.w*.7,-24,sidePenalty+2]
       ];
+      // Korb-Ziel direkt über dir: ganz neben den Ring
+      if(hoop.length)for(const sd of [-1,1])for(const dy of [0,14,28])alternatives.push([hoop[0].x+28+sd*(ME.w/2+36)-ax,dy,sidePenalty+3]);
       for(const [dx,dy,pen,lo] of alternatives){
         const q=fit(dx,dy),c=cost(q)+pen;if(c<bc){bc=c;r=q;below=!!lo;}}}}
   meEl.classList.toggle('below',below);
@@ -913,6 +923,8 @@ function posMe(){const ph=G.phase;let on=!!Hd&&!camMode&&(ph==='approach'||ph===
 function posBubbles(re){if(re||G.tagMini===undefined){bubbles.forEach(b=>{b.el.classList.remove('mini');b.w=b.el.offsetWidth||110;b.lx=undefined;});G.tagMini=layBubbles(false).bad>0;bubbles.forEach(b=>b.el.classList.toggle('mini',G.tagMini));}
   layBubbles(G.tagMini).placed.forEach(({b,x,y,w,ax,ay,pin,tx,ty})=>{if(b.lx!==undefined&&Math.abs(b.lx-x)<2&&Math.abs(b.ly-y)<2)return;b.lx=x=Math.round(x);b.ly=y=Math.round(y);
     b.el.style.transform=`translate(${x}px,${y}px)`;b.el.style.setProperty('--ax',Math.round(clamp(ax-x,12,w-12))+'px');
+    // Korb nah am Bildrand (z. B. „Backdoor-Cut“ im Hochformat): Beschriftung ins Bild schieben, der Ring bleibt am Korb
+    const lb=b.el.querySelector('.hlb');if(lb){const c=x+w/2,l=lb.offsetWidth/2;lb.style.setProperty('--dx',Math.round(clamp(c,6+l,W-6-l)-c)+'px');}
     // Laufweg-Schilder neben der Pfeilspitze brauchen keine Spitze (gleiche Farbe wie der Pfeil)
     // Pass-Schild neben dem Kopf: Spitze aus, die Linie zeigt die Zuordnung.
     b.el.classList.toggle('loose',pin?!(ay>=y+TAG_TH+2&&ay<=y+TAG_TH+22&&ax>=x+10&&ax<=x+w-10):!b.center&&(ay<y+TAG_TH||ax<x+4||ax>x+w-4));

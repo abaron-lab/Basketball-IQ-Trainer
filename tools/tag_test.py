@@ -38,16 +38,19 @@ window.tagMeasure=()=>{
   const area=b=>Math.max(0,b[2]-b[0])*Math.max(0,b[3]-b[1]);
   const inter=(a,b)=>[Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.min(a[3],b[3])];
   const tags=[...document.querySelectorAll('#tags .tag,.standOption,#meTag:not(.hidden)')].filter(e=>e.offsetParent!==null||e.id==='meTag')
-    .map(e=>{const b=(e.id==='meTag'?e.firstElementChild:e).getBoundingClientRect();return{c:e.dataset.c||'DU',r:[b.left,b.top,b.right,b.bottom]};});
+    .flatMap(e=>(e.id==='meTag'?[e.firstElementChild]:e.classList.contains('hoopT')?[...e.children].filter(q=>q.offsetWidth&&!q.classList.contains('tagLead')):[e])
+      .map(q=>{const b=q.getBoundingClientRect();return{c:e.dataset.c||'DU',see:q.classList.contains('hring'),r:[b.left,b.top,b.right,b.bottom]};}));
+  // Der Korb-Ring (.hring) ist innen durchsichtig: Er verdeckt weder Ball noch Spieler, darf aber kein anderes Schild berühren.
+  const solid=tags.filter(t=>!t.see);
   const issues=[];
   players.forEach(p=>{if(!key.has(p.role)||!p.rig.root.visible)return;
     const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z),hw=(f[1]-h[1])*.17,body=[f[0]-hw,h[1]+(f[1]-h[1])*.12,f[0]+hw,f[1]];
     if(f[0]<0||f[0]>W0||f[1]<0||f[1]>H0)return;
-    tags.forEach(t=>{const own=t.c==='pass:'+p.role||(t.c==='DU'&&p===Hd),a=area(inter(body,t.r))/Math.max(1,area(body));
+    solid.forEach(t=>{const own=t.c==='pass:'+p.role||(t.c==='DU'&&p===Hd),a=area(inter(body,t.r))/Math.max(1,area(body));
       if(a>(own?.5:.4))issues.push(`${t.c} verdeckt ${p.role} zu ${Math.round(a*100)} %`);});});
-  {const b=pr(ball.x,ball.y,ball.z),bb=[b[0]-8,b[1]-8,b[0]+8,b[1]+8];tags.forEach(t=>{if(area(inter(bb,t.r))>40)issues.push(`${t.c} verdeckt den Ball`);});}
-  tags.forEach((a,i)=>tags.slice(i+1).forEach(b=>{if(area(inter(a.r,b.r))>30)issues.push(`${a.c} und ${b.c} überlappen`);}));
-  tags.forEach(t=>{if(t.r[0]<-1||t.r[2]>W0+1||t.r[3]>H0+1)issues.push(`${t.c} außerhalb des Bildes`);});
+  {const b=pr(ball.x,ball.y,ball.z),bb=[b[0]-8,b[1]-8,b[0]+8,b[1]+8];solid.forEach(t=>{if(area(inter(bb,t.r))>40)issues.push(`${t.c} verdeckt den Ball`);});}
+  tags.forEach((a,i)=>tags.slice(i+1).forEach(b=>{if(a.c!==b.c&&area(inter(a.r,b.r))>30)issues.push(`${a.c} und ${b.c} überlappen`);}));
+  tags.forEach(t=>{if(t.r[0]<-1||t.r[2]>W0+1||t.r[3]>H0+1||t.r[1]<0)issues.push(`${t.c} außerhalb des Bildes`);});
   // Zuordnung: weit weg nur mit Linie (tagLead in js/ui.js)
   document.querySelectorAll('#tags .tag').forEach(e=>{const b=e.getBoundingClientRect(),c=e.dataset.c||'';if(!b.width||e.classList.contains('center'))return;
     const line=!!e.querySelector('.tagLead:not([hidden])');

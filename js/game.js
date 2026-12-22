@@ -179,8 +179,10 @@ function computeFit(){
   const needStand=(hp&&G.sc.spots.some(sp=>Math.hypot(sp.x-hp[1],sp.z-hp[2])<.3))||(G.sc&&isStayShot(G.sc));
   // Mit Ball kommt die Wurf-Taste unten in der Mitte dazu (makeOffenseTargets), ebenfalls erst im Entscheidungsmoment.
   const needShoot=G.sc&&hasBallControls(G.sc)&&(!G.replay||G.sc.ans===shotChoice(G.sc));
-  const stand=standOptions.childElementCount?0:needShoot?62:needStand?52:0;
-  const ch=ctrl.classList.contains('hidden')?48:Math.max(ctrl.offsetHeight,26)+stand;
+  // Immer gleich viel Platz, egal ob die Tasten gerade schon da sind: Sonst verschiebt sich das Bild (z. B. beim Drehen des Handys).
+  const stand=needShoot?(VH<=500&&W>VH?52:62):needStand?52:0;
+  const own=ctrl.offsetHeight-(standOptions.childElementCount?standOptions.offsetHeight+6:0);
+  const ch=ctrl.classList.contains('hidden')?48:Math.max(own,26)+stand;
   const top=56+(G.sc&&passers().length?12:0),bot=VH-ch-10,left=6,right=W-6,rw=right-left,rh=Math.max(120,bot-top);
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);CP.hi=smooth(clamp((t-.15)/.35,0,1));
@@ -782,7 +784,7 @@ function drawMini(choice,o){o=o||{};
       c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6;c.setLineDash(dash?[12,9]:[]);const x0=sx(me.x),y0=sz(me.z),ex=x0+Math.cos(an)*46,ey=y0+Math.sin(an)*46;
       c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);
       c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);c.fill();return;}
-    if(a==='shot'&&!G.sc.shotTo){c.strokeStyle=col;c.lineWidth=5;c.setLineDash(dash?[10,8]:[]);c.beginPath();c.arc(sx(me.x),sz(me.z),28,0,7);c.stroke();c.setLineDash([]);return;}
+    if(a==='throw'||(a==='shot'&&!G.sc.shotTo)){c.strokeStyle=col;c.lineWidth=5;c.setLineDash(dash?[10,8]:[]);c.beginPath();c.arc(sx(me.x),sz(me.z),28,0,7);c.stroke();c.setLineDash([]);return;}
     let tg=a==='drive'?(G.sc.driveTo||{x:0,z:-.8}):a==='shot'?G.sc.shotTo:a.startsWith('spot:')?G.sc.spots.find(p=>'spot:'+p.id===a):snap.find(p=>p.role===a.slice(5));if(!tg)return;
     const x0=sx(me.x),y0=sz(me.z),x1=sx(tg.x),y1=sz(tg.z),an=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0)-24,ex=x0+Math.cos(an)*L,ey=y0+Math.sin(an)*L;
     c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6;c.setLineDash(dash?[12,9]:[]);c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);

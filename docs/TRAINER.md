@@ -8,7 +8,7 @@ Im Spiel findet sich eine Kurzfassung dieser Seite unter **Trainer → Info** (K
 
 ## Orientierung auf dem Handy
 
-Der gelbe Ring und „DU“ markieren die eigene Figur. Bei wenig Platz zeigt das Spiel für einen Pass nur die Positionsnummer an. Eine dünne Linie verbindet weiter entfernte Schilder mit dem Mitspieler oder der Pfeilspitze. Für einen Pass können Kinder auf die Figur oder ihr Schild tippen. Bei einem Laufweg funktioniert auch ein Tipp auf den Pfeil. Wenn „Stehen bleiben“ zur Wahl steht, genügt ein Tipp auf die Mitte der eigenen Figur oder auf die Taste unten.
+Der gelbe Ring und „DU“ markieren die eigene Figur. Für einen Pass tippen Kinder direkt auf den Mitspieler. Alle anspielbaren Mitspieler haben den gleichen lila Leuchtkranz am Boden, er verrät die Lösung also nicht. Ein Tipp auf den Korb heißt immer „Zum Korb“. Mit Ball steht unten in der Mitte immer die Taste „Werfen“, auch wenn ein Wurf nicht die beste Wahl ist. Eine dünne Linie verbindet weiter entfernte Schilder mit der Pfeilspitze. Bei einem Laufweg funktioniert auch ein Tipp auf den Pfeil. Wenn „Stehen bleiben“ zur Wahl steht, genügt ein Tipp auf die Mitte der eigenen Figur oder auf die Taste unten.
 
 Beim Einwurf und beim Kick-out kann die Kamera im Hochformat schräg auf das Feld schauen. Fragt die Kinder zuerst, welcher Verteidiger hilft und wer dadurch frei wird. Falls sich die Figuren überlagern, hilft oft das Querformat.
 

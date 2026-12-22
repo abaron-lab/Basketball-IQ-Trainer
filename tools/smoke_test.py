@@ -156,7 +156,7 @@ async def run(a):
                 if (i % 3 == 2 and not chain_next) or a.keyboard_quiz:
                     opts = await pg.evaluate(
                         '''() => __G.sc.spots?.map(p => 'spot:' + p.id) ??
-                        [...new Set([...document.querySelectorAll('#bottom [data-c], #tags [data-c]')].map(e => e.dataset.c)
+                        [...new Set([...document.querySelectorAll('#bottom [data-c], #tags [data-c]')].filter(e => e.offsetParent).map(e => e.dataset.c)
                           .concat(passRings.map(r => 'pass:' + r.p.role)))]'''
                     )
                     ans = random.choice([o for o in opts if o != sc[2]] or opts)  # bewusst falsch: Frage in der Auswertung testen
@@ -182,7 +182,7 @@ async def run(a):
                     await pg.mouse.click(*xy)
                     assert await pg.evaluate('c => __G.choice === c || (__G.sc.chainOf && __G.phase === "approach") || __G.phase !== "decide"', ans), ('Tippen auf den Mitspieler', sc, ans)
                 else:
-                    await pg.click(f'#bottom [data-c="{ans}"], #tags [data-c="{ans}"]')
+                    await pg.click(f'#bottom [data-c="{ans}"]:visible, #tags [data-c="{ans}"]:visible')
                 if ans.startswith('spot:'):
                     assert await pg.evaluate(
                         'ans => (__G.choice === ans || (__G.sc.chainOf && __G.phase === "approach")) && defenseArrows.length === 0 && !standOptions.childElementCount', ans

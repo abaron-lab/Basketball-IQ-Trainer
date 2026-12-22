@@ -74,7 +74,7 @@ with Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT)) as srv, 
         page.evaluate("__ffUntil(()=>G.phase==='decide')")
         page.get_by_text('Auflösen',exact=True).click()
         page.evaluate('draw(0)')
-        assert page.evaluate('''()=>bubbles.length===1&&[$('guideBar'),$('orbitControls'),...$('orbitControls').children].every(el=>{
+        assert page.evaluate('''()=>bubbles.length+passRings.length===1&&[$('guideBar'),$('orbitControls'),...$('orbitControls').children].every(el=>{
           const r=el.getBoundingClientRect();
           return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&
             el.scrollWidth<=el.clientWidth&&(!el.matches('button')||r.height>=44);
