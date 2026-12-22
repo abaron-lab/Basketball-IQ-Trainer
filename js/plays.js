@@ -1233,9 +1233,9 @@ function buildWReb(v,T,L,M){
     setPath(o,[[0,x,z-1.2],[T*.45,x,z]]);setPath(d,[[0,h.x,h.z-1.0],[T*.5,h.x,h.z]]);}
   const t0=Math.max(T*.45,T-1.25); // Wurf: der Ball fliegt noch, wenn du entscheidest
   const runBack=back?pt(s*1.2,-12.8):pt(s*3.6,-11.4);
-  // Rebound holen: P läuft zu rb (ist vor dem Ball dort), der Ball springt vom Ring zu ihm
-  const grab=(P,arrive,then)=>{const sc=G.sc,start=G.t,go=()=>later(Math.max(0,start+arrive-.55-G.t),()=>{later(.3,()=>{P.armsUp=1;act(P,'block',.62);});
-      fly({x:rb.x,y:2.05,z:rb.z},.65,.7,()=>{ball.owner=P;ball.hold=true;if(P!==H)lowerBall(P,ball.y);sfx.catch(P);then();},{receiver:P});});
+  // Rebound holen: P läuft zu rb (ist vor dem Ball dort), der Ball springt sofort vom Ring ab. Ist P noch weit weg, springt er höher und fliegt länger.
+  const grab=(P,arrive,then)=>{const sc=G.sc,start=G.t,go=()=>{const d=Math.max(.65,start+arrive+.1-G.t);later(d-.35,()=>{P.armsUp=1;act(P,'block',.62);});
+      fly({x:rb.x,y:2.05,z:rb.z},d,Math.max(.7,BALLF.g*d*d/8),()=>{ball.owner=P;ball.hold=true;if(P!==H)lowerBall(P,ball.y);sfx.catch(P);then();},{receiver:P});};
     if(sc.rimDone)go();else sc.reb=go;};
   const fastBreak=R0=>{const run=back?dH:role('dPG')||dH,to=pt(run.x*.4+s*.6,-17.5);goTo(run,[[1.3,to.x,to.z]],true);
     later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen',TRY_COL);finish0(1.1);}));};
