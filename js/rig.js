@@ -515,7 +515,7 @@ function poseGLB(p,dt){
   const driving=!oldKickPresentation()&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
   // Beim langsamen Andribbeln mischt der Gehclip mit der Grundstellung:
   // Seine kürzeren Schritte brauchen entsprechend weniger Weg pro Zyklus.
-  const stride=GLB.s*(sl>.001?sw/sl:STRIDE.walk);
+  const stride=GLB.s*r.root.scale.y*(sl>.001?sw/sl:STRIDE.walk); // größere Figuren machen längere Schritte
   // Weg, den die Figur in diesem Bild wirklich zurücklegt (p.spd ist geglättet und hinkt hinterher)
   const distance=driving||p.path&&dt>0?(p.travel||0):dt*s;
   r.ph=(r.ph+distance/(driving?stride*Math.max(.35,sl):stride))%1;

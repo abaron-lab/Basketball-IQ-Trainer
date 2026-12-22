@@ -94,7 +94,9 @@ function addP(r,team,num,o={}){
     if(taken.has(num)){num=11;while(taken.has(num))num++;}
   }
   p.num=num;
-  p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);ROLE[r]=p;return p;}
+  p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);
+  if(r!=='H'&&p.rig.glb)p.rig.ph=(1+(players.length%2)*.5+((players.length*.618)%1-.5)*.36)%1; // eigener Schrittrhythmus (linker oder rechter Fuß zuerst, leicht versetzt), sonst laufen alle im Gleichschritt
+  ROLE[r]=p;return p;}
 function clearPlayers(){hallEvent=null;fanTime=-Infinity;players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
 function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 // Höchsttempo einer Figur in m/s (Spitze, nicht Durchschnitt). goTo streckt zu kurze Abschnitte, damit niemand schneller
@@ -107,14 +109,19 @@ const RUN_TOP=7.5;
 function goTo(p,list,lin){let x=p.x,z=p.z,t0=0,t1=0;const pts=[[0,x,z]];
   for(const[t,nx,nz]of list){const d=Math.hypot(nx-x,nz-z),need=lin?Math.max(d/RUN_MAX+.14,d*4/3/RUN_MAX):d*1.5/RUN_MAX;
     t1+=Math.max(t-t0,d>.05?need:0);t0=t;x=nx;z=nz;pts.push([t1,nx,nz]);}
+  // Aus vollem Lauf ohne neuen Antritt weiter, wenn es ungefähr in dieselbe Richtung geht
+  if(p.spd>1.5&&pts[1]){const dx=pts[1][1]-p.x,dz=pts[1][2]-p.z,d=Math.hypot(dx,dz);if(d>.8&&(dx*p.vx+dz*p.vz)/(d*p.spd)>.6)pts.rollIn=true;}
   setPath(p,pts,lin);return t1;}
 // Dauer für einen Lauf zu (x, z) mit durchschnittlich v m/s, mindestens min Sekunden
 function evalPath(P,t,lin){const L=P[P.length-1];if(t<=P[0][0])return[P[0][1],P[0][2]];if(t>=L[0])return[L[1],L[2]];
-  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);if(!lin)u=smooth(u);
+  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);
+    // Mitten im Lauf beginnen (rollIn), ohne Bremsen ankommen (rollOut), auslaufen (coast), siehe js/flow.js
+    const ri=P.rollIn&&i===0,ro=P.rollOut&&i===P.length-2;
+    if(P.coast)u=u*(2-u);else if(!lin)u=ri&&ro?u:ri?u*(1+u-u*u):ro?u*u*(2-u):smooth(u);
     else{
       // Kurzer Antritt und Bremsweg, Ankunft weiterhin zur vorgegebenen Zeit. Nur am Start, am Ziel und an
       // scharfen Richtungswechseln (pathStop); an geraden Zwischenpunkten läuft der Spieler ohne Halt weiter.
-      const ramp=Math.min(.14/(b[0]-a[0]),.25),r0=pathStop(P,i)?ramp:0,r1=pathStop(P,i+1)?ramp:0,v=1/(1-(r0+r1)*.5);
+      const ramp=Math.min(.14/(b[0]-a[0]),.25),r0=!ri&&pathStop(P,i)?ramp:0,r1=!ro&&pathStop(P,i+1)?ramp:0,v=1/(1-(r0+r1)*.5);
       if(u<r0)u=v*u*u/(2*r0);
       else if(u>1-r1)u=1-v*(1-u)*(1-u)/(2*r1);
       else u=v*(u-r0*.5);
@@ -205,10 +212,12 @@ function movePlayers(dt){
   for(const p of players){p.travel=0;p.startX=p.x;p.startZ=p.z;}
   if(dt<=0)return;
   for(const p of players)if(p.path&&G.phase!=='menu')footSfx(p,dt);
+  flowPlayers();
   const steps=Math.ceil(dt/.025),h=dt/steps;
   for(let step=0;step<steps;step++){
     for(const p of players){
       p.dx=p.dz=p.stepX=p.stepZ=0;
+      if(p.flow){flowStep(p,h);continue;}
       if(!p.path)continue;
       const [x,z]=evalPath(p.path,p.pt,p.lin);
       p.pt+=h;
@@ -224,6 +233,7 @@ function movePlayers(dt){
   }
   const k=1-Math.exp(-dt*15);
   for(const p of players){
+    if(p.flow){flowDone(p);p.flow.x=lerp(p.flow.x,(p.x-p.startX)/dt,.5);p.flow.z=lerp(p.flow.z,(p.z-p.startZ)/dt,.5);}
     const vx=(p.x-p.startX)/dt,vz=(p.z-p.startZ)/dt;
     p.ax=(vx-p.vx)*15;p.az=(vz-p.vz)*15;
     p.vx=lerp(p.vx,vx,k);p.vz=lerp(p.vz,vz,k);p.spd=Math.hypot(p.vx,p.vz);
@@ -249,7 +259,11 @@ function faceP(p,dt){
   // Blickrichtung
   let ta;
   if(ball.owner===p)ta=(p.spd>1.5&&G.phase!=='decide'&&!ball.hold)?angTo(p.vx,p.vz):angTo(-p.x,-p.z);
-  else if(p.team==='def')ta=angTo(ball.x-p.x,ball.z-p.z);
+  else if(p.team==='def'){
+    // Im Sprint in Laufrichtung drehen (nur der Kopf schaut zum Ball), sonst Blick zum Ball
+    p.sprint=p!==Hd&&p.role!=='M'&&p.spd>(p.sprint?3.4:4.4);
+    ta=p.sprint?angTo(p.vx,p.vz):angTo(ball.x-p.x,ball.z-p.z);
+  }
   else ta=p.spd>2.2?angTo(p.vx,p.vz):angTo(ball.x-p.x,ball.z-p.z);
   if(p.team==='off'&&p.armsUp>0)ta=angTo(-p.x,-p.z);
   // Empfänger schauen zum Passgeber, außer Angreifer im Sprint (Körper in Laufrichtung, nur der Kopf dreht zum Ball)

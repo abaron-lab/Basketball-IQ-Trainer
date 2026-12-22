@@ -41,6 +41,7 @@ function makeFollow(base,kind,seed){
   players.forEach(p=>{setPath(p,[[0,p.x,p.z]]);p.act=null;});
   const info=FOLLOW_BUILD[kind](base,T);
   Object.assign(info,{chainOf:true,kind,start,startOwner,startBall,fseed:seed,base:{seed:base.seed,play:base.play,variant:base.variant,route:base.route}});
+  players.forEach(coast);
   const owner=role(startOwner)||Hd;
   const sc=frameScenario(info,T,base.seed,base.play,base.variant,owner);
   return sc;}

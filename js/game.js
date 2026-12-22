@@ -613,6 +613,7 @@ function passOk(Wp,finish){
   }
 }
 function passBad(Wp,finish,D){
+  Wp.missed=true; // bekommt den Ball nicht und spielt weiter (js/flow.js)
   const[tx,tz]=Wp.path?evalPath(Wp.path,Wp.pt+.4,Wp.lin):[Wp.x,Wp.z];
   const ix=lerp(ball.x,tx,.68),iz=lerp(ball.z,tz,.68);D=D||nearestDef(ix,iz,role('dH'))||nearestDef(ix,iz);
   const du=goTo(D,[[.38,ix,iz-.1]],true);
