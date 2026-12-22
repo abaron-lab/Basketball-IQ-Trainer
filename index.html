@@ -68,7 +68,7 @@
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
 <symbol id="i-dive" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M6 20h12"/></symbol>
 </defs></svg>
-<div id="loading"><svg class="logo"><use href="#i-logo"/></svg><h1>BASKETBALL <span>IQ TRAINER</span></h1><div class="lt">Halle wird aufgebaut …</div></div>
+<div id="loading"><svg class="logo"><use href="#i-logo"/></svg><h1>BASKETBALL <span>IQ TRAINER</span></h1><div class="lt" id="loadText" role="status">Halle wird aufgebaut …</div><div id="loadBar" role="progressbar" aria-label="Spiel lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill"></i></div></div>
 <div id="fx"></div><div id="ptsPop"></div>
 
 <div id="gameTop">
@@ -756,6 +756,7 @@
 <script src="config.js"></script>
 <script src="js/core.js"></script>
 <script src="js/neu.js"></script>
+<script src="js/boot.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/hoop.js"></script>
 <script src="js/rig.js"></script>
@@ -784,13 +785,14 @@ const gltf=import(root+'loaders/GLTFLoader.js');
 initClubHall(gltf);
 Promise.all([gltf,import(root+'utils/SkeletonUtils.js')])
   .then(([{GLTFLoader},{clone}])=>window.initGLB?.(GLTFLoader,clone))
-  .catch(e=>console.warn('GLB-Module nicht geladen',e));
+  .catch(e=>{console.warn('GLB-Module nicht geladen',e);window.bootDone?.('player');window.bootDone?.('hoop');});
 </script>
 <!-- Bildeffekte (Bloom, Tiefenunschärfe in der Wurfkamera); eigenes Modul, damit die Figuren auch ohne laden -->
 <script type="module">
 const J='https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/';
 Promise.all(['postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/BokehPass.js','shaders/GammaCorrectionShader.js'].map(f=>import(J+f)))
-  .then(m=>{if(window.initFX)window.initFX(Object.assign({},...m));}).catch(e=>console.warn('Bildeffekte nicht geladen',e));
+  .then(m=>{if(window.initFX)window.initFX(Object.assign({},...m));}).catch(e=>console.warn('Bildeffekte nicht geladen',e))
+  .finally(()=>window.bootDone?.('fx'));
 </script>
 </body>
 </html>

@@ -240,7 +240,8 @@ window.initFX=function(M){
 // Alle Shader vorab übersetzen, auch für Verstecktes und für Dinge außerhalb des Blickfelds (Tribüne hinter dem Korb,
 // die erst die Wurfkamera zeigt). Sonst hängt das erste Bild nach dem Schnitt. Läuft bei jedem Rundenstart, weil sich nach
 // perfCheck/perfAdapt (Schatten aus) die Shader ändern; ist schon alles übersetzt, kostet es kaum etwas.
-function warmGL(){const hid=[];try{scene.traverse(o=>{if(!o.visible){o.visible=true;hid.push(o);}});renderer.compile(scene,cam);}catch(e){}hid.forEach(o=>o.visible=false);}
+// Während des Ladebildschirms nicht: Dort übersetzt bootStep am Ende alles einmal, statt nach jedem Modell neu.
+function warmGL(){if(!BOOT.open&&!BOOT.warm)return;const hid=[];try{scene.traverse(o=>{if(!o.visible){o.visible=true;hid.push(o);}});renderer.compile(scene,cam);}catch(e){}hid.forEach(o=>o.visible=false);}
 function fxSize(){if(!FX.on)return;FX.C.setPixelRatio(renderer.getPixelRatio());FX.C.setSize(W,H);}
 // Comic-Schritt (dezent, die Entscheidung bleibt im Vordergrund): Linien aus der Tiefe (Laplace von 1/z: auf ebenen Flächen
 // null, an Kanten groß) und an starken Farbkanten, in einer dunklen Fassung der Farbe darunter statt Schwarz. Stärke und Breite
@@ -313,7 +314,12 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feed
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
 window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
-function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
+function frame(now){
+  if(!BOOT.open){
+    if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
+    openMenu();last=now;
+  }
+  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
 if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);
   // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.
@@ -329,7 +335,15 @@ if(!LITE&&!COMIC&&!NEU){
   finally{pm.dispose();frame.dispose();env.children.forEach(panel=>panel.material.dispose());}
 }
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
-$('loading').classList.add('hidden');$('menu').classList.remove('hidden');renderStrip();
+// Menü öffnen, sobald alles bereit ist (bootStep in js/boot.js). Erst danach den Offline-Cache füllen:
+// Beim ersten Besuch lädt er alle Töne und Ansagen und nähme sonst Figuren und Halle die Bandbreite weg.
+function openMenu(){
+  BOOT.open=true;
+  $('loading').classList.add('hidden');$('menu').classList.remove('hidden');renderStrip();
+  if(HALL_COMPARE||new URLSearchParams(location.search).get('kickout')==='vergleich')$('kickCompare').showModal();
+  else startFlow();
+  try{if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+}
 if(HALL_COMPARE){
   $('kickIntro').textContent='Vergleiche Arena und Vereinshalle am Entscheidungsstopp und beim Wurf.';
   $('kickBefore').firstElementChild.textContent='Arena spielen';
@@ -338,9 +352,8 @@ if(HALL_COMPARE){
   $('hallStatus').hidden=false;
   $('hallStatus').textContent='Vereinshalle lädt …';
 }
-if(HALL_COMPARE||new URLSearchParams(location.search).get('kickout')==='vergleich')$('kickCompare').showModal();
-else startFlow();
-try{if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+if(venue==='club'||HALL_COMPARE)BOOT.parts.push('hall');
+BOOT.start=performance.now();bootBar();
 requestAnimationFrame(frame);
 // Gespeicherte Hausaufgaben können auch über die Startseite ohne Team-Link gespielt werden.
 function retryPendingScores(){

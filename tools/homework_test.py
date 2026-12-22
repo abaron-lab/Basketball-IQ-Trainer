@@ -38,7 +38,7 @@ def test(browser, base):
     page.route("**/config.js", lambda r: r.fulfill(body="window.ONLINE_CONFIG={projectId:'test',apiKey:'k'}"))
     # Nur die Render-Schleife pausieren. Die Spiellogik läuft per update() unten.
     page.add_init_script("""const raf=window.requestAnimationFrame;
-        window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f);""")
+        window.requestAnimationFrame=f=>f.name==='frame'?(BOOT.open||openMenu(),0):raf(f);""")
 
     offline = False
 
