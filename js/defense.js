@@ -448,14 +448,11 @@ function defCheer(){
   hallReaction('def');
   sfx.crowd();
   players.forEach(p=>{
-    const roll=Math.random();
-    // Fangclip und Dribbling behalten. Laufende Helfer erst am Ziel jubeln lassen.
+    const roll=moodRoll(p,1);
+    // Fangclip und Dribbling behalten. Wer noch läuft, reagiert erst nach dem Auslaufen (react in js/flow.js).
     if(p===ball.owner)return;
-    if(p.team==='def'){
-      const remaining=p.path?p.path[p.path.length-1][0]-p.pt:0;
-      const cheer=()=>{if(p!==ball.owner&&G.phase==='outcome')act(p,'cheer',2.2,{dl:roll*.3});};
-      if(remaining>0)later(remaining,cheer);else cheer();
-    }else if(roll<.6)act(p,'sad',2.2);
+    if(p.team==='def')react(p,'cheer',2.2,{dl:roll*.3});
+    else if(roll<.6)react(p,'sad',2.2);
   });
 }
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);

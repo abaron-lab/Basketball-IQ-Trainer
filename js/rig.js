@@ -645,7 +645,7 @@ function poseGLB(p,dt){
     c.bow=lerp(c.bow||0,go,1-Math.exp(-dt*7));
     c.twist=lerp(c.twist||0,(carry||c.runs)&&!busy&&!watch?.16*clamp(s/4,0,1):0,1-Math.exp(-dt*7));
     if(c.bow>.005||c.twist>.005){r.root.updateMatrixWorld(true);
-      const side=new T3.Vector3(lx,0,-lz),tw=-c.twist*c.gait;
+      const side=new T3.Vector3(lx,0,-lz),tw=c.twist*c.gait;
       rotWorldN(r.B.spine001,_q1.setFromAxisAngle(side,c.bow*.45));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(side,c.bow*.3));
       rotWorldN(r.B.spine003,_q1.setFromAxisAngle(side,c.bow*.25));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,tw));
       rotWorldN(r.B.head,_q1.setFromAxisAngle(side,-c.bow*.75));rotWorldN(r.B.head,_q1.setFromAxisAngle(UPV,-tw));}
@@ -673,9 +673,9 @@ function poseGLB(p,dt){
   const loc=(sx,y,f)=>[p.x+lx*sx+fx*f,y,p.z+lz*sx+fz*f];
   const T=[null,null];let track=false,swinging=false;
   // Laufarm (neuer Look), von der Schulter aus: vorn Hand auf Brusthöhe vor der Schulter, hinten Hand an der Hüfte und
-  // Ellbogen hinter dem Rücken. Immer gegengleich zum Bein (c.gait), mit dem Tempo größer.
+  // Ellbogen hinter dem Rücken. Immer gegengleich zum Bein (c.gait: +1 = linkes Knie vorn, sd: +1 = linker Arm), mit dem Tempo größer.
   const armSwing=sd=>{const up=r.arms.find(q=>q.s===sd).up.getWorldPosition(_v1),k=GLB.s*r.root.scale.y;
-    const u=.5+.5*clamp(c.gait*sd*1.25,-1,1)*smooth(clamp(s/4,.35,1)),out=lerp(.08,.015,u)*sd*k,f=lerp(-.1,.31,u)*k;
+    const u=.5+.5*clamp(-c.gait*sd*1.25,-1,1)*smooth(clamp(s/4,.35,1)),out=lerp(.08,.015,u)*sd*k,f=lerp(-.1,.31,u)*k;
     return[up.x+lx*out+fx*f,up.y-lerp(.37,.21,u)*k,-up.z+lz*out+fz*f];};
   const wristReach=BALL_RADIUS+.038;
   const onBall=sd=>[ball.x+lx*sd*wristReach-fx*.03,ball.y-.02,ball.z+lz*sd*wristReach-fz*.03];
@@ -744,13 +744,15 @@ function poseGLB(p,dt){
   if(NEU&&c.lr){const [ox,oz,oa]=c.lr,q=wrapA(a-oa),cs=Math.cos(q),sn=Math.sin(q);
     for(const t of[c.at0,c.at1])if(t){const x=t[0]-ox,z=t[2]-oz;t[0]=p.x+x*cs-z*sn;t[2]=p.z+x*sn+z*cs;}}
   c.lr=[p.x,p.z,a];
+  // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter. Nach dem Clip gilt der Wert weiter, bis er
+  // ausgeblendet ist (c.aw): Sonst springt der Arm in einem Bild zurück in die letzte Clip-Pose.
+  const lower=c.lower=!NEU||ball.owner===p?0:A?.k==='shoot'?smooth(clamp((A.t-.5)/.14,0,1)):
+    A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):!cl&&c.aw>0?c.lower||0:0;
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
     // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
-    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.25,.98,c[tk][1]>1.25+jy?.6:.32),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
-    // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter.
-    const lower=NEU&&ball.owner!==p?A?.k==='shoot'?smooth(clamp((A.t-.5)/.14,0,1)):A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):0:0;
+    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?.46:.17),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>

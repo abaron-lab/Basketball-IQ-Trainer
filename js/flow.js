@@ -8,6 +8,8 @@
 const FLOW={acc:6.5,run:5.6,cut:3.1,lane:1.35};
 // Fester Wert 0–1 je Figur für Reaktionszeit, Tempo und Schrittphase
 const ownPace=(p,k=1)=>((p.num*.618+(p.team==='def'?.41:0)+players.indexOf(p)*.271)*k)%1;
+// Zufall für Reaktionen (wer jubelt, wer enttäuscht ist): hängt nur an Runde und Figur, damit „Nochmal ansehen“ gleich abläuft
+const moodRoll=(p,n)=>mulberry(((G.sc?.fseed??G.sc?.seed??0)^(players.indexOf(p)*7919+n))>>>0)();
 const pathDone=p=>!p.path||p.pt>=p.path[p.path.length-1][0]-.03; // Rundungsrest am Entscheidungsmoment zählt nicht
 
 // Nach dem Bau der Aufstellung: Wer im Entscheidungsmoment mitten im Lauf ist, bremst dafür nicht ab (Endpunkt und Zeit
@@ -31,6 +33,13 @@ function coast(p){
   if(p===ball.owner||p.path.length>1||p.spd<1)return;
   const d=Math.min(1.1,p.spd*.3),t=2*d/p.spd;
   setPath(p,[[0,p.x,p.z],[t,p.x+p.vx/p.spd*d,p.z+p.vz/p.spd*d]],true);p.path.coast=true;
+}
+
+// Jubel und Enttäuschung spielen auf der Stelle. Wer noch läuft, läuft erst weich aus (p.mood) und reagiert dann.
+const MOOD_SPD=.9;
+function react(p,k,d,o){
+  if(G.phase==='outcome'&&p!==shooter&&(p.spd>MOOD_SPD||!pathDone(p)))p.mood=[k,d,o];
+  else{p.mood=null;act(p,k,d,o);}
 }
 
 const FLOW_FREE_M=new Set(['stopDrive','driveB','pullB','delay','smother','pickPass']);
@@ -99,14 +108,16 @@ function clearOfAction(p,g,from){
 }
 // Setzt für alle ohne Auftrag die Wunschgeschwindigkeit (p.flow.vx/vz), movePlayers macht daraus die Schritte.
 function flowPlayers(){
-  if(G.phase!=='outcome'||!G.sc){for(const p of players)p.flow=null;return;}
+  if(G.phase!=='outcome'||!G.sc){for(const p of players)p.flow=p.mood=null;return;}
   const carrier=ball.owner||ball.pass?.receiver||ball.fl?.receiver||null,mode=flowMode(carrier);
   for(const p of players){
     if(!pathDone(p)){p.flow=null;continue;}
-    if(flowBusy(p,carrier)){
-      // Wartet auf seinen Einsatz: aus dem Lauf weich ausbremsen, danach stehen
-      const free=!p.act||/pass|catch/.test(p.act.k);
-      p.flow=free&&p!==shooter&&p.spd>.4?{x:p.flow?.x??p.vx,z:p.flow?.z??p.vz,tx:0,tz:0,acc:5,mode:null,at:G.t}:null;
+    // Wer inzwischen den Ball hat oder bekommt, reagiert nicht mehr
+    if(p.mood&&p===carrier)p.mood=null;
+    if(p.mood&&!p.act&&p.spd<=MOOD_SPD){act(p,...p.mood);p.mood=null;}
+    if(p.mood||flowBusy(p,carrier)){
+      // Wartet auf seinen Einsatz oder reagiert: aus dem Lauf weich ausbremsen, danach stehen
+      p.flow=p!==shooter&&p.spd>.4?{x:p.flow?.x??p.vx,z:p.flow?.z??p.vz,tx:0,tz:0,acc:5,mode:null,at:G.t}:null;
       continue;
     }
     if(p.flow?.acc)p.flow=null;

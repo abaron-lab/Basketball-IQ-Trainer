@@ -301,7 +301,9 @@ const driveArrowMaterial=new T3.MeshStandardMaterial({color:0x3b7bff,roughness:.
 const shotArrowMaterial=new T3.MeshStandardMaterial({color:0xf57c20,roughness:.36,metalness:.08});
 const hintArrowMaterial=new T3.MeshStandardMaterial({color:0x22c55e,roughness:.35,metalness:.08});
 // Neuer Look: etwas eigenes Leuchten, sonst sind die Pfeilkanten in der Arena schwarz
-if(NEU){[[defenseArrowMaterial,0x7a4fe0],[driveArrowMaterial,0x1d8791],[shotArrowMaterial,0xff6f14],[hintArrowMaterial,0x23a560]].forEach(([m,c])=>{m.color.setHex(c);m.emissive.setHex(c);m.emissiveIntensity=.3;});}
+if(NEU){[[defenseArrowMaterial,0x7a4fe0],[driveArrowMaterial,0x2457c5],[shotArrowMaterial,0xff6f14],[hintArrowMaterial,0x23a560]].forEach(([m,c])=>{m.color.setHex(c);m.emissive.setHex(c);m.emissiveIntensity=.3;});}
+// Neuer Look: heller Rand um die Laufpfeile, damit sie auf Parkett und Zone zu sehen sind
+const arrowHaloMaterial=new T3.MeshBasicMaterial({color:0xfbf7ef,toneMapped:false}),ARROW_HALO=.055;
 const defenseArrows=[];
 const ARROW_BEVEL=.022, ARROW_DEPTH=.055, ARROW_BASE=.005+ARROW_BEVEL;
 const ARROW_Y=ARROW_BASE+ARROW_DEPTH, ARROW_START=ringIn.geometry.parameters.outerRadius;
@@ -372,6 +374,16 @@ function addFloorArrow(origin,tip,heading,short,choice,material){
   mesh.position.y=ARROW_BASE;
   mesh.receiveShadow=true;
   mesh.userData.choice=choice;
+  if(NEU&&material!==defenseArrowMaterial){
+    const grow=(p,n,k)=>p.clone().addScaledVector(n,k),side=k=>shaft.map((p,j)=>grow(p,left[j].clone().sub(p).normalize(),k));
+    const w=ARROW_WIDTH/2+ARROW_HALO,back=direction.clone().multiplyScalar(-Math.sign(lead)*ARROW_HALO),L=side(w),Q=side(-w);
+    L[0].add(back);Q[0].add(back);
+    const foot=grow(base,tangent,-ARROW_HALO);
+    const halo=new T3.Mesh(new T3.ShapeGeometry(new T3.Shape([...L.slice(0,-1),grow(foot,normal,w),grow(foot,normal,.28+ARROW_HALO*1.6),
+      grow(tip,tangent,ARROW_HALO*1.7),grow(foot,normal,-.28-ARROW_HALO*1.6),grow(foot,normal,-w),...Q.slice(0,-1).reverse()])).rotateX(-Math.PI/2),arrowHaloMaterial);
+    halo.position.y=.016-ARROW_BASE;
+    mesh.add(halo);
+  }
   const shadow=makeArrowShadow(outline);
   scene.add(mesh,shadow);
   mesh.updateMatrixWorld();
@@ -790,13 +802,19 @@ function tagCost(r,obs,placed,ax,ay,near=.06){
   }
   return cost;
 }
+// Mitte der Beschriftung: am Rand ins Bild geschoben; liegt der Ball dahinter (Wurf in der Luft), rückt sie daneben.
+function hoopLabelX(c,l,ringY){
+  const fit=x=>clamp(x,6+l,W-6-l),x=fit(c),b=tagScr(ball.x,ball.y,ball.z);
+  if(!b||Math.abs(b.y-(ringY-44))>25||Math.abs(b.x-x)>l+12)return x;
+  return[fit(b.x-l-14),fit(b.x+l+14)].filter(v=>Math.abs(b.x-v)>l+10).sort((m,n)=>Math.abs(m-x)-Math.abs(n-x))[0]??x;
+}
 // Platz des Korb-Ziels (Ring und Beschriftung darüber, .tag.hoopT): Hier darf kein anderes Schild liegen, auch nicht „DU“.
 // Die Breite der Beschriftung ist geschätzt, damit „DU“ schon vor dem Einsetzen des Schilds richtig steht und nicht springt.
 function hoopRects(){
   const sc=G.sc,q=hoopDrive(sc)&&(!G.replay||sc.ans==='drive')&&tagScr(0,rimHeight(),0);
   if(!q)return[];
   const w=38+driveLabel(sc)[1].length*7.4,x=clamp(q.x,34,W-34);
-  return[{x:x-28,y:q.y-28,w:56,h:56},{x:clamp(x-w/2,6,W-6-w),y:q.y-57,w,h:26}];
+  return[{x:x-28,y:q.y-28,w:56,h:56},{x:hoopLabelX(x,w/2,q.y)-w/2,y:q.y-57,w,h:26}];
 }
 function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetHeight||36)-4,placed=[...(ME.on?[{x:ME.x,y:ME.y,w:ME.w,h:ME.h||30}]:[]),...hoopRects()];let bad=0;
   const obs=tagObstacles(),fitIn=r=>({x:clamp(r.x,6,W-6-r.w),y:clamp(r.y,56,bt-th),w:r.w,h:th});
@@ -926,7 +944,7 @@ function posBubbles(re){if(re||G.tagMini===undefined){bubbles.forEach(b=>{b.el.c
   layBubbles(G.tagMini).placed.forEach(({b,x,y,w,ax,ay,pin,tx,ty})=>{if(b.lx!==undefined&&Math.abs(b.lx-x)<2&&Math.abs(b.ly-y)<2)return;b.lx=x=Math.round(x);b.ly=y=Math.round(y);
     b.el.style.transform=`translate(${x}px,${y}px)`;b.el.style.setProperty('--ax',Math.round(clamp(ax-x,12,w-12))+'px');
     // Korb nah am Bildrand (z. B. „Backdoor-Cut“ im Hochformat): Beschriftung ins Bild schieben, der Ring bleibt am Korb
-    const lb=b.el.querySelector('.hlb');if(lb){const c=x+w/2,l=lb.offsetWidth/2;lb.style.setProperty('--dx',Math.round(clamp(c,6+l,W-6-l)-c)+'px');}
+    const lb=b.el.querySelector('.hlb');if(lb){const c=x+w/2,l=lb.offsetWidth/2;lb.style.setProperty('--dx',Math.round(hoopLabelX(c,l,y+TAG_TH/2)-c)+'px');}
     // Laufweg-Schilder neben der Pfeilspitze brauchen keine Spitze (gleiche Farbe wie der Pfeil)
     // Pass-Schild neben dem Kopf: Spitze aus, die Linie zeigt die Zuordnung.
     b.el.classList.toggle('loose',pin?!(ay>=y+TAG_TH+2&&ay<=y+TAG_TH+22&&ax>=x+10&&ax<=x+w-10):!b.center&&(ay<y+TAG_TH||ax<x+4||ax>x+w-4));

@@ -499,10 +499,10 @@ function score(after,legacy=!cordNet){
   // Der Werfer landet erst (Wurf/Korbleger zu Ende spielen), sonst fällt er aus der Luft direkt in den Jubel
   players.forEach(p=>{if(p.team==='off'){const A=p.act,rest=A&&/shoot|layup/.test(A.k)?Math.max(0,A.d-A.t)*(A.k==='shoot'?SHOT_K:1):0;
       const special=p===shooter?gesture:null;
-      const celebrate=dl=>act(p,'cheer',2.2,{dl,gesture:special});
+      const celebrate=dl=>react(p,'cheer',2.2,{dl,gesture:special});
       if(rest>0)later(rest,()=>{if(p.act===A||!p.act)celebrate(.05);});
-      else celebrate(p===shooter?.15:.25+Math.random()*.4);}
-    else if(Math.random()<.7)act(p,'sad',2.4);});
+      else celebrate(p===shooter?.15:.25+moodRoll(p,2)*.4);}
+    else if(moodRoll(p,3)<.7)react(p,'sad',2.4);});
   if(legacy)fly({x:0,y:rimHeight()-.75,z:0},.2,0,()=>fly({x:rand(-.4,.4),y:.13,z:-.7},.35,.1,after));
 }
 // Erst nach der Wertung den Abschluss bestimmen, ohne den Zufallsgenerator
@@ -804,7 +804,8 @@ function miniMarkers(quiz){
   }
   return markers;
 }
-const MINI=NEU?{wood:'#e59a66',area:'rgba(150,60,20,.14)',own:'#ffc928',pick:'#2f6fd0',best:'#1f9a5c',spot:'#ff6f14'}:{wood:'#d29b5f',area:'rgba(150,80,25,.18)',own:'#ffd23d',pick:'#6ea8ff',best:'#16c060',spot:'#ff8a5a'};
+// halo: heller Rand unter den Pfeilen, sonst verschwinden sie im neuen Look auf der petrolfarbenen Zone
+const MINI=NEU?{halo:'#fbf7ef',wood:'#e59a66',area:'rgba(150,60,20,.14)',own:'#ffc928',pick:'#2f6fd0',best:'#1f9a5c',spot:'#ff6f14'}:{wood:'#d29b5f',area:'rgba(150,80,25,.18)',own:'#ffd23d',pick:'#6ea8ff',best:'#16c060',spot:'#ff8a5a'};
 function drawMini(choice,o){o=o||{};
   {const m=$('mini'),far=miniFar(),ww=far?368:640,hh=far?480:Math.round(34+miniDepth()*MINI_ZR);if(m.width!==ww)m.width=ww;if(m.height!==hh)m.height=hh;m.parentNode.style.setProperty('--ar',ww+'/'+hh);}
   const m=$('mini'),c=m.getContext('2d'),w=m.width,h=m.height,{S,zr,sx,sz,far}=miniMap();
@@ -822,15 +823,17 @@ function drawMini(choice,o){o=o||{};
   c.strokeStyle='#222';c.lineWidth=5;c.beginPath();c.moveTo(sx(-.9),sz(.375));c.lineTo(sx(.9),sz(.375));c.stroke();
   const snap=G.snap,me=snap.find(p=>p.role==='H');
   const off=!!G.sc.outcome&&!G.sc.def&&!G.sc.onBall;
-  const arrow=(a,col,dash)=>{if(a==='shot'&&off&&G.sc.shotDir!=='stay'&&!G.sc.shotTo){const bo=snap.find(p=>p.ball)||me,an=Math.atan2(sz(bo.z)-sz(me.z),sx(bo.x)-sx(me.x))+(G.sc.shotDir==='away'?Math.PI:0);
-      c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6;c.setLineDash(dash?[12,9]:[]);const x0=sx(me.x),y0=sz(me.z),ex=x0+Math.cos(an)*46,ey=y0+Math.sin(an)*46;
+  const arrow=(a,col,dash)=>{if(MINI.halo)drawArrow(a,MINI.halo,false,5);drawArrow(a,col,dash,0);};
+  const drawArrow=(a,col,dash,wide)=>{const head=()=>{c.closePath();c.fill();if(wide){c.lineWidth=wide;c.lineJoin='round';c.stroke();}};
+    if(a==='shot'&&off&&G.sc.shotDir!=='stay'&&!G.sc.shotTo){const bo=snap.find(p=>p.ball)||me,an=Math.atan2(sz(bo.z)-sz(me.z),sx(bo.x)-sx(me.x))+(G.sc.shotDir==='away'?Math.PI:0);
+      c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6+wide;c.setLineDash(dash?[12,9]:[]);const x0=sx(me.x),y0=sz(me.z),ex=x0+Math.cos(an)*46,ey=y0+Math.sin(an)*46;
       c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);
-      c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);c.fill();return;}
-    if(a==='throw'||(a==='shot'&&!G.sc.shotTo)){c.strokeStyle=col;c.lineWidth=5;c.setLineDash(dash?[10,8]:[]);c.beginPath();c.arc(sx(me.x),sz(me.z),28,0,7);c.stroke();c.setLineDash([]);return;}
+      c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);head();return;}
+    if(a==='throw'||(a==='shot'&&!G.sc.shotTo)){c.strokeStyle=col;c.lineWidth=5+wide;c.setLineDash(dash?[10,8]:[]);c.beginPath();c.arc(sx(me.x),sz(me.z),28,0,7);c.stroke();c.setLineDash([]);return;}
     let tg=a==='drive'?(G.sc.driveTo||{x:0,z:-.8}):a==='shot'?G.sc.shotTo:a.startsWith('spot:')?G.sc.spots.find(p=>'spot:'+p.id===a):snap.find(p=>p.role===a.slice(5));if(!tg)return;
     const x0=sx(me.x),y0=sz(me.z),x1=sx(tg.x),y1=sz(tg.z),an=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0)-24,ex=x0+Math.cos(an)*L,ey=y0+Math.sin(an)*L;
-    c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6;c.setLineDash(dash?[12,9]:[]);c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);
-    c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);c.fill();};
+    c.strokeStyle=col;c.fillStyle=col;c.lineWidth=6+wide;c.setLineDash(dash?[12,9]:[]);c.beginPath();c.moveTo(x0+Math.cos(an)*20,y0+Math.sin(an)*20);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);
+    c.beginPath();c.moveTo(ex+Math.cos(an)*14,ey+Math.sin(an)*14);c.lineTo(ex+Math.cos(an+2.4)*14,ey+Math.sin(an+2.4)*14);c.lineTo(ex+Math.cos(an-2.4)*14,ey+Math.sin(an-2.4)*14);head();};
   if(!o.quiz){if(choice&&choice!==G.sc.ans)arrow(choice,MINI.pick,true);
     arrow(G.sc.ans,MINI.best,false);}
   const markers=miniMarkers(o.quiz);

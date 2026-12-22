@@ -17,6 +17,8 @@ html.neu .tag{border-color:var(--n-cream);background:#7a4fe0;box-shadow:inset 0 
 html.neu .tag:active{background:#6238c4}
 html.neu .tag .no{background:var(--n-cream);color:#4a2aa8;box-shadow:none}
 html.neu .tag.routeDrive,html.neu .tag.hoopT .hlb{background:var(--n-petrol);border-color:var(--n-cream);box-shadow:none}
+/* wie der Laufpfeil (driveArrowMaterial in js/ui.js): Petrol wäre auf der Zone nicht zu sehen */
+html.neu .tag.routeDrive{background:#2457c5}
 html.neu .tag.routeShot{background:var(--n-orange);box-shadow:inset 0 -3px 0 var(--n-orange2)}
 html.neu .tag.hoopT{background:none;box-shadow:none}
 html.neu .tag.hoopT .hring{border-color:var(--n-cream);background:rgba(29,135,145,.16);box-shadow:0 0 0 3px var(--n-petrol)}
