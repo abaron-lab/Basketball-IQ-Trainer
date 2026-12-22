@@ -5,6 +5,10 @@ Mit --gpu (oder GPU=1): echte Grafikkarte (Mac: Metal, sonst ANGLE-Standard) im 
 Die Bildschirmfotos können sich dann in Kleinigkeiten unterscheiden; für Leistungsmessungen gilt weiter CLAUDE.md (echtes Fenster).
 """
 import os, sys
+import socketserver
+# Der Testserver nimmt sonst nur 5 wartende Verbindungen an und weist einzelne Skripte ab (ERR_CONNECTION_RESET)
+socketserver.TCPServer.request_queue_size = 128
+
 GPU = '--gpu' in sys.argv or os.environ.get('GPU') == '1'
 if '--gpu' in sys.argv: sys.argv.remove('--gpu')  # vor argparse bzw. sys.argv[1] entfernen
 

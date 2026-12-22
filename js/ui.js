@@ -212,7 +212,7 @@ async function renderTeam(){
     String(e.lz||'').split(',').forEach(t=>{const m=/^(\w+):(\d+)\/(\d+)$/.exec(t);if(m&&LZ[m[1]]){const a=o.lz[m[1]]||(o.lz[m[1]]=[0,0]);a[0]+=+m[2];a[1]+=+m[3];}});});
   const rows=Object.values(by).map(o=>{const a=tmSel==='all'?[o.ok,o.n]:(o.lz[tmSel]||[0,0]);return{o,a,q:a[1]?a[0]/a[1]:-1};}).sort((x,y)=>y.q-x.q||y.a[1]-x.a[1]);
   const el=$('tmList');el.innerHTML='';if(!rows.length){el.innerHTML='<div class="lb-st">Noch keine Einträge.</div>';return;}
-  rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#ff8a80';
+  rows.forEach(({o,a,q})=>{const d=document.createElement('div');d.className='kid'+(a[1]?'':' none');const pc=Math.round(Math.max(0,q)*100),col=q>=.8?'#2ecc71':q>=.5?'#ffc83d':'#9fc3ff';
     d.innerHTML=`<span></span><small>${a[1]?pc+' % · '+a[0]+'/'+a[1]:'noch nicht geübt'}</small><i><em style="width:${pc}%;background:${col}"></em></i>`;d.querySelector('span').textContent=o.name+' ('+o.games+' Spiele)';el.appendChild(d);});}
 $('coachBtn').onclick=()=>{tmData=null;loadCoachTeam();renderThemes();$('infoPane').innerHTML=INFO_HTML;$('coach').classList.remove('hidden');coachTab('home');};
 $('coachClose').onclick=$('coachX').onclick=()=>$('coach').classList.add('hidden');
@@ -222,21 +222,21 @@ document.querySelectorAll('#coachTabs .lvb').forEach(b=>b.onclick=()=>coachTab(b
 const CARD={r:null,on:false};
 function cardInit(){if(CARD.r)return true;if(CARD.fail)return false;
   try{const c=document.createElement('canvas'),r=new T3.WebGLRenderer({canvas:c,antialias:true,alpha:true});
-    r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.outputEncoding=T3.sRGBEncoding;r.toneMapping=T3.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+    r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.outputEncoding=T3.sRGBEncoding;r.toneMapping=NEU?T3.NoToneMapping:T3.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
     const sc=new T3.Scene();sc.add(new T3.HemisphereLight(0xe6eeff,0x4a3520,.95));
-    const k=new T3.DirectionalLight(0xfff2dd,1.5);k.position.set(1.6,3,3.2);sc.add(k);const rl=new T3.DirectionalLight(0x9cc0ff,1.3);rl.position.set(-2.2,2.2,-2.6);sc.add(rl);
+    const k=new T3.DirectionalLight(0xfff2dd,1.5);k.position.set(1.6,3,3.2);sc.add(k);const rl=new T3.DirectionalLight(0x9cc0ff,1.3);rl.position.set(-2.2,2.2,-2.6);sc.add(rl);if(NEU){k.color.setHex(0xffffff);k.intensity=1;k.position.set(-2.4,2.6,2.2);rl.visible=false;}
     const cm=new T3.PerspectiveCamera(24,1,.1,30),b=new T3.Mesh(ballMesh.geometry,ballMesh.material);
     Object.assign(CARD,{r,scene:sc,cam:cm,ball:b});return true;}catch(e){CARD.fail=true;return false;}}
 function cardRig(){if(!cardInit())return;if(CARD.rig){CARD.scene.remove(CARD.rig.root);CARD.rig.skeleton?.dispose();}const rg=(GLB.ok?makeGLBRig:makeRig)('home',PROFILE.num,myLook());CARD.rig=rg;CARD.scene.add(rg.root);
   // ball.glb ist eine Einheitskugel und wird über scale auf BALL_RADIUS gebracht; Geometrie, Material und Größe jedes Mal übernehmen
   CARD.ball.geometry=ballMesh.geometry;CARD.ball.material=ballMesh.material;CARD.ball.scale.copy(ballMesh.scale);
-  CARD.ball.position.set(0,rg.glb?1.03:1.19,rg.glb?.30:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
+  CARD.ball.position.set(0,rg.glb?1.03*NEU_BIG:1.19,rg.glb?.30*NEU_BIG:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
   rg.torso.rotation.x=.03;rg.hips.position.y=.94;
   for(let i=0;i<2;i++){const sg=i?1:-1;rg.sh[i].rotation.x=-.2;rg.sh[i].rotation.z=-sg*.3;rg.el[i].rotation.x=-1.35;rg.hip[i].rotation.z=sg*.07;rg.hip[i].rotation.x=-.05;rg.kn[i].rotation.x=.1;}
   CARD.ball.position.set(0,1.19,.34);rg.root.add(CARD.ball);}
 function cardMount(host){CARD.host=host;if(!cardInit()){host.innerHTML='';return;}host.appendChild(CARD.r.domElement);cardSize();}
 function cardSize(){const h=CARD.host;if(!h||!CARD.r)return;const w=Math.max(60,h.clientWidth),hh=Math.max(80,h.clientHeight);CARD.r.setSize(w,hh,false);
-  const c=CARD.cam,t=Math.tan(c.fov*Math.PI/360);c.aspect=w/hh;const glb=CARD.rig?.glb,d=Math.max((glb?.91:1.12)/t,(glb?.53:.62)/(t*c.aspect)),y=glb?.82:1.0;c.position.set(0,y+.02,d);c.lookAt(0,y,0);c.updateProjectionMatrix();}
+  const c=CARD.cam,t=Math.tan(c.fov*Math.PI/360);c.aspect=w/hh;const glb=CARD.rig?.glb,B=glb?NEU_BIG:1,d=Math.max((glb?(NEU?.97:.91)*B:1.12)/t,(glb?.53*B:.62)/(t*c.aspect)),y=glb?(NEU?.87:.82)*B:1.0;c.position.set(0,y+.02,d);c.lookAt(0,y,0);c.updateProjectionMatrix();}
 function cardFrame(){if(!CARD.on||!CARD.r||!CARD.rig)return;const rg=CARD.rig,ry=Math.sin(clock*.8)*.6;rg.root.rotation.y=ry;
   if(rg.glb){rg.A.idle.time=clock%rg.A.idle.getClip().duration;rg.mx.update(0);rg.root.updateMatrixWorld(true);const b=CARD.ball.getWorldPosition(new T3.Vector3());
     for(const ar of rg.arms){const lat=new T3.Vector3(Math.cos(ry),0,-Math.sin(ry)).multiplyScalar(ar.s);ik2(ar,b.clone().addScaledVector(lat,.16),b.clone().addScaledVector(lat,.7).add(new T3.Vector3(0,-.6,0)),1);}}
@@ -254,6 +254,7 @@ function renderCard(){const P=PROFILE,R=ratings(),L=lvlOf(P.xp),tier=TIERS[L.i];
   const ng=nextGoal(),pct=P.rounds?Math.round(P.correct/P.rounds*100):0;
   $('pcSide').innerHTML=`<div class="psb"><small>Level</small><b>${L.name}</b><i class="pxp"><em style="width:${Math.round(L.f*100)}%"></em></i><span>${L.b?`noch ${L.b-P.xp} XP bis ${LEVELS[L.i+1][1]}`:`${P.xp} XP`}</span></div>`
     +(ng?`<button class="psb psg" id="pcsGoal">${medal(ng.b,false)}<div><small>Nächstes Abzeichen</small><b>${ng.b.n}</b><span><em class="pd">${ng.b.d} </em>${ng.pr?`${ng.pr.c} von ${ng.pr.g}`:''}</span>${bpBar(ng.pr)}</div></button>`:'')
+    +`<div class="psv">${R.it.map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>`
     +`<div class="psn"><div><b>${P.games}</b><span>Spiele</span></div><div><b>${pct} %</b><span>richtig</span></div><div><b>${got.length}/${BADGES.length}</b><span>Abzeichen</span></div></div>`;
   if(ng)$('pcsGoal').onclick=()=>{pcTab('badges');const c=$('bGrid').querySelector(`.bcell[data-i="${BADGES.indexOf(ng.b)}"]`);if(c)c.click();};
   $('bGrid').innerHTML=BADGES.map((b,i)=>{const on=!!P.badges[b.id];return`<button class="bcell${on?' on':''}" data-i="${i}">${medal(b,on)}<span>${b.n}</span>${on?'':bpBar(bProg(b))}</button>`;}).join('');
@@ -300,6 +301,10 @@ const defenseArrowMaterial=new T3.MeshStandardMaterial({color:0x6953c4,roughness
 const driveArrowMaterial=new T3.MeshStandardMaterial({color:0x3b7bff,roughness:.36,metalness:.08});
 const shotArrowMaterial=new T3.MeshStandardMaterial({color:0xf57c20,roughness:.36,metalness:.08});
 const hintArrowMaterial=new T3.MeshStandardMaterial({color:0x22c55e,roughness:.35,metalness:.08});
+// Neuer Look: etwas eigenes Leuchten, sonst sind die Pfeilkanten in der Arena schwarz
+if(NEU){[[defenseArrowMaterial,0x7a4fe0],[driveArrowMaterial,0x2457c5],[shotArrowMaterial,0xff6f14],[hintArrowMaterial,0x23a560]].forEach(([m,c])=>{m.color.setHex(c);m.emissive.setHex(c);m.emissiveIntensity=.3;});}
+// Neuer Look: heller Rand um die Laufpfeile, damit sie auf Parkett und Zone zu sehen sind
+const arrowHaloMaterial=new T3.MeshBasicMaterial({color:0xfbf7ef,toneMapped:false}),ARROW_HALO=.055;
 const defenseArrows=[];
 const ARROW_BEVEL=.022, ARROW_DEPTH=.055, ARROW_BASE=.005+ARROW_BEVEL;
 const ARROW_Y=ARROW_BASE+ARROW_DEPTH, ARROW_START=ringIn.geometry.parameters.outerRadius;
@@ -370,6 +375,16 @@ function addFloorArrow(origin,tip,heading,short,choice,material){
   mesh.position.y=ARROW_BASE;
   mesh.receiveShadow=true;
   mesh.userData.choice=choice;
+  if(NEU&&material!==defenseArrowMaterial){
+    const grow=(p,n,k)=>p.clone().addScaledVector(n,k),side=k=>shaft.map((p,j)=>grow(p,left[j].clone().sub(p).normalize(),k));
+    const w=ARROW_WIDTH/2+ARROW_HALO,back=direction.clone().multiplyScalar(-Math.sign(lead)*ARROW_HALO),L=side(w),Q=side(-w);
+    L[0].add(back);Q[0].add(back);
+    const foot=grow(base,tangent,-ARROW_HALO);
+    const halo=new T3.Mesh(new T3.ShapeGeometry(new T3.Shape([...L.slice(0,-1),grow(foot,normal,w),grow(foot,normal,.28+ARROW_HALO*1.6),
+      grow(tip,tangent,ARROW_HALO*1.7),grow(foot,normal,-.28-ARROW_HALO*1.6),grow(foot,normal,-w),...Q.slice(0,-1).reverse()])).rotateX(-Math.PI/2),arrowHaloMaterial);
+    halo.position.y=.016-ARROW_BASE;
+    mesh.add(halo);
+  }
   const shadow=makeArrowShadow(outline);
   scene.add(mesh,shadow);
   mesh.updateMatrixWorld();
@@ -788,13 +803,19 @@ function tagCost(r,obs,placed,ax,ay,near=.06){
   }
   return cost;
 }
+// Mitte der Beschriftung: am Rand ins Bild geschoben; liegt der Ball dahinter (Wurf in der Luft), rückt sie daneben.
+function hoopLabelX(c,l,ringY){
+  const fit=x=>clamp(x,6+l,W-6-l),x=fit(c),b=tagScr(ball.x,ball.y,ball.z);
+  if(!b||Math.abs(b.y-(ringY-44))>25||Math.abs(b.x-x)>l+12)return x;
+  return[fit(b.x-l-14),fit(b.x+l+14)].filter(v=>Math.abs(b.x-v)>l+10).sort((m,n)=>Math.abs(m-x)-Math.abs(n-x))[0]??x;
+}
 // Platz des Korb-Ziels (Ring und Beschriftung darüber, .tag.hoopT): Hier darf kein anderes Schild liegen, auch nicht „DU“.
 // Die Breite der Beschriftung ist geschätzt, damit „DU“ schon vor dem Einsetzen des Schilds richtig steht und nicht springt.
 function hoopRects(){
   const sc=G.sc,q=hoopDrive(sc)&&(!G.replay||sc.ans==='drive')&&tagScr(0,rimHeight(),0);
   if(!q)return[];
   const w=38+driveLabel(sc)[1].length*7.4,x=clamp(q.x,34,W-34);
-  return[{x:x-28,y:q.y-28,w:56,h:56},{x:clamp(x-w/2,6,W-6-w),y:q.y-57,w,h:26}];
+  return[{x:x-28,y:q.y-28,w:56,h:56},{x:hoopLabelX(x,w/2,q.y)-w/2,y:q.y-57,w,h:26}];
 }
 function layBubbles(mini){const th=TAG_TH,gap=TAG_GAP,bt=VH-($('bottom').offsetHeight||36)-4,placed=[...(ME.on?[{x:ME.x,y:ME.y,w:ME.w,h:ME.h||30}]:[]),...hoopRects()];let bad=0;
   const obs=tagObstacles(),fitIn=r=>({x:clamp(r.x,6,W-6-r.w),y:clamp(r.y,56,bt-th),w:r.w,h:th});
@@ -924,7 +945,7 @@ function posBubbles(re){if(re||G.tagMini===undefined){bubbles.forEach(b=>{b.el.c
   layBubbles(G.tagMini).placed.forEach(({b,x,y,w,ax,ay,pin,tx,ty})=>{if(b.lx!==undefined&&Math.abs(b.lx-x)<2&&Math.abs(b.ly-y)<2)return;b.lx=x=Math.round(x);b.ly=y=Math.round(y);
     b.el.style.transform=`translate(${x}px,${y}px)`;b.el.style.setProperty('--ax',Math.round(clamp(ax-x,12,w-12))+'px');
     // Korb nah am Bildrand (z. B. „Backdoor-Cut“ im Hochformat): Beschriftung ins Bild schieben, der Ring bleibt am Korb
-    const lb=b.el.querySelector('.hlb');if(lb){const c=x+w/2,l=lb.offsetWidth/2;lb.style.setProperty('--dx',Math.round(clamp(c,6+l,W-6-l)-c)+'px');}
+    const lb=b.el.querySelector('.hlb');if(lb){const c=x+w/2,l=lb.offsetWidth/2;lb.style.setProperty('--dx',Math.round(hoopLabelX(c,l,y+TAG_TH/2)-c)+'px');}
     // Laufweg-Schilder neben der Pfeilspitze brauchen keine Spitze (gleiche Farbe wie der Pfeil)
     // Pass-Schild neben dem Kopf: Spitze aus, die Linie zeigt die Zuordnung.
     b.el.classList.toggle('loose',pin?!(ay>=y+TAG_TH+2&&ay<=y+TAG_TH+22&&ax>=x+10&&ax<=x+w-10):!b.center&&(ay<y+TAG_TH||ax<x+4||ax>x+w-4));
@@ -1272,7 +1293,9 @@ function startFlow(){if(accLanding()){accLabel();return;}accStart();
   maybeWelcome();}
 
 // ================= Demo im Menü =================
-function demo(){let ps=playsOf(G.pos);if(!ps.length)ps=playsOf('pg');const p=pick(ps);const v=pick(PLAYS[p].vars(G.mode,1));G.sc=buildScenario((Math.random()*1e9)|0,p,v);G.t=0;computeFit();camDir=startDir();updCam(0,true);}
+function demo(){let ps=playsOf(G.pos);if(!ps.length)ps=playsOf('pg');const p=pick(ps);const v=pick(PLAYS[p].vars(G.mode,1));G.sc=buildScenario((Math.random()*1e9)|0,p,v);G.t=0;
+  players.forEach(p=>{if(p.path)p.path.rollOut=false;}); // im Menü geht es nach dem Anlauf nicht weiter: normal abbremsen
+  computeFit();camDir=startDir();updCam(0,true);}
 function startDir(){const sc=G.sc;if(sc.camFix)return{x:sc.camFix.dx,z:sc.camFix.dz};const d0=Math.hypot(Hd.x,Hd.z);return d0<3.5?{x:sc.dir.x,z:sc.dir.z}:{x:-Hd.x/d0,z:-Hd.z/d0};}
 
 

@@ -21,18 +21,22 @@ function feedBall(sc){
 // beim eigenen Spieler an. Der springt kurz vorher hoch (Block-Bewegung, Arme oben) und holt den Ball aus der Luft.
 function missBall(sc){const f=sc.feed;
   if(!f.st){f.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);return;}
-  if(f.st===1&&G.t>=f.t0+.24){f.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z),[x,z]=evalPath(Hd.path,f.t1,Hd.lin);
+  if(f.st===1&&G.t>=f.t0+.24*SHOT_K){f.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z),[x,z]=evalPath(Hd.path,f.t1,Hd.lin);
     const legacy=!cordNet;
     fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}
       fly({x,y:2.05,z},Math.max(.3,f.t1-G.t),.8,()=>{ball.owner=Hd;ball.hold=true;sfx.catch(Hd);},{receiver:Hd});},{shot:true});}
   if(f.st===2&&G.t>=f.t1-.3){sc.fed=true;Hd.armsUp=1;act(Hd,'block',.62);}}
 // Wurf im Anlauf (shotUp, Ausblocken): Der Ballführer wirft bei t0, im Entscheidungsmoment ist der Ball in der Luft.
 // Am Ring setzt der Flug sc.rimDone und ruft sc.reb auf, das defRun nach der Entscheidung setzt (wer holt den Rebound).
-function shotUp(sc){const u=sc.shotUp;if(u.st===2||G.t<u.t0)return;
-  if(!u.st){u.st=1;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
-  if(G.t>=u.t0+.24){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
+// Bei langem Anlauf wirft er etwas später als t0, damit der Ball den Ring erst kurz nach dem Stopp erreicht und nicht dort wartet.
+function shotUp(sc){const u=sc.shotUp;if(u.st===2)return;
+  if(!u.st&&G.t<Math.max(u.t0,sc.T+.1-.24*SHOT_K-.75-Math.hypot(ball.owner?.x||0,ball.owner?.z||0)*.04))return;
+  if(!u.st){u.st=1;u.at=G.t;const S=ball.owner;S.armsUp=1.3;ball.hold=true;act(S,'shoot',1.0);const D=u.by&&role(u.by);if(D){D.armsUp=1.4;act(D,'block',.7);}return;}
+  if(G.t>=u.at+.24*SHOT_K){u.st=2;const S=ball.owner,d=Math.hypot(S.x,S.z);
     const legacy=!cordNet;
-    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;if(sc.reb)sc.reb();},{shot:true});}}
+    fly({x:0,y:rimHeight(),z:-.225},.75+d*.04,1.1+d*.13,()=>{if(legacy){sfx.rim();rimHit();}sc.rimDone=true;
+      // Holt noch keiner den Rebound, springt der Ball vom Ring hoch und bleibt nicht in der Luft stehen
+      if(sc.reb)sc.reb();else ball.free={vx:-S.x/d*1.1,vy:4,vz:.25};},{shot:true});}}
 // Die Geschwindigkeit fällt mit einer S-Kurve auf null. Die Fläche bleibt eine halbe TAPE_STOP.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
@@ -208,6 +212,10 @@ window.initFX=function(M){
       fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}'});
     C.addPass({enabled:true,needsSwap:true,clear:false,renderToScreen:false,setSize:(w,h)=>srt.setSize(w,h),dispose(){},
       render(r,wb){r.setRenderTarget(srt);r.render(scene,cam);cp.render(r,wb,srt);}});
+    if(NEU){
+      const np=new M.ShaderPass(NEU_FX);C.addPass(np);Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
+      const gl=renderer.getContext();renderer.setRenderTarget(srt);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
+      if(!ok)throw new Error('Framebuffer');C.render(0);warmGL();return;}
     if(COMIC){
       // Ein einziger Vollbild-Schritt statt Bloom + Tiefenunschärfe + Gamma: Linien, Rasterpunkte, Druckversatz
       const cm=new M.ShaderPass(COMIC_FX);cm.uniforms.tDepth.value=srt.depthTexture;C.addPass(cm);
@@ -263,10 +271,12 @@ const _fp=new T3.Vector3();
 let shadowClock=-1;
 function draw(rdt){
   if(SPORT&&G.phase==='decide')updRing();
+  if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){
     shadowClock=gclock;sun.shadow.needsUpdate=true;
   }
   if(!FX.on){renderer.render(scene,cam);return;}
+  if(NEU){const pr=renderer.getPixelRatio();FX.comic.uniforms.res.value.set(W*pr,H*pr);FX.C.render(rdt);return;}
   if(FX.comic){const u=FX.comic.uniforms,pr=renderer.getPixelRatio();u.res.value.set(W*pr,H*pr);u.dpr.value=pr;u.ppm.value=cam.projectionMatrix.elements[5]*H*pr*.5;u.near.value=cam.near;u.far.value=cam.far;FX.C.render(rdt);return;}
   // Tiefenunschärfe: nur in der Wurfkamera einblenden; Fokus auf dem Werfer, solange der Ball in der Hand ist, dann auf dem Ball
   const cine=!!camMode&&(G.phase==='outcome'||G.phase==='feedback');FX.dof=lerp(FX.dof,cine?1:0,1-Math.exp(-(rdt||.016)*(cine?5:12)));
@@ -304,7 +314,7 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feed
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
 window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
-if(!LITE&&!COMIC){
+if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);
   // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.
   const env=new T3.Scene();

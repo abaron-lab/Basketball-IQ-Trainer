@@ -159,6 +159,7 @@ function buildScenario(seed,play,variant){
   // Kürzere Zeiten (Mittel, Profi) machen manche weichen Wege zu schnell: Jeder Abschnitt bremst dort bis zum Stand ab (Spitze ca. 1,5-mal
   // das Mittel). Solche Wege laufen linear weiter (nur an Start, Ziel und Wendungen kurze Rampen, Spitze ca. 1,2-mal das Mittel).
   players.forEach(p=>{if(p.path&&!p.lin&&pathVmax(p.path,false)>RUN_MAX)p.lin=true;});
+  looseApproach(info,T);
   const original=oldKickPresentation();
   if(original&&!comparisonFloor)comparisonFloor=courtTexture();
   floorMaterial.map=original?comparisonFloor:trainingFloor;

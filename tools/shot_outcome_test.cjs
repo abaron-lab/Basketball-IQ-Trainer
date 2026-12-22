@@ -10,7 +10,7 @@ const state=read('js/state.js');
 vm.runInContext(read('js/rig.js').match(/const BALL_RADIUS=[^;]+;/)[0],context);
 vm.runInContext(state.match(/const BALLF=[^;]+;/)[0],context);
 vm.runInContext(`
-const T3=THREE,ball={},G={phase:'outcome',slowT:0};
+const T3=THREE,ball={},players=[],G={phase:'outcome',slowT:0};
 const rimG=new T3.Group(),sfx={rim(){},bounce(){}},FX={on:true},LITE=false;
 let height, scores, calls, verdict,cordNet;
 function rimHeight(){return height;}
@@ -80,3 +80,11 @@ assert.ok(!ball.free.inNet&&pressure>0);
 assert.ok(cordNet.p.some((v,i)=>v.distanceTo(cordNet.rest[i])>.005));
 console.log(count+' Würfe mit gezählten score- und end-Aufrufen');
 `,context);
+// Freier Ball prallt an Beinen ab und bleibt außerhalb der Figur
+vm.runInContext(`
+players.push({x:0,z:-3,jy:0});Object.assign(ball,{x:0,y:.3,z:-3.25});
+const bf={vx:0,vy:0,vz:3};bodyBounce(bf);
+assert(bf.vz<0&&Math.hypot(ball.x,ball.z+3)>=BALL_RADIUS+.169);
+ball.y=1.6;ball.z=-3.1;bf.vz=3;bodyBounce(bf);assert.equal(bf.vz,3);
+`,context);
+console.log('Abprallen an Figuren geprüft');

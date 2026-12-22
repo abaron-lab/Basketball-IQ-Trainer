@@ -285,7 +285,7 @@ function buildDBox(v,T,L,M5){
   const m0=post?pt(-s*rand(1.9,2.2),rand(-1.3,-.9)):top?pt(-s*rand(2.2,2.7),rand(-7.9,-7.4)):pt(-s*rand(5.2,5.6),rand(-5.0,-4.4));
   const[u0,u1]=unitV(-m0.x,-m0.z),[b0,b1]=unitV(b.x-m0.x,b.z-m0.z),tS=T*.58; // tS: Abwurf
   const mE=post?pt(m0.x+u0*.25+s*.25,m0.z+u1*.25):pt(m0.x+u0*(top?1.6:1.4),m0.z+u1*(top?1.6:1.4)); // läuft nach dem Wurf zum Korb
-  setPath(Mp,[[0,m0.x,m0.z-1.0],[T*.45,m0.x,m0.z],[tS,m0.x,m0.z],[T,mE.x,mE.z]]);
+  setPath(Mp,[[0,m0.x,m0.z-1.0],[T*.45,m0.x,m0.z],[Math.max(tS,Math.min(tS+.25,T-.85)),m0.x,m0.z],[T,mE.x,mE.z]]);
   const h0=post?pt(m0.x+b0*1.2+u0*.1,m0.z+b1*1.2+u1*.1):top?pt(-s*rand(.7,1.0),rand(-3.8,-3.4)):pt(-s*rand(1.2,1.5),rand(-3.1,-2.7)); // post: seitlich vor ihm zum Ball hin; top: Helfer in der Zone
   setPath(H,[[0,h0.x,h0.z-.8],[T*.5,h0.x,h0.z]]);
   others(post?(M5===5?[['W',s<0?2:3,8,-s*5.4,-4.6],['T',1,9,s*1.7,-8.6],['K',4,10,s*6.5,.2]]:[['W',s<0?2:3,8,-s*5.4,-4.6],['T',1,9,s*1.7,-8.6]])
@@ -448,14 +448,11 @@ function defCheer(){
   hallReaction('def');
   sfx.crowd();
   players.forEach(p=>{
-    const roll=Math.random();
-    // Fangclip und Dribbling behalten. Laufende Helfer erst am Ziel jubeln lassen.
+    const roll=moodRoll(p,1);
+    // Fangclip und Dribbling behalten. Wer noch läuft, reagiert erst nach dem Auslaufen (react in js/flow.js).
     if(p===ball.owner)return;
-    if(p.team==='def'){
-      const remaining=p.path?p.path[p.path.length-1][0]-p.pt:0;
-      const cheer=()=>{if(p!==ball.owner&&G.phase==='outcome')act(p,'cheer',2.2,{dl:roll*.3});};
-      if(remaining>0)later(remaining,cheer);else cheer();
-    }else if(roll<.6)act(p,'sad',2.2);
+    if(p.team==='def')react(p,'cheer',2.2,{dl:roll*.3});
+    else if(roll<.6)react(p,'sad',2.2);
   });
 }
 function defOutcome(choice,ok,finish){const sc=G.sc,sp=sc.spots.find(p=>'spot:'+p.id===choice);
@@ -464,7 +461,7 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   const bad=()=>{flash('Korb für die anderen',TRY_COL);sfx.bad();finish(.7);},good=t=>{flash(t,'#7ff0ad');sfx.good();defCheer();};
   const withM=fn=>ball.owner===Mp?fn():passTo(Mp,fn);
   const dribble=P=>{if(ball.owner===P)ball.hold=false;}; // wer mit dem Ball läuft, dribbelt
-  if(res==='stopDrive'){const D=Hb;dribble(D);const tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{act(H,'block',.6);H.armsUp=1;ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}
+  if(res==='stopDrive'){const D=Hb;dribble(D);const gap=Math.hypot(H.x-D.x,H.z-D.z),k=Math.max(0,1-.9/(gap||1)),tx=lerp(D.x,H.x,k),tz=lerp(D.z,H.z,k),du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{G.slowT=.45;fly({x:H.x,y:1.15,z:H.z},.16,.03,()=>{act(H,'catch',.45);ball.owner=H;ball.hold=true;good('Gestoppt!');finish(1.2);},{receiver:H});});}
   else if(res==='steal'){const ix=lerp(Hb.x,Mp.x,.6),iz=lerp(Hb.z,Mp.z,.6);const du=goTo(H,[[.32,ix,iz-.1]],true);
     // Nach dem Ballgewinn dribbelt er nach vorn (nicht mit dem Ball an der Brust laufen)
     passTo(H,()=>{G.slowT=.45;good('Abgefangen!');ball.hold=false;goTo(H,[[1.6,ix*.4,-12]],true);finish(1.2);},Math.max(.4,du-PASS_SET),true,.4,Mp);}
@@ -478,16 +475,19 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
     players.forEach(p=>{if(p.team==='off'&&p!==D&&p!==Mp)goTo(p,[[1.1,p.x,p.z+4.5]]);});
     later(1.0,()=>{G.slowT=.4;good('Zeit gewonnen!');finish(1.1);});}
   else if(res==='boxOut'||res==='offReb'){const sc=G.sc,box=res==='boxOut',reb=fn=>{if(sc.rimDone)fn();else sc.reb=fn;};
-    if(box){const[u0,u1]=unitV(-H.x,-H.z);goTo(Mp,[[.5,H.x-u0*.6,H.z-u1*.6]]); // läuft in dich hinein und bleibt hinter dir
-      reb(()=>{later(.25,()=>{H.armsUp=1;act(H,'block',.62);});fly({x:H.x+u0*.15,y:2.05,z:H.z+u1*.15},.55,.7,()=>{ball.owner=H;ball.hold=true;sfx.catch(H);G.slowT=.4;good('Rebound!');finish(1.2);},{receiver:H});});}
+    if(box){const[u0,u1]=unitV(-H.x,-H.z);goTo(Mp,[[.5,H.x-u0*.74,H.z-u1*.74]]); // läuft in dich hinein und bleibt hinter dir
+      reb(()=>{later(.25,()=>{H.armsUp=1;act(H,'block',.62);});fly({x:H.x+u0*.15,y:2.05,z:H.z+u1*.15},.55,.7,()=>{ball.owner=H;ball.hold=true;lowerBall(H,ball.y);sfx.catch(H);G.slowT=.4;good('Rebound!');finish(1.2);},{receiver:H});});}
     else{const P=sc.rebAt;goTo(Mp,[[.45,P.x,P.z]],true); // ist vor dem Ball dort
       reb(()=>{later(.3,()=>{Mp.armsUp=1;act(Mp,'block',.62);});fly({x:P.x,y:2.05,z:P.z},.65,.7,()=>{ball.owner=Mp;ball.hold=true;sfx.catch(Mp);
         later(.3,()=>sc.rebFar?shootFrom(Mp,true,bad):layup(Mp,bad));},{receiver:Mp});});}}
   else if(res==='smother'){// kein Dribbling mehr: Der Pass prallt an deinen Händen ab
     H.armsUp=1.4;act(H,'block',.7);later(.16,()=>passTo(H,()=>{G.slowT=.45;good('Ball erobert!');ball.hold=false;goTo(H,[[1.6,H.x*.4,-12]],true);finish(1.2);},.2,true,.25,role(G.sc.cutter)||Mp));}
   else if(res==='pickPass'){const sc=G.sc,C=role(sc.cutter),dC=role('d'+sc.cutter),P=sc.cutTo; // Zeit zum Umschauen: Pass zum Mitspieler, der zum Korb schneidet
-    goTo(C,[[.85,P.x,P.z]],true);if(dC)goTo(dC,[[1.0,lerp(dC.x,P.x,.5),lerp(dC.z,P.z,.5)-.8]]);
-    later(.3,()=>passTo(C,()=>layShot(C,bad)));}
+    if(dC)goTo(dC,[[1.0,lerp(dC.x,P.x,.5),lerp(dC.z,P.z,.5)-.8]]);
+    // Wie passOk: erst fangen, dann aus dem Lauf abspringen
+    let caught=false,ready=false;const go=()=>{if(caught&&ready)layShot(C,bad);};
+    runLay(C,P.x,P.z,()=>{ready=true;go();},.3+PASS_SET+passT(Math.hypot(C.x-Hb.x,C.z-Hb.z))+.2);
+    later(.3,()=>passTo(C,()=>later(.05,()=>{caught=true;go();}),undefined,false));}
   else if(res==='pullB'){const D=Hb;dribble(D);const tx=D.x*.4,tz=-5.3,du=Math.max(.5,Math.hypot(tx-D.x,tz-D.z)/6),t=goTo(D,[[du,tx,tz]],true);later(t,()=>shootFrom(D,true,bad));}
   else layup(Hb,bad);}
 
@@ -612,8 +612,8 @@ function setFollowAnswer(sc,choice){
 
 // Erst Strecke gutmachen, dann vor dem Werfer mit kurzen Schritten abbremsen.
 function closeOut(D,X,delay){
-  const [ux,uz]=unitV(-X.x,-X.z);
-  const end=pt(X.x+ux*1.1,X.z+uz*1.1);
+  const e=pathEnd(X),[ux,uz]=unitV(-e.x,-e.z);
+  const end=pt(e.x+ux*1.1,e.z+uz*1.1);
   const d=Math.hypot(end.x-D.x,end.z-D.z);
   if(d<.15)return;
   const steps=[[delay,D.x,D.z]];
@@ -621,4 +621,17 @@ function closeOut(D,X,delay){
   if(run>.1)steps.push([delay+run/5.2,lerp(D.x,end.x,run/d),lerp(D.z,end.z,run/d)]);
   steps.push([delay+run/5.2+Math.min(.42,d/2.3),end.x,end.z]);
   goTo(D,steps,true);
+}
+// Close-out nach dem richtigen Pass: Der Verteidiger reagiert erst, wenn der Ball unterwegs ist, und kommt knapp zu spät.
+// Beim Abwurf (release, Sekunden ab jetzt) fehlen ihm noch OPEN_GAP Meter, sonst wäre der freie Mitspieler wieder gedeckt.
+const OPEN_GAP=2.2;
+function lateCloseOut(D,X,release){
+  const e=pathEnd(X),react=.34+.12*ownPace(D,3),k=react*.5;
+  const a=pt(D.x+D.vx*k,D.z+D.vz*k),[ux,uz]=unitV(-e.x,-e.z),end=pt(e.x+ux*1.1,e.z+uz*1.1);
+  const d=Math.hypot(a.x-e.x,a.z-e.z),steps=[[react,a.x,a.z]];
+  if(d>OPEN_GAP+.1){const f=OPEN_GAP/d;steps.push([release,lerp(e.x,a.x,f),lerp(e.z,a.z,f)]);}
+  else steps.push([release,a.x,a.z]);
+  steps.push([release+.5,end.x,end.z]);
+  goTo(D,steps,true);
+  later(release-.05,()=>{D.armsUp=.5;});
 }

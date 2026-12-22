@@ -72,7 +72,7 @@ class Player:
         return len(self.doc['bufferViews']) - 1
 
     def attribute(self, rows, kind, component=5126, normalized=False, bounds=False):
-        fmt = {5126:'f', 5123:'H', 5121:'B', 5120:'b'}[component]
+        fmt = {5126:'f', 5123:'H', 5122:'h', 5121:'B', 5120:'b'}[component]
         pack = struct.Struct('<' + str(len(rows[0])) + fmt).pack
         a = dict(bufferView=self.view(b''.join(pack(*r) for r in rows)),
                  componentType=component, type=kind, count=len(rows))

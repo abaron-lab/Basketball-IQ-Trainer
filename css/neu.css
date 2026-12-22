@@ -1,0 +1,57 @@
+/* Neuer Look (?look=neu, js/neu.js): Flächen in zwei Tönen mit harter Kante, keine Verläufe, kein Leuchten.
+   Die Farben aus app.css rechnet neuPaint() um, hier stehen nur Regeln, die mehr als die Farbe ändern. */
+html.neu{--n-dark:#101c42;--n-card:#1a2a5c;--n-card2:#213571;--n-line:rgba(255,255,255,.15);--n-cream:#fbf7ef;--n-gold:#ffc928;--n-orange:#ff7a1f;--n-orange2:#c24d00;--n-petrol:#1a7a84;--n-ink:#101c42}
+html.neu body{background:var(--n-dark);color:var(--n-cream)}
+html.neu .overlay{background:rgba(16,28,66,.74);backdrop-filter:none;-webkit-backdrop-filter:none}
+html.neu .card{background:linear-gradient(118deg,var(--n-card2) 0 34%,var(--n-card) 34.05%);border-color:var(--n-line);box-shadow:0 18px 0 -10px rgba(0,0,0,.35)}
+html.neu .btn{background:var(--n-orange);color:var(--n-ink);box-shadow:inset 0 -4px 0 var(--n-orange2);text-shadow:none}
+html.neu .btn.sec{background:rgba(255,255,255,.09);color:var(--n-cream);box-shadow:inset 0 0 0 1px var(--n-line),inset 0 -4px 0 rgba(0,0,0,.22)}
+html.neu .btn:disabled,html.neu .quiz .btn:not(.sec){filter:saturate(.5)}
+/* Auswahl, Schilder, Tasten: eine Farbe plus dunkle Kante unten */
+html.neu .seg .lvb.sel,html.neu .chip.sel,html.neu .lvb.sel{background:var(--n-orange);color:var(--n-ink);box-shadow:inset 0 -3px 0 var(--n-orange2)}
+html.neu #meTag span{background:var(--n-gold);border:2px solid var(--n-cream);box-shadow:none;color:var(--n-ink)}
+html.neu #meTag span .i{color:var(--n-ink)}
+html.neu #meTag.def span{background:#c93a2b;color:var(--n-cream);box-shadow:none}
+html.neu #meTag.def span .i{color:var(--n-cream)}
+html.neu .tag{border-color:var(--n-cream);background:#7a4fe0;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+html.neu .tag:active{background:#6238c4}
+html.neu .tag .no{background:var(--n-cream);color:#4a2aa8;box-shadow:none}
+html.neu .tag.routeDrive,html.neu .tag.hoopT .hlb{background:var(--n-petrol);border-color:var(--n-cream);box-shadow:none}
+/* wie der Laufpfeil (driveArrowMaterial in js/ui.js): Petrol wäre auf der Zone nicht zu sehen */
+html.neu .tag.routeDrive{background:#2457c5}
+html.neu .tag.routeShot{background:var(--n-orange);box-shadow:inset 0 -3px 0 var(--n-orange2)}
+html.neu .tag.hoopT{background:none;box-shadow:none}
+html.neu .tag.hoopT .hring{border-color:var(--n-cream);background:rgba(29,135,145,.16);box-shadow:0 0 0 3px var(--n-petrol)}
+html.neu .tag.hint,html.neu .tag.hoopT.hint .hlb,html.neu .shootBtn.hint{background:#23854f;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+html.neu .tag.hoopT.hint{background:none;box-shadow:none}
+html.neu .tag.hoopT.hint .hring{background:rgba(79,148,104,.2);box-shadow:0 0 0 3px #23854f}
+html.neu .shootBtn{background:var(--n-orange);border:2px solid var(--n-cream);box-shadow:inset 0 -5px 0 var(--n-orange2);text-shadow:none}
+html.neu .rolePill[class]{box-shadow:none;background:var(--n-petrol);border-color:rgba(255,255,255,.5)}
+html.neu .rolePill.def[class]{background:#c93a2b}
+html.neu #venueSeg .vbtn.sel{background:var(--n-orange);color:var(--n-ink);box-shadow:inset 0 -3px 0 var(--n-orange2)}
+/* Spielerkarte: Farbbänder statt Hochglanz */
+html.neu .tcard[class][class]{background:linear-gradient(122deg,var(--b) 0 30%,color-mix(in srgb,var(--b) 72%,var(--c)) 30.1% 58%,color-mix(in srgb,var(--b) 40%,var(--c)) 58.1% 78%,var(--c) 78.1%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.35)}
+html.neu .tcard:after,html.neu .pstrip:after{display:none}
+html.neu .pstrip[class]{background:linear-gradient(118deg,var(--b) 0 46%,color-mix(in srgb,var(--b) 60%,var(--c)) 46.1%);box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
+html.neu .tcard.silver,html.neu .pstrip.silver{--a:#e4e0d4;--b:#8f948f;--c:#4b514f}
+html.neu .tcard.gold,html.neu .pstrip.gold{--a:#f0cf7a;--b:#c98f26;--c:#7a4f12}
+html.neu .tcard.diamond,html.neu .pstrip.diamond{--a:#bfe0dc;--b:#3f7f86;--c:#3a3560}
+html.neu .chip.sel{border-color:var(--n-orange)}
+html.neu .chip.sel .ck{background:var(--n-ink);border-color:var(--n-ink)}
+/* Orange Tasten tragen immer dunkle Schrift, die grüne Lösung weiße */
+html.neu .standOption{background:#3a2f7a;border:2px solid var(--n-cream);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25);white-space:nowrap}
+html.neu .standOption.stayBtn{background:var(--n-orange);box-shadow:inset 0 -4px 0 var(--n-orange2);text-shadow:none}
+html.neu .shootBtn,html.neu .tag.routeShot,html.neu .standOption.stayBtn{color:var(--n-ink)}
+html.neu .shootBtn .rar,html.neu .tag.routeShot .rar,html.neu .standOption.stayBtn .rar{background:rgba(16,28,66,.14)}
+html.neu .shootBtn .rar svg,html.neu .tag.routeShot svg,html.neu .standOption.stayBtn .rar svg{stroke:var(--n-ink)}
+html.neu .standOption.hint{background:#23854f;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+html.neu .shootBtn.hint,html.neu .tag.routeShot.hint,html.neu .standOption.stayBtn.hint{color:#fff}
+html.neu .shootBtn.hint .rar svg,html.neu .tag.routeShot.hint svg,html.neu .standOption.stayBtn.hint .rar svg{stroke:#fff}
+/* Dialog „Ballbesitz & Match“ wie die anderen Fenster */
+html.neu dialog.possession{background:linear-gradient(118deg,var(--n-card2) 0 34%,var(--n-card) 34.05%);border-color:var(--n-line);box-shadow:none}
+html.neu dialog.possession::backdrop{background:rgba(16,28,66,.74);-webkit-backdrop-filter:none;backdrop-filter:none}
+html.neu .mhi[class]{background:var(--n-orange);color:var(--n-ink);box-shadow:inset 0 -3px 0 var(--n-orange2)}
+/* gleiche Farbe wie die Bögen am Boden (opponentMark in js/rig.js) */
+html.neu .cydot{background:#2fd6d2;box-shadow:0 0 0 2px var(--n-ink)}
+/* Kleine Texte auf Marineblau heller */
+html.neu .sec-t,html.neu .sec-t small,html.neu .tog small,html.neu .pltog small,html.neu .bcell:not(.on){color:#b4bdd6}

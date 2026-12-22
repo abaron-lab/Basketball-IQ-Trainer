@@ -12,10 +12,10 @@ const GEO={thigh:new T3.CapsuleGeometry(.068,.3,4,10),shin:new T3.CapsuleGeometr
   delt:new T3.SphereGeometry(.066,10,8),tie:new T3.TorusGeometry(.03,.012,6,14),lash:new T3.BoxGeometry(.022,.006,.006),curtain:new T3.CapsuleGeometry(.05,.12,4,14),stripe:new T3.BoxGeometry(.02,.34,.16),side:new T3.BoxGeometry(.018,.46,.16)};
 const MAT={},matC=(k,o)=>MAT[k]||(MAT[k]=new T3.MeshStandardMaterial(Object.assign({envMapIntensity:.55},o)));
 const TEAM={
-  home:{jersey:CLUB_WHITE,jerseyStripe:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:CLUB_NAVY,shortsStripe:CLUB_WHITE,shoe:0xffffff,sole:CLUB_NAVY},
+  home:{jersey:CLUB_WHITE,jerseyStripe:CLUB_NAVY,trim:CLUB_ORANGE,collar:CLUB_NAVY,number:CLUB_NAVY,shorts:NEU?CLUB_WHITE:CLUB_NAVY,shortsStripe:NEU?CLUB_NAVY:CLUB_WHITE,shoe:0xffffff,sole:CLUB_NAVY},
   away:{jersey:CLUB_NAVY,jerseyStripe:CLUB_ORANGE,trim:CLUB_ORANGE,collar:CLUB_ORANGE,number:'#fff3df',shorts:CLUB_NAVY,shortsStripe:CLUB_ORANGE,shoe:0x262626,sole:0xffffff}
 };
-const HAIRC=[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
+const HAIRC=NEU?NEU_COL.hair:[0x161616,0x3a2414,0x6b4423,0xc9a15b,0xa8481c,0x0d0d0d];
 const HAIRS=['Kurz','Locken','Zopf','Dutt','Stirnband','Zöpfe','Lang','Flechtzopf'];
 // Mitspieler und Gegner: in der Mädchen-Version eher lange Haare (Zopf, Flechtzopf, Zöpfe, offen, Dutt), sonst wie bisher
 const HAIR_W=[[2,3],[7,2],[5,1.5],[6,1.5],[3,1.5],[1,1]];
@@ -91,6 +91,7 @@ function toonMat(m){if(!m||!m.isMeshStandardMaterial)return m;let t=toonC.get(m)
   if(m.customProgramCacheKey!==T3.Material.prototype.customProgramCacheKey)t.customProgramCacheKey=m.customProgramCacheKey;
   toonC.set(m,t);return t;}
 function toonify(o){
+  if(NEU)return neuify(o);
   if(!COMIC)return o;o.traverse(x=>{if(x.material)x.material=Array.isArray(x.material)?x.material.map(toonMat):toonMat(x.material);});return o;}
 function makeRig(team,num,look){
   const C=TEAM[team],L=look||randLook(),si=L.skin;
@@ -141,16 +142,17 @@ function makeRig(team,num,look){
 // GLB.s = Maßstab der Figur (Knoten „Rig“ im GLB, aus tools/blender_retarget.py MODEL_SCALE). Schrittlänge und Fußkontakte
 // der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
-window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
+window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
   if(!GLB.want||GLB.ok)return;
   const loader=new GLTFLoader();
-  if(url==='player.glb')loadHoopKit(loader);
+  if(url===PLAYER_GLB)loadHoopKit(loader);
   loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
-      if(url==='player.glb')window.initGLB(GLTFLoader,skClone,'player.glb?neu='+Date.now());
+      if(url===PLAYER_GLB)window.initGLB(GLTFLoader,skClone,PLAYER_GLB+'?neu='+Date.now());
       else console.warn('player.glb veraltet, alte Figuren');
       return;}
+    if(NEU_BIG!==1)g.scene.getObjectByName('Rig').scale.multiplyScalar(NEU_BIG);
     GLB.s=g.scene.getObjectByName('Rig')?.scale.y||1;
     preparePlayer(g.scene);GLB.src=g.scene;GLB.clips={};g.animations.forEach(a=>GLB.clips[a.name]=a);GLB.clone=skClone;GLB.ok=true;
     // Oberkörper-Fassungen von Pass und Fangen: Im Laufen laufen die Beine weiter
@@ -159,6 +161,8 @@ window.initGLB=function(GLTFLoader,skClone,url='player.glb'){
     if(G.phase==='menu')demo();if(CARD.on)cardRig();
   },undefined,e=>console.warn('player.glb nicht geladen, alte Figuren',e));};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
+if(NEU)STRIDE.sprint=3.02; // Weg je Zyklus der Aufnahme (tools/mocap_neu.py)
+const SLIDE_WAY=NEU?.82:.64;
 // Zusätzliche Clips aus Mixamo (tools/add_mixamo.mjs): dribble/dribbleM (rechte/linke Hand), ready (Grundstellung),
 // jogBack/runBack (rückwärts), cheer/clap (Jubel), sadWalk. Fehlen sie, laufen die alten Clips weiter.
 const CHEERS=['cheer','pump','clap','salute','victory'];
@@ -191,11 +195,12 @@ function jerseyNum(team,num){
   return playerMaterial('jersey'+team+num,c.jersey,`
     float back=step(.5,kitUV.x);
     vec2 printUV=vec2((kitUV.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(kitUV.y-${NUMP.height})/.37)+.5;
-    float edgeTrim=1.-smoothstep(.26,.86,vColor.r);
+    float edgeTrim=1.-${NEU?'smoothstep(.27,.33,vColor.r)':'smoothstep(.26,.86,vColor.r)'};
     diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
     diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,(${SIDE_PANEL})*(1.-edgeTrim));
-    if(all(greaterThan(printUV,vec2(0.)))&&all(lessThan(printUV,vec2(1.)))){
-      float coverage=texture2D(digits,printUV).a;
+    // Lesen außerhalb der Abfrage: Sonst springt am Rand des Feldes die Mipmap-Stufe und eine gestrichelte Linie erscheint
+    float coverage=texture2D(digits,clamp(printUV,.004,.996)).a;
+    if(all(greaterThan(printUV,vec2(.01)))&&all(lessThan(printUV,vec2(.99)))){
       diffuseColor.rgb=mix(diffuseColor.rgb,numberInk,smoothstep(.08,.72,coverage));
     }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},numberInk:{value:new T3.Color(c.number)},digits:{value:numMat(team,num).map}});
 }
@@ -236,7 +241,7 @@ function makeGLBRig(team,num,look){
     jersey:jerseyNum(team,num),
     shorts:playerMaterial('shorts'+team,c.shorts,`
       diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,${SIDE_PANEL});
-      diffuseColor.rgb=mix(accent,diffuseColor.rgb,smoothstep(.32,.89,vColor.r));`,
+      diffuseColor.rgb=mix(accent,diffuseColor.rgb,${NEU?'smoothstep(.42,.48,vColor.r)':'smoothstep(.32,.89,vColor.r)'});`,
       {sideInk:{value:new T3.Color(c.shortsStripe)},accent:{value:ink}}),
     skin:dye('skin'+L.skin,SKINC[L.skin]),
     shoe:playerMaterial('shoes'+team,c.shoe,`if(kitUV.x>.5){diffuseColor.rgb=mix(accent,vec3(.97),smoothstep(.58,.93,vColor.r));}
@@ -257,6 +262,18 @@ function makeGLBRig(team,num,look){
       const atlas=o.material.map;
       expression=mood=>{
         const material=playerMaterial('face'+L.skin+':'+cell.x+cell.y+':'+mood,SKINC[L.skin],`
+          ${NEU?`if(vColor.b<.25){ // Auge: Weiß, Iris, Pupille
+            float r=length((kitUV-.5)*2.);
+            vec2 q=(kitUV-.5)*2.;
+            vec3 iris=mix(vec3(.045,.020,.011),vec3(.145,.066,.030),smoothstep(-.25,.45,q.y));
+            diffuseColor.rgb=mix(vec3(.66,.60,.54),iris,smoothstep(.63,.57,r));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.006,.004),smoothstep(.07,.03,abs(r-.58))*.8);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),smoothstep(.29,.24,r));
+            totalEmissiveRadiance+=vec3(.85)*smoothstep(.13,.08,length(q-vec2(-.22,-.24)));
+          }else if(vColor.b<.75){diffuseColor.rgb=vec3(.018,.010,.008);}else{
+            vec4 ink=texture2D(map,(clamp(kitUV,.002,.998)+cell)*.5);ink.a*=step(.0001,kitUV.x);
+            diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*mix(vec3(1.),diffuseColor.rgb*1.6,.5),ink.a);
+          }`:`
           vec2 uvFace=kitUV;
           float mouthX=(kitUV.x-.5)/(.116+.018*cell.x);
           if(kitUV.y>.67&&kitUV.y<.89&&abs(mouthX)<1.1){
@@ -265,13 +282,17 @@ function makeGLBRig(team,num,look){
           }
           if(kitUV.y>.33&&kitUV.y<.456)uvFace.y+=mood*.011;
           vec4 ink=texture2D(map,(uvFace+cell)*.5);
-          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`,
+          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`}`,
           {cell:{value:cell},mood:{value:mood}},atlas);
-        o.material=COMIC?toonMat(material):material;
+        o.material=NEU?neuMat(material,'figur'):COMIC?toonMat(material):material;
+        if(NEU&&o.morphTargetDictionary.smile!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.smile]=.3+mood*.6;
       };
       expression(0);
     }else o.material=materials[part];
     if(o.morphTargetDictionary?.girl!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.girl]=GIRL?1:0;
+    // Neuer Look: Gesichtsformen je Figur mischen, damit nicht alle gleich aussehen
+    if(o.morphTargetDictionary?.formA!==undefined){const m=mulberry(num*31+L.skin*7+L.hair*3+1),w=[m(),m(),m()].map(v=>v*v),q=.85/(w[0]+w[1]+w[2]);
+      ['formA','formB','formC'].forEach((k,i)=>{o.morphTargetInfluences[o.morphTargetDictionary[k]]=w[i]*q;});}
     o.skeleton=skeleton||(skeleton=o.skeleton);
     o.castShadow=true;o.frustumCulled=false;
     lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
@@ -399,6 +420,19 @@ function footIK(p,r,c,dt,s,busy){
     ik2(L,T,pole,1);
     L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
 }
+// Neuer Look: Die Mocap-Daten des Sprungwurfs enthalten keine Handgelenke. Bis zum Abwurf die Finger hinter dem Ball
+// aufrichten, danach die Hand nach vorn abklappen und halten, bis der Arm sinkt. Winkel der Finger gegen die Senkrechte
+// (Bogenmaß, nach vorn positiv) über die Clip-Zeit; die Hand wird nur nach vorn gedreht, nie zurück.
+const SNAP=[[.15,-.75],[.205,-.42],[.245,-.3],[.335,1.9],[1,1.9]];
+function shotSnap(r,t,a){
+  if(t<=SNAP[0][0]||t>=.68)return;
+  const arm=r.arms[0],hand=arm.hand,i=SNAP.findIndex(k=>k[0]>=t),[t0,v0]=SNAP[i-1],[t1,v1]=SNAP[i];
+  const finger=arm.palm.getWorldPosition(_fT).sub(hand.getWorldPosition(_fA));
+  const tilt=Math.atan2(finger.x*Math.sin(a)+finger.z*Math.cos(a),finger.y);
+  const w=smooth(clamp((t-.15)/.05,0,1))*smooth(clamp((.68-t)/.18,0,1));
+  const turn=Math.max(0,lerp(v0,v1,smooth((t-t0)/(t1-t0)))-tilt)*w;
+  if(turn>.001)rotWorld(hand,_fQ.setFromAxisAngle(_fH.set(Math.cos(a),0,-Math.sin(a)),turn));
+}
 // Der Wurfclip gibt die Handdrehung vor. Die tatsächliche Handfläche
 // bis zur Freigabe an den Ball legen, auch bei anderer Körpergröße.
 function shotGrip(r,t,a){
@@ -413,6 +447,21 @@ function shotGrip(r,t,a){
   arm.lo.getWorldPosition(_fPole);
   const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));
   ik2(arm,target,_fPole,w);
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  hand.updateMatrixWorld(true);
+}
+// Neuer Look: Im Wurfclip kippt der Ellbogen nach dem Abwurf nach oben weg und springt dann zurück. Von der Lage beim
+// Abwurf gleichmäßig zur gestreckten Haltung führen (r.elbow: Versatz zur Schulter, vorn/oben/seitlich); die Hand bleibt, wo sie ist.
+const ELBOW_UP=[.13,.25,0];
+function shotElbow(r,t,a){
+  if(t<.15||t>=.38)return;
+  const arm=r.arms[0],hand=arm.hand,sn=Math.sin(a),cs=Math.cos(a);
+  const S=arm.up.getWorldPosition(_fH),E=arm.lo.getWorldPosition(_fPole).sub(S);
+  if(t<=.24){r.elbow=[E.x*sn+E.z*cs,E.y,E.x*cs-E.z*sn];return;}
+  if(!r.elbow)return;
+  const u=smooth((t-.24)/.1),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
+  hand.getWorldQuaternion(_fQ);
+  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.38-t)/.05,0,1)));
   hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
   hand.updateMatrixWorld(true);
 }
@@ -441,13 +490,29 @@ function calmNeck(r){if(!r.nref||window.__neckOff)return;r.root.updateMatrixWorl
   for(const s of['L','R']){const sh=r.B['shoulder'+s],ua=r.B['upper_arm'+s];if(!sh||!ua)continue;
     capElev(sh,_nv.copy(ua.getWorldPosition(_v2)).sub(sh.getWorldPosition(_v3)).normalize(),cu,R['e'+s]+NECK.sh);}
   capElev(r.B.head,_nv.set(0,0,1).applyQuaternion(r.headA.getWorldQuaternion(_q1)),cu,R.h+NECK.up);}
+// Korbleger aus dem Lauf: von einem Bein abspringen. Das Knie auf der Wurfseite geht hoch, das Sprungbein bleibt lang
+// und zieht nach. Die Aufnahme zeigt nur einen beidbeinigen Sprung.
+function leapLegs(p,r,A,lx,lz,fx,fz,sb,jy){
+  if(!A?.leap||A.k!=='layup'||!r.legs?.[0].up)return;
+  const t=A.t,knee=smooth(clamp(t/.13,0,1))*(1-smooth(clamp((t-.36)/.24,0,1))),trail=smooth(clamp(t/.1,0,1))*(1-smooth(clamp((t-.42)/.2,0,1)));
+  const k=GLB.s*r.root.scale.y;
+  for(const L of r.legs){const sd=L.k==='L'?-1:1,drive=sd===-sb,w=drive?knee:trail;if(w<.002)continue;
+    L.up.getWorldPosition(_fH);const [f,down,out]=drive?[.24,.5,.02]:[-.2,.79,.03];
+    _fP.set(_fH.x+fx*f*k+lx*sd*out,_fH.y-down*k,_fH.z-(fz*f*k+lz*sd*out));
+    _fPole.set(_fH.x+fx*1.2,_fH.y+(drive?.1:-.4),_fH.z-fz*1.2);
+    L.hand.getWorldQuaternion(_fQ);ik2(L,_fP,_fPole,w);
+    // Fußspitze: am Knie locker, am Sprungbein gestreckt
+    _fQ.premultiply(_fQ2.setFromAxisAngle(_fT.set(lx,0,-lz),drive?.25:.75));
+    const q=L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ);L.hand.quaternion.slerp(q,w);L.hand.updateMatrixWorld(true);}
+}
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
   const viewZ=-_v1.set(p.x,.8,-p.z).applyMatrix4(cam.matrixWorldInverse).z;
   const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
-  const far=1.68*ppm<(c.far?126:108);
+  // Neuer Look: nach echten Bildpunkten schalten, sonst sieht man auf Retina die grobe Stufe
+  const far=NEU?1.68*ppm*renderer.getPixelRatio()<(c.far?165:148):1.68*ppm<(c.far?126:108);
   if(far!==c.far){for(const item of r.lod)item.mesh.geometry=far?item.far:item.near;c.far=far;}
-  let A=p.act;if(A){A.t+=dt;if(A.t>=A.d){p.act=null;A=null;}}
+  let A=p.act;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen
   const s=p.spd,W={};LOCO.forEach(([n])=>W[n]=0);const has=n=>!!r.A[n];
@@ -467,9 +532,14 @@ function poseGLB(p,dt){
   const a=c.facing,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
   const busy=A&&/shoot|layup|block|cheer|sad/.test(A.k);
   let yawT=0,slideWeight=0;
+  // Haltung je nach Lage (neuer Look): Ist der Wurf in der Luft, richten sich alle auf und schauen zu. Wer nach vorn
+  // läuft, läuft normal mit schwingenden Armen statt in der Hocke. Tief steht nur, wer verteidigt.
+  const shotAge=ball.fl?.shot?ball.fl.t:ball.free||G.sc?.rimDone&&!ball.owner?9:0,watch=NEU&&shotAge>.12;
+  const ahead=s>.35?(p.vx*fx+p.vz*fz)/s:0;
+  c.runs=NEU&&ahead>.55&&s>(c.runs?.9:1.4);
   const sideways=p.vx*lx+p.vz*lz;
   if(s>.35&&!busy){const rel=Math.atan2(p.vx*lx+p.vz*lz,p.vx*fx+p.vz*fz),ar=Math.abs(rel);
-    if(def&&has('slide')&&has('slideM')){
+    if(def&&!watch&&has('slide')&&has('slideM')){
       const across=Math.abs(Math.sin(rel));
       slideWeight=smooth(clamp((across-.62)/.30,0,1))*smooth(clamp((s-.15)/.55,0,1))*(1-smooth(clamp((s-2.7)/1.3,0,1)));
     }
@@ -479,13 +549,13 @@ function poseGLB(p,dt){
   yawT*=1-slideWeight;
   // Am Standbein entscheidet der zurückgelegte Seitenweg über die Clip-Phase.
   const sideTravel=(p.x-p.startX)*lx+(p.z-p.startZ)*lz;
-  c.slidePhase=((c.slidePhase||0)+sideTravel/(.64*GLB.s))%1;
+  c.slidePhase=((c.slidePhase||0)+sideTravel/(SLIDE_WAY*GLB.s))%1;
   const phase=(c.slidePhase+1)%1;
   c.bk=lerp(c.bk||0,c.bm||0,1-Math.exp(-dt*8));
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
   W.jogBack=mv*c.bk*(1-ub);W.runBack=mv*c.bk*ub;W.walk*=1-c.bk;W.jog*=1-c.bk;W.sprint*=1-c.bk;
   // Verteidiger rückwärts: tief in Abwehrhaltung (eigener Clip backD), erst bei hohem Tempo aufrecht rückwärts laufen
-  const bd=def&&has('backD')?1-clamp((s-1.7)/.8,0,1):0;W.backD=(W.jogBack+W.runBack)*bd;W.jogBack*=1-bd;W.runBack*=1-bd;
+  const bd=def&&!watch&&has('backD')?1-clamp((s-1.7)/.8,0,1):0;W.backD=(W.jogBack+W.runBack)*bd;W.jogBack*=1-bd;W.runBack*=1-bd;
   // traurig und unterwegs: sadWalk statt normalem Gehen
   const sadMv=A&&A.k==='sad'&&has('sadWalk')?clamp((s-.3)/.5,0,1):0;
   if(sadMv){W.sadWalk=(W.walk+W.jog+W.sprint+W.jogBack+W.runBack)*sadMv;for(const n of['walk','jog','sprint','jogBack','runBack'])W[n]*=1-sadMv;}
@@ -493,14 +563,15 @@ function poseGLB(p,dt){
   const driving=!oldKickPresentation()&&G.phase==='approach'&&ball.owner===p&&!ball.hold;
   // Beim langsamen Andribbeln mischt der Gehclip mit der Grundstellung:
   // Seine kürzeren Schritte brauchen entsprechend weniger Weg pro Zyklus.
-  const stride=GLB.s*(sl>.001?sw/sl:STRIDE.walk);
+  const stride=GLB.s*r.root.scale.y*(sl>.001?sw/sl:STRIDE.walk); // größere Figuren machen längere Schritte
   // Weg, den die Figur in diesem Bild wirklich zurücklegt (p.spd ist geglättet und hinkt hinterher)
   const distance=driving||p.path&&dt>0?(p.travel||0):dt*s;
   r.ph=(r.ph+distance/(driving?stride*Math.max(.35,sl):stride))%1;
   // Ballführer: Dribbel-Clip (Hand passend zur Ballseite), Takt an den Ball gekoppelt
   const sb=p.dside>0?1:-1;
   const drib=(!driving||p.travel===0)&&ball.owner===p&&!ball.hold&&has('dribble')&&!(A&&/shoot|layup|pass/.test(A.k))?1-clamp((s-.6)/1.6,0,1):0;
-  let cr=(def&&!(p.armsUp>0)?.5*(1-smooth(clamp((s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
+  const low=watch||ball.owner===p?.12:lerp(.82,.5,smooth(clamp((Math.hypot(ball.x-p.x,ball.z-p.z)-2.2)/3,0,1)));
+  let cr=(def&&!(p.armsUp>0)?(NEU?low:.5)*(1-smooth(clamp(NEU&&ahead>.55?(s-.4)/1:(s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
   // im Stand der ganze Dribbel-Clip, in Bewegung nur sein Oberkörper (dribbleU)
   const dmv=has('dribbleU')?clamp((s-.25)/.5,0,1):0,dF=drib*(1-dmv),dU=drib*dmv;if(A&&/shoot|layup|block|cheer/.test(A.k))cr=0;
   const air=clamp(jy/.12,0,1),cheer=A&&A.k==='cheer'&&A.t>=(A.dl||0)?1:0;
@@ -511,7 +582,7 @@ function poseGLB(p,dt){
   }
   const idleN=has('ready')?'ready':'idle';
   const tw={idle:0,ready:0,walk:W.walk,jog:W.jog,sprint:W.sprint,jogBack:W.jogBack,runBack:W.runBack,sadWalk:W.sadWalk||0,backD:W.backD,
-    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,pump:0,salute:0,victory:0,flex:0,threeUp:0,threeWide:0,dribble:0,dribbleM:0};
+    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:NEU?0:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,pump:0,salute:0,victory:0,flex:0,threeUp:0,threeWide:0,dribble:0,dribbleM:0};
   tw[idleN]=W.idle;if(cheer)tw[c.ck]=1;if(dF)tw[sb>0?'dribbleM':'dribble']=dF;
   const keep=(1-air)*(1-cheer);
   for(const n of['idle','ready','walk','jog','sprint','jogBack','runBack','sadWalk'])tw[n]*=(1-cr)*(1-dF)*keep;
@@ -543,6 +614,10 @@ function poseGLB(p,dt){
         c.aw=0;c.ac=next;
       }
     }
+  }
+  // Im Stand gefangen und dann losgelaufen: Die Beine müssen mitlaufen, also auf die Oberkörper-Fassung wechseln.
+  else if(NEU&&A&&/^(pass|passO|catch)$/.test(c.ac)&&s>1.4&&has(c.ac+'U')){
+    c.outgoing={name:c.ac,at:c.at,weight:smooth(c.aw)};c.aw=0;c.ac+='U';
   }
   if(cl)c.at=clamp(A.t/A.d,0,1);
   // Block und Ballannahme behalten ihr kurzes Fenster für Landung und Fußwechsel.
@@ -587,6 +662,22 @@ function poseGLB(p,dt){
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));
     rotWorldN(r.B.spine001,_q1.setFromAxisAngle(UPV,-c.hyw*.4));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(UPV,-c.hyw*.3));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,-c.hyw*.3));}
+  // Schritt aus der wirklichen Beinstellung: +1 = linkes Knie vorn, −1 = rechtes. Arme und Schultern richten sich danach,
+  // damit immer der Arm gegenüber dem vorderen Bein nach vorn schwingt.
+  if(NEU){const kl=r.B.shinL?.getWorldPosition(_v2),kr=r.B.shinR?.getWorldPosition(_v3);
+    c.gait=kl&&kr?clamp(((kl.x-kr.x)*fx-(kl.z-kr.z)*fz)/(.5*GLB.s*r.root.scale.y),-1,1):0;}
+  // Neuer Look: Wer läuft, neigt den Oberkörper nach vorn, mit Ball deutlich mehr (Aufnahmen echter Spieler: 17 bis 38°).
+  // Die Schultern drehen gegen den Schritt, der Blick bleibt vorn.
+  if(NEU){
+    const carry=ball.owner===p&&!ball.hold,go=busy||watch||A&&A.k!=='pass'||c.bk>.5?0:carry?.11+.13*smooth(clamp(s/5,0,1)):c.runs?.12*smooth(clamp((s-1.5)/4,0,1)):0;
+    c.bow=lerp(c.bow||0,go,1-Math.exp(-dt*7));
+    c.twist=lerp(c.twist||0,(carry||c.runs)&&!busy&&!watch?.16*clamp(s/4,0,1):0,1-Math.exp(-dt*7));
+    if(c.bow>.005||c.twist>.005){r.root.updateMatrixWorld(true);
+      const side=new T3.Vector3(lx,0,-lz),tw=c.twist*c.gait;
+      rotWorldN(r.B.spine001,_q1.setFromAxisAngle(side,c.bow*.45));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(side,c.bow*.3));
+      rotWorldN(r.B.spine003,_q1.setFromAxisAngle(side,c.bow*.25));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,tw));
+      rotWorldN(r.B.head,_q1.setFromAxisAngle(side,-c.bow*.75));rotWorldN(r.B.head,_q1.setFromAxisAngle(UPV,-tw));}
+  }
   // Beim Antritt nach vorne lehnen, beim Abbremsen und Schneiden gegenstemmen.
   const forward=(p.ax||0)*fx+(p.az||0)*fz,lateral=(p.ax||0)*lx+(p.az||0)*lz;
   const lean=busy?0:1;
@@ -599,6 +690,7 @@ function poseGLB(p,dt){
   r.root.rotation.x=c.pitch;r.root.rotation.z=c.roll;
   r.root.updateMatrixWorld(true);
   footIK(p,r,c,dt,s,busy);
+  if(NEU)leapLegs(p,r,A,lx,lz,fx,fz,sb,jy);
   // Ball in den Händen: an den Knoten BALL des Aktions-Clips, weich vom zuletzt gezeigten Platz aus
   if(r.ballN&&c.aw>0&&A&&/shoot|layup|catch/.test(A.k)&&ball.owner===p&&(ball.hold||A.k==='catch')&&!ball.fl){
     if(!c.ab){c.ab=0;c.b0=[BL.x,BL.y,BL.z];}c.ab=Math.min(1,c.ab+dt/.08);
@@ -607,13 +699,29 @@ function poseGLB(p,dt){
   else c.ab=0;
   // Arme: Ziele in Spielkoordinaten (x, y, z) relativ zur Blickrichtung
   const loc=(sx,y,f)=>[p.x+lx*sx+fx*f,y,p.z+lz*sx+fz*f];
-  const T=[null,null];let track=false;
+  const T=[null,null];let track=false,swinging=false;
+  // Laufarm (neuer Look), von der Schulter aus: vorn Hand auf Brusthöhe vor der Schulter, hinten Hand an der Hüfte und
+  // Ellbogen hinter dem Rücken. Immer gegengleich zum Bein (c.gait: +1 = linkes Knie vorn, sd: +1 = linker Arm), mit dem Tempo größer.
+  const armSwing=sd=>{const up=r.arms.find(q=>q.s===sd).up.getWorldPosition(_v1),k=GLB.s*r.root.scale.y;
+    const u=.5+.5*clamp(-c.gait*sd*1.25,-1,1)*smooth(clamp(s/4,.35,1)),out=lerp(.08,.015,u)*sd*k,f=lerp(-.1,.31,u)*k;
+    return[up.x+lx*out+fx*f,up.y-lerp(.37,.21,u)*k,-up.z+lz*out+fz*f];};
   const wristReach=BALL_RADIUS+.038;
   const onBall=sd=>[ball.x+lx*sd*wristReach-fx*.03,ball.y-.02,ball.z+lz*sd*wristReach-fz*.03];
-  if(A&&A.k==='block'||p.armsUp>0&&(def||!has('shot'))){T[0]=loc(-.24,2.2+jy,.18);T[1]=loc(.24,2.2+jy,.18);}
+  // armsUp über 3: den ganzen Anlauf lang eng am Ballführer. Ist der Ball weg, gehen die Hände wieder herunter.
+  const handsUp=p.armsUp>0&&(def||!has('shot'))&&!(NEU&&p.armsUp>3&&G.phase==='outcome'&&(s>2.2||Math.hypot(ball.x-p.x,ball.z-p.z)>1.9));
+  if(NEU&&handsUp&&!(A&&/block|catch/.test(A.k))&&ball.owner!==p&&shotAge<.55&&!(c.runs&&s>4.3)){
+    if(p.armsUp>3){T[0]=loc(-.3,1.8,.3);T[1]=loc(.3,1.8,.3);} // eng am Ballführer: beide Hände hoch, Ellbogen locker
+    else{ // Wurf stören: eine Hand hoch zum Ball, die andere hält das Gleichgewicht
+      const hs=(ball.x-p.x)*lx+(ball.z-p.z)*lz>=0?1:-1;
+      T[hs>0?1:0]=loc(hs*.14,1.98,.4);T[hs>0?0:1]=loc(-hs*.4,1.15,.28);
+    }
+  }
+  else if(A&&A.k==='block'||!NEU&&handsUp){T[0]=loc(-.24,2.2+jy,.18);T[1]=loc(.24,2.2+jy,.18);}
   else if(A&&A.k==='shoot'){if(ball.owner===p){track=true;T[sb>0?1:0]=[ball.x-fx*.08,ball.y-.1,ball.z-fz*.08];T[sb>0?0:1]=onBall(-sb);}
+    else if(NEU&&A.t>.56){} // Nachklappen zu Ende, Arme gehen vorn herunter
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
-  else if(A&&A.k==='layup'){T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
+  else if(NEU&&A?.k==='layup'&&A.t>.42){} // Arme gehen vorn herunter
+  else if(A&&A.k==='layup'){if(NEU)T[sb>0?0:1]=loc(-sb*.28,1.25+jy,.35);T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
   else if(A?.k==='pass'&&(A.side||A.bounce)){
     const u=smooth(clamp(A.t/PASS_SET,0,1));
     track=true;
@@ -625,7 +733,9 @@ function poseGLB(p,dt){
   }
   else if(A&&A.k==='pass'&&ball.owner!==p){T[0]=loc(-.16,1.3,.62);T[1]=loc(.16,1.3,.62);}
   else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){
-    const pass=ball.pass||ball.fl.pass,y=pass.bounce?1.05:1.22;
+    const pass=ball.pass||ball.fl.pass,f=ball.fl;
+    // Lange Pässe kommen von oben: Hände höher, sonst fliegt der Ball erst ins Gesicht
+    const y=pass.bounce?1.05:1.22+(f?clamp((f.h-.4)*.2,0,.34)*smooth(clamp((f.t/f.d-.45)/.35,0,1)):0);
     track=true;T[0]=loc(-.15,y,.43);T[1]=pass.tip?loc(.35,1.42,.58):loc(.15,y,.43);
   }
   else if(A&&A.k==='catch'){if(ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
@@ -643,32 +753,56 @@ function poseGLB(p,dt){
     const swing=pace*step+(1-pace)*.24*Math.sin((p.drib||0)*2);
     T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
+    // Neuer Look: Der freie Arm schwingt im Lauf angewinkelt mit, statt herunterzuhängen.
+    if(NEU){const pump=smooth(clamp((s-.8)/1.6,0,1))*(1-.75*c.guard),g=armSwing(-sb);
+      for(let j=0;j<3;j++)T[1-i][j]=lerp(T[1-i][j],g[j],pump);}
   }
-  else if(def&&s<3.5){T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}
-  else if(!def&&s<1.2&&p!==Hd){
+  else if(def&&s<3.5&&!c.runs&&!watch){
+    if(NEU){ // Ellbogen gebeugt, die Hand auf der Ballseite höher (Passweg), die andere tiefer (Dribbling)
+      const side=clamp((ball.x-p.x)*lx+(ball.z-p.z)*lz,-1,1),sway=.03*Math.sin(c.it*2.6+c.off*6);
+      const wide=lerp(.36,.48,smooth(clamp((low-.5)/.3,0,1))); // nah am Ball breiter
+      T[0]=loc(-wide,1.0-.13*side+sway,.34);T[1]=loc(wide,1.0+.13*side-sway,.34);
+    }else{T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}}
+  // Laufen ohne Ball: Ellbogen gebeugt, Hände nah am Körper. In der Aufnahme standen die Arme weit zur Seite ab.
+  else if(c.runs&&s>1.3){swinging=true;T[0]=armSwing(-1);T[1]=armSwing(1);}
+  else if(!def&&s<1.2&&p!==Hd&&!watch){
     const ready=p.sel?.045*Math.sin(c.it*3+c.off):0;
     T[0]=loc(-.2,1.2+ready,.36);T[1]=loc(.2,1.2-ready,.36);
   }
+  // Gemerkte Handziele laufen und drehen mit der Figur mit. Sonst bleiben sie beim Lossprinten in der Halle stehen
+  // und die Arme greifen hinter den Rücken oder durch den Körper.
+  if(NEU&&c.lr){const [ox,oz,oa]=c.lr,q=wrapA(a-oa),cs=Math.cos(q),sn=Math.sin(q);
+    for(const t of[c.at0,c.at1])if(t){const x=t[0]-ox,z=t[2]-oz;t[0]=p.x+x*cs-z*sn;t[2]=p.z+x*sn+z*cs;}}
+  c.lr=[p.x,p.z,a];
+  // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter. Nach dem Clip gilt der Wert weiter, bis er
+  // ausgeblendet ist (c.aw): Sonst springt der Arm in einem Bild zurück in die letzte Clip-Pose.
+  const lower=c.lower=!NEU||ball.owner===p?0:A?.k==='shoot'?smooth(clamp((A.t-.5)/.14,0,1)):
+    A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):!cl&&c.aw>0?c.lower||0:0;
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
-    if(t){const kk=track?1:1-Math.exp(-dt*16);if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
+    if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
+    // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
+    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?.46:.17),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>
         bone.quaternion.slerp(c.layupStart[i][j],1-blend));
-      continue;
+      if(!lower)continue;
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
-    const iw=passIK?c[wk]:c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    if(lower)c[wk]=Math.max(c[wk],lower);
+    const iw=passIK?c[wk]:c[wk]*Math.max(lower,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
-    const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
+    const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
+  if(NEU&&cl==='shot')shotSnap(r,A.t,a);
   if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
+  if(NEU&&cl==='shot')shotElbow(r,A.t,a);
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
   const sad=A&&A.k==='sad'?1:0;c.sad=lerp(c.sad||0,sad,k);
-  if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.35*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.45*c.sad).clone());}
+  if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.24*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.38*c.sad).clone());}
 }
 // Markierung des eigenen Spielers: kontrastreicher Navy-Außenring + leuchtend goldener Kern + Rollen-Akzent
 // (Blau im Angriff, Korallrot in der Abwehr), mit deutlichem Lock-on-Puls am Anlaufstart und im Entscheidungsmoment.
@@ -678,16 +812,18 @@ const ringFill=new T3.Mesh(new T3.CircleGeometry(.51,48).rotateX(-Math.PI/2),new
 ringFill.renderOrder=1;ring.add(ringFill);
 const ringEdge=ringM(.43,.78,0x0b1428,.86,2),ringIn=ringM(.51,.67,0xffd43b,1,3),ringRole=ringM(.67,.74,0x3b82f6,.92,3),ringWave=ringM(.66,.76,0xffd43b,0,4);
 ringRole.position.y=.001;ringWave.position.y=.002;
+// Neuer Look: ein ruhiger, gemalter Ring ohne zweite Randfarbe
+if(NEU){ringEdge.material.color.setHex(0x0b1640);ringEdge.material.opacity=.8;ringEdge.scale.setScalar(.955);ringIn.material.color.setHex(0xffc928);ringRole.visible=false;}
 function updRing(){ring.position.x=Hd.x;ring.position.z=-Hd.z;
   const def=!!G.sc?.def,dec=G.phase==='decide',intro=G.phase==='approach'&&G.t<1.6;
-  const accent=def?0xff4d4f:0x3b82f6;
+  const accent=NEU?0xffc928:def?0xff4d4f:0x3b82f6;
   ringRole.material.color.setHex(accent);
-  ringFill.material.color.setHex(def?0xff5a5f:0xffd43b);
-  ringFill.material.opacity=dec?.26:.18;
+  ringFill.material.color.setHex(NEU?0xffc928:def?0xff5a5f:0xffd43b);
+  ringFill.material.opacity=NEU?.12:dec?.26:.18;
   const elapsed=dec?Math.max(0,(performance.now()-G.dStart)*.001):intro?G.t*1.25:0;
   ringIn.material.opacity=dec?.86+.14*Math.cos(elapsed*6.28):1;
   const w=elapsed%1,active=dec||intro;
-  ringWave.material.color.setHex(intro?accent:0xffd43b);
+  ringWave.material.color.setHex(NEU?accent:intro?accent:0xffd43b);
   ringWave.scale.setScalar(1+(intro?.95:.62)*smooth(w));
   ringWave.visible=active;ringWave.material.opacity=active?(intro?.82:.70)*(1-w)*(1-w):0;updPassRings();}
 // Anspielbare Mitspieler im Entscheidungsmoment: weicher lila Leuchtkranz am Boden (statt der Pass-Schilder).
@@ -698,8 +834,8 @@ const passRingTex=(()=>{const c=document.createElement('canvas');c.width=c.heigh
   g.addColorStop(.6,'rgba(255,255,255,.8)');g.addColorStop(.8,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');
   x.fillStyle=g;x.fillRect(0,0,128,128);const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t;})();
 const passRingGeo=new T3.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
-const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
-const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingMat=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x8a5cf0:0xb49cff,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
+const passRingHint=new T3.MeshBasicMaterial({map:passRingTex,color:NEU?0x35b872:0x34e08a,transparent:true,opacity:1,depthWrite:false,toneMapped:false});
 const passRings=[];
 function setPassRings(list){
   passRings.forEach(r=>scene.remove(r.m));passRings.length=0;
@@ -712,8 +848,8 @@ const OPPONENT_MARK_RADIUS=.73;
 const opponentMark=new T3.Group();
 opponentMark.visible=false;
 {
-  const outline=new T3.MeshBasicMaterial({color:0x102336,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
-  const blue=new T3.MeshBasicMaterial({color:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
+  const outline=new T3.MeshBasicMaterial({color:NEU?0x14234f:0x102336,transparent:true,opacity:.8,depthWrite:false,toneMapped:false});
+  const blue=new T3.MeshBasicMaterial({color:NEU?0x2fd6d2:0x6ee5ff,transparent:true,opacity:.95,depthWrite:false,toneMapped:false});
   // Zwei offene Bögen lassen die Füße sichtbar und unterscheiden den Gegenspieler vom DU-Ring.
   for(const angle of [0,Math.PI]){
     for(const [inner,outer,halfSpan,material,order] of [

@@ -359,7 +359,9 @@ async function loadHoopKit(loader){
     const parts=['rim','board','arm'].map(n=>hoop.scene.getObjectByName(n));
     if(!model?.isMesh||!mesh?.isMesh||parts.some(o=>!o))throw Error('Modellknoten fehlen');
     const sim=new CordNet(mesh,grid);
-    if(SPORT){
+    if(NEU){model.material.normalMap=null;model.material.color.setHex(0xffc27a);
+      hoop.scene.traverse(o=>{const m=o.material;if(!m)return;const c={pad:0x22366f,metal:0x3b332c,frame:0xefe6d3,rim:0xe8762c}[m.name];if(c!==undefined)m.color.setHex(c).convertSRGBToLinear();});
+    }else if(SPORT){
       model.material.color.multiply(new T3.Color(0xffe5d0));
       model.material.roughness=.57;
       model.material.envMapIntensity=.55;

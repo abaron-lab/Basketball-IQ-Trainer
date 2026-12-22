@@ -94,7 +94,9 @@ function addP(r,team,num,o={}){
     if(taken.has(num)){num=11;while(taken.has(num))num++;}
   }
   p.num=num;
-  p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);ROLE[r]=p;return p;}
+  p.rig=(GLB.ok?makeGLBRig:makeRig)(team===HTEAM?'home':'away',num,r==='H'?myLook():randLook(lookRandom));scene.add(p.rig.root);p.blobs=[blob(),blob(),blob()];players.push(p);
+  if(r!=='H'&&p.rig.glb)p.rig.ph=(1+(players.length%2)*.5+((players.length*.618)%1-.5)*.36)%1; // eigener Schrittrhythmus (linker oder rechter Fuß zuerst, leicht versetzt), sonst laufen alle im Gleichschritt
+  ROLE[r]=p;return p;}
 function clearPlayers(){hallEvent=null;fanTime=-Infinity;players.forEach(p=>{scene.remove(p.rig.root);p.rig.skeleton?.dispose();p.blobs.forEach(b=>{scene.remove(b);b.material.dispose();});});players=[];ROLE={};GUARD={};HTEAM='off';}
 function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 // Höchsttempo einer Figur in m/s (Spitze, nicht Durchschnitt). goTo streckt zu kurze Abschnitte, damit niemand schneller
@@ -102,17 +104,24 @@ function setPath(p,pts,lin){p.path=pts;p.pt=0;p.lin=!!lin;}
 // 1,5-Fachen des Durchschnitts, bei linearen Wegen kommen Antritt und Bremsen dazu (evalPath). Rückgabe: Ankunftszeit,
 // damit Folgeaktionen (Korbleger, Ergebnis) erst dann starten.
 const RUN_MAX=7;
+// Obergrenze in movePlayers für alles zusammen: geplanter Weg plus Aufholen nach einem Umweg.
+const RUN_TOP=7.5;
 function goTo(p,list,lin){let x=p.x,z=p.z,t0=0,t1=0;const pts=[[0,x,z]];
   for(const[t,nx,nz]of list){const d=Math.hypot(nx-x,nz-z),need=lin?Math.max(d/RUN_MAX+.14,d*4/3/RUN_MAX):d*1.5/RUN_MAX;
     t1+=Math.max(t-t0,d>.05?need:0);t0=t;x=nx;z=nz;pts.push([t1,nx,nz]);}
+  // Aus vollem Lauf ohne neuen Antritt weiter, wenn es ungefähr in dieselbe Richtung geht
+  if(p.spd>1.5&&pts[1]){const dx=pts[1][1]-p.x,dz=pts[1][2]-p.z,d=Math.hypot(dx,dz);if(d>.8&&(dx*p.vx+dz*p.vz)/(d*p.spd)>.6)pts.rollIn=true;}
   setPath(p,pts,lin);return t1;}
 // Dauer für einen Lauf zu (x, z) mit durchschnittlich v m/s, mindestens min Sekunden
 function evalPath(P,t,lin){const L=P[P.length-1];if(t<=P[0][0])return[P[0][1],P[0][2]];if(t>=L[0])return[L[1],L[2]];
-  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);if(!lin)u=smooth(u);
+  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(t<=b[0]){let u=(t-a[0])/(b[0]-a[0]);
+    // Mitten im Lauf beginnen (rollIn), ohne Bremsen ankommen (rollOut), auslaufen (coast), siehe js/flow.js
+    const ri=P.rollIn&&i===0,ro=P.rollOut&&i===P.length-2;
+    if(P.coast)u=u*(2-u);else if(!lin)u=ri&&ro?u:ri?u*(1+u-u*u):ro?u*u*(2-u):smooth(u);
     else{
       // Kurzer Antritt und Bremsweg, Ankunft weiterhin zur vorgegebenen Zeit. Nur am Start, am Ziel und an
       // scharfen Richtungswechseln (pathStop); an geraden Zwischenpunkten läuft der Spieler ohne Halt weiter.
-      const ramp=Math.min(.14/(b[0]-a[0]),.25),r0=pathStop(P,i)?ramp:0,r1=pathStop(P,i+1)?ramp:0,v=1/(1-(r0+r1)*.5);
+      const ramp=Math.min(.14/(b[0]-a[0]),.25),r0=!ri&&pathStop(P,i)?ramp:0,r1=!ro&&pathStop(P,i+1)?ramp:0,v=1/(1-(r0+r1)*.5);
       if(u<r0)u=v*u*u/(2*r0);
       else if(u>1-r1)u=1-v*(1-u)*(1-u)/(2*r1);
       else u=v*(u-r0*.5);
@@ -203,10 +212,12 @@ function movePlayers(dt){
   for(const p of players){p.travel=0;p.startX=p.x;p.startZ=p.z;}
   if(dt<=0)return;
   for(const p of players)if(p.path&&G.phase!=='menu')footSfx(p,dt);
+  flowPlayers();
   const steps=Math.ceil(dt/.025),h=dt/steps;
   for(let step=0;step<steps;step++){
     for(const p of players){
       p.dx=p.dz=p.stepX=p.stepZ=0;
+      if(p.flow){flowStep(p,h);continue;}
       if(!p.path)continue;
       const [x,z]=evalPath(p.path,p.pt,p.lin);
       p.pt+=h;
@@ -214,6 +225,7 @@ function movePlayers(dt){
       // Nach einem Umweg dosiert zum geplanten Laufweg zurückkehren.
       const error=Math.hypot(x-p.x,z-p.z),gain=Math.min(1-Math.exp(-7*h),3*h/(error||1));
       p.dx=tx-x+(x-p.x)*gain;p.dz=tz-z+(z-p.z)*gain;
+      const fast=Math.hypot(p.dx,p.dz)/(RUN_TOP*h);if(fast>1){p.dx/=fast;p.dz/=fast;}
     }
     for(const p of players)steerStep(p,h);
     limitContact();
@@ -221,6 +233,7 @@ function movePlayers(dt){
   }
   const k=1-Math.exp(-dt*15);
   for(const p of players){
+    if(p.flow){flowDone(p);p.flow.x=lerp(p.flow.x,(p.x-p.startX)/dt,.5);p.flow.z=lerp(p.flow.z,(p.z-p.startZ)/dt,.5);}
     const vx=(p.x-p.startX)/dt,vz=(p.z-p.startZ)/dt;
     p.ax=(vx-p.vx)*15;p.az=(vz-p.vz)*15;
     p.vx=lerp(p.vx,vx,k);p.vz=lerp(p.vz,vz,k);p.spd=Math.hypot(p.vx,p.vz);
@@ -241,19 +254,25 @@ function footSfx(p,dt){const P=p.path,t0=p.pt,t1=p.pt+dt;
     if(p.stepD>.55+.13*p.spd){p.stepD=0;sfx.step(p,clamp(.08+.035*p.spd,.1,.28));}}}
 function angTo(dx,dz){return Math.atan2(dx,-dz);}
 function wrapA(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+// Ball nach einem Rebound oder hohen Fang weich vor die Brust holen (y: Höhe jetzt, wait: Pause, d: Dauer)
+function lowerBall(p,y,wait=.12,d=.45){p.armsUp=0;p.bring={y,wait,d,t:0};}
 function faceP(p,dt){
   const r=p.rig;
   // Blickrichtung
   let ta;
   if(ball.owner===p)ta=(p.spd>1.5&&G.phase!=='decide'&&!ball.hold)?angTo(p.vx,p.vz):angTo(-p.x,-p.z);
-  else if(p.team==='def')ta=angTo(ball.x-p.x,ball.z-p.z);
+  else if(p.team==='def'){
+    // Im Sprint in Laufrichtung drehen (nur der Kopf schaut zum Ball), sonst Blick zum Ball
+    p.sprint=p!==Hd&&p.role!=='M'&&p.spd>(p.sprint?3.4:4.4);
+    ta=p.sprint?angTo(p.vx,p.vz):angTo(ball.x-p.x,ball.z-p.z);
+  }
   else ta=p.spd>2.2?angTo(p.vx,p.vz):angTo(ball.x-p.x,ball.z-p.z);
   if(p.team==='off'&&p.armsUp>0)ta=angTo(-p.x,-p.z);
   // Empfänger schauen zum Passgeber, außer Angreifer im Sprint (Körper in Laufrichtung, nur der Kopf dreht zum Ball)
   const recv=(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p)&&!(p.team==='off'&&p.spd>2.2);
   if(p.targetLook&&(p.act?.k==='pass'||recv))ta=angTo(p.targetLook.x-p.x,p.targetLook.z-p.z);
-  // Beim Jubel nicht dem abprallenden Ball hinterherdrehen.
-  if(!p.act?.gesture)p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
+  // Beim Jubel nicht dem abprallenden Ball hinterherdrehen, beim Block nicht in der Luft umdrehen (nur der Kopf folgt dem Ball).
+  if(!p.act?.gesture&&!(p.jy>.03&&(p.act?.k==='block'||p.act?.k==='layup'&&ball.fl&&!ball.fl.shot)))p.ang+=wrapA(ta-p.ang)*Math.min(1,dt*9);
   // Spieler können am Bildrand herauslaufen oder verdeckt werden. Ein Abstand
   // zum eigenen Spieler oder zur Kamera darf sie mitten im Bild nicht ausblenden.
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
@@ -263,7 +282,7 @@ function poseP(p,dt){
   const r=p.rig,k=1-Math.exp(-dt*14),c=r.cur;
 
   const run=clamp(p.spd/5.5,0,1),ph=p.ph,def=p.team==='def',A=p.act;
-  let jy=0;if(A){A.t+=dt;if(A.t>=A.d)p.act=null;}
+  let jy=0;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d)p.act=null;}
   let crouch=def?(p.spd>3.5?.07:.15):(p===Hd?.06:.03);if(p.armsUp>0)crouch=0;
   const T={hipsY:.95-crouch*.85+Math.abs(Math.sin(ph))*.05*run,torsoX:run*.2+crouch*1.1};
   for(let i=0;i<2;i++){const sg=i?1:-1,sw=Math.sin(ph+(i?Math.PI:0));
@@ -379,6 +398,7 @@ function finishBallContact(){
         fly({x:r.x,y:1.24,z:r.z},.23,.16,null,{pass,receiver:r,tipped:true});
       }else if(pass){
         ball.owner=r;ball.hold=pass.hold;r.drib=0;
+        if(ball.y>1.34)r.bring={y:ball.y,wait:.05,d:.25,t:0};
         act(r,'catch',pass.catchTime);
         if(pass.from)pass.from.targetLook=null;r.targetLook=null;
         pass.after?.();
@@ -459,6 +479,17 @@ function bounceBall(f,dt){const F=BALLF;
       f.vy=v*F.e;f.vx*=F.fr;f.vz*=F.fr;if(f.vy<.7)f.vy=0;}}
   else{const k=Math.exp(-dt*F.roll);f.vx*=k;f.vz*=k;if(Math.hypot(f.vx,f.vz)<.04)ball.free=null;}
   ball.spin+=dt*Math.hypot(f.vx,f.vz)/F.r;}
+// Der freie Ball prallt an Beinen und Hüfte ab, statt durch die Figuren zu rollen.
+function bodyBounce(f){
+  if(ball.y>1.05)return;
+  for(const p of players){
+    const x=ball.x-p.x,z=ball.z-p.z,d=Math.hypot(x,z),r=BALL_RADIUS+.17;
+    if(d>=r||d<.001||p.jy>ball.y)continue;
+    const nx=x/d,nz=z/d,v=f.vx*nx+f.vz*nz;
+    ball.x=p.x+nx*r;ball.z=p.z+nz*r;
+    if(v<0){f.vx-=1.45*v*nx;f.vz-=1.45*v*nz;}
+  }
+}
 function finishShot(f){
   const end=f.end;f.end=null;
   end?.(f.make,f.motion.hits);
@@ -548,8 +579,9 @@ function updBall(dt){
     if(u>=1&&!f.receiver){ball.fl=null;if(f.b.y<.3){sfx.bounce(ball);const vy=Math.max((f.b.y-f.a.y-4*f.h)/f.d,-BALLF.vmax);
       ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end?.();}}
   else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
-    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);}
-    else{ball.x=o.x+lx*o.dside*.36+fx*.3;ball.z=o.z+lz*o.dside*.36+fz*.3;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
+    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);
+      if(o.bring){const b=o.bring;b.t+=dt;const u=smooth(clamp((b.t-b.wait)/b.d,0,1));if(u===1||sa||o.act?.k==='layup')o.bring=null;else ball.y=lerp(b.y,ball.y,u);}}
+    else{const ahead=NEU?.3+.16*clamp((o.spd-2)/4,0,1):.3;ball.x=o.x+lx*o.dside*.36+fx*ahead;ball.z=o.z+lz*o.dside*.36+fz*ahead;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
       ball.y=BALL_RADIUS+.84*4*phase*(1-phase);ball.spin+=dt*8;
       if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
       if(o.drop){
@@ -560,7 +592,7 @@ function updBall(dt){
       }
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(ball);o.lastCos=c;}}
   else if(ball.free&&!ball.free.inNet){
-    const f=ball.free;bounceBall(f,dt);
+    const f=ball.free;bounceBall(f,dt);bodyBounce(f);
     if(f.flight&&f.afterScore){
       f.flight.motion.time+=dt;
       if(f.flight.motion.time>=(f.flight.firstHit??f.flight.d)+1.5){
