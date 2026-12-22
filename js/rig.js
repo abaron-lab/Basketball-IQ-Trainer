@@ -420,6 +420,19 @@ function footIK(p,r,c,dt,s,busy){
     ik2(L,T,pole,1);
     L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
 }
+// Neuer Look: Die Mocap-Daten des Sprungwurfs enthalten keine Handgelenke. Bis zum Abwurf die Finger hinter dem Ball
+// aufrichten, danach die Hand nach vorn abklappen und halten, bis der Arm sinkt. Winkel der Finger gegen die Senkrechte
+// (Bogenmaß, nach vorn positiv) über die Clip-Zeit; die Hand wird nur nach vorn gedreht, nie zurück.
+const SNAP=[[.15,-.75],[.205,-.42],[.245,-.3],[.335,1.9],[1,1.9]];
+function shotSnap(r,t,a){
+  if(t<=SNAP[0][0]||t>=.68)return;
+  const arm=r.arms[0],hand=arm.hand,i=SNAP.findIndex(k=>k[0]>=t),[t0,v0]=SNAP[i-1],[t1,v1]=SNAP[i];
+  const finger=arm.palm.getWorldPosition(_fT).sub(hand.getWorldPosition(_fA));
+  const tilt=Math.atan2(finger.x*Math.sin(a)+finger.z*Math.cos(a),finger.y);
+  const w=smooth(clamp((t-.15)/.05,0,1))*smooth(clamp((.68-t)/.18,0,1));
+  const turn=Math.max(0,lerp(v0,v1,smooth((t-t0)/(t1-t0)))-tilt)*w;
+  if(turn>.001)rotWorld(hand,_fQ.setFromAxisAngle(_fH.set(Math.cos(a),0,-Math.sin(a)),turn));
+}
 // Der Wurfclip gibt die Handdrehung vor. Die tatsächliche Handfläche
 // bis zur Freigabe an den Ball legen, auch bei anderer Körpergröße.
 function shotGrip(r,t,a){
@@ -434,6 +447,21 @@ function shotGrip(r,t,a){
   arm.lo.getWorldPosition(_fPole);
   const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));
   ik2(arm,target,_fPole,w);
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  hand.updateMatrixWorld(true);
+}
+// Neuer Look: Im Wurfclip kippt der Ellbogen nach dem Abwurf nach oben weg und springt dann zurück. Von der Lage beim
+// Abwurf gleichmäßig zur gestreckten Haltung führen (r.elbow: Versatz zur Schulter, vorn/oben/seitlich); die Hand bleibt, wo sie ist.
+const ELBOW_UP=[.13,.25,0];
+function shotElbow(r,t,a){
+  if(t<.15||t>=.38)return;
+  const arm=r.arms[0],hand=arm.hand,sn=Math.sin(a),cs=Math.cos(a);
+  const S=arm.up.getWorldPosition(_fH),E=arm.lo.getWorldPosition(_fPole).sub(S);
+  if(t<=.24){r.elbow=[E.x*sn+E.z*cs,E.y,E.x*cs-E.z*sn];return;}
+  if(!r.elbow)return;
+  const u=smooth((t-.24)/.1),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
+  hand.getWorldQuaternion(_fQ);
+  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.38-t)/.05,0,1)));
   hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
   hand.updateMatrixWorld(true);
 }
@@ -765,7 +793,9 @@ function poseGLB(p,dt){
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
+  if(NEU&&cl==='shot')shotSnap(r,A.t,a);
   if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
+  if(NEU&&cl==='shot')shotElbow(r,A.t,a);
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
