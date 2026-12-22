@@ -566,7 +566,7 @@ function updBall(dt){
       ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end?.();}}
   else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
     if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);}
-    else{ball.x=o.x+lx*o.dside*.36+fx*.3;ball.z=o.z+lz*o.dside*.36+fz*.3;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
+    else{const ahead=NEU?.3+.16*clamp((o.spd-2)/4,0,1):.3;ball.x=o.x+lx*o.dside*.36+fx*ahead;ball.z=o.z+lz*o.dside*.36+fz*ahead;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
       ball.y=BALL_RADIUS+.84*4*phase*(1-phase);ball.spin+=dt*8;
       if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
       if(o.drop){

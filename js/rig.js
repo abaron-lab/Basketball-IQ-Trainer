@@ -462,6 +462,21 @@ function calmNeck(r){if(!r.nref||window.__neckOff)return;r.root.updateMatrixWorl
   for(const s of['L','R']){const sh=r.B['shoulder'+s],ua=r.B['upper_arm'+s];if(!sh||!ua)continue;
     capElev(sh,_nv.copy(ua.getWorldPosition(_v2)).sub(sh.getWorldPosition(_v3)).normalize(),cu,R['e'+s]+NECK.sh);}
   capElev(r.B.head,_nv.set(0,0,1).applyQuaternion(r.headA.getWorldQuaternion(_q1)),cu,R.h+NECK.up);}
+// Korbleger aus dem Lauf: von einem Bein abspringen. Das Knie auf der Wurfseite geht hoch, das Sprungbein bleibt lang
+// und zieht nach. Die Aufnahme zeigt nur einen beidbeinigen Sprung.
+function leapLegs(p,r,A,lx,lz,fx,fz,sb,jy){
+  if(!A?.leap||A.k!=='layup'||!r.legs?.[0].up)return;
+  const t=A.t,knee=smooth(clamp(t/.13,0,1))*(1-smooth(clamp((t-.36)/.24,0,1))),trail=smooth(clamp(t/.1,0,1))*(1-smooth(clamp((t-.42)/.2,0,1)));
+  const k=GLB.s*r.root.scale.y;
+  for(const L of r.legs){const sd=L.k==='L'?-1:1,drive=sd===-sb,w=drive?knee:trail;if(w<.002)continue;
+    L.up.getWorldPosition(_fH);const [f,down,out]=drive?[.24,.5,.02]:[-.2,.79,.03];
+    _fP.set(_fH.x+fx*f*k+lx*sd*out,_fH.y-down*k,_fH.z-(fz*f*k+lz*sd*out));
+    _fPole.set(_fH.x+fx*1.2,_fH.y+(drive?.1:-.4),_fH.z-fz*1.2);
+    L.hand.getWorldQuaternion(_fQ);ik2(L,_fP,_fPole,w);
+    // Fußspitze: am Knie locker, am Sprungbein gestreckt
+    _fQ.premultiply(_fQ2.setFromAxisAngle(_fT.set(lx,0,-lz),drive?.25:.75));
+    const q=L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ);L.hand.quaternion.slerp(q,w);L.hand.updateMatrixWorld(true);}
+}
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
   const viewZ=-_v1.set(p.x,.8,-p.z).applyMatrix4(cam.matrixWorldInverse).z;
@@ -619,6 +634,22 @@ function poseGLB(p,dt){
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));
     rotWorldN(r.B.spine001,_q1.setFromAxisAngle(UPV,-c.hyw*.4));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(UPV,-c.hyw*.3));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,-c.hyw*.3));}
+  // Schritt aus der wirklichen Beinstellung: +1 = linkes Knie vorn, −1 = rechtes. Arme und Schultern richten sich danach,
+  // damit immer der Arm gegenüber dem vorderen Bein nach vorn schwingt.
+  if(NEU){const kl=r.B.shinL?.getWorldPosition(_v2),kr=r.B.shinR?.getWorldPosition(_v3);
+    c.gait=kl&&kr?clamp(((kl.x-kr.x)*fx-(kl.z-kr.z)*fz)/(.5*GLB.s*r.root.scale.y),-1,1):0;}
+  // Neuer Look: Wer läuft, neigt den Oberkörper nach vorn, mit Ball deutlich mehr (Aufnahmen echter Spieler: 17 bis 38°).
+  // Die Schultern drehen gegen den Schritt, der Blick bleibt vorn.
+  if(NEU){
+    const carry=ball.owner===p&&!ball.hold,go=busy||watch||A&&A.k!=='pass'||c.bk>.5?0:carry?.11+.13*smooth(clamp(s/5,0,1)):c.runs?.12*smooth(clamp((s-1.5)/4,0,1)):0;
+    c.bow=lerp(c.bow||0,go,1-Math.exp(-dt*7));
+    c.twist=lerp(c.twist||0,(carry||c.runs)&&!busy&&!watch?.16*clamp(s/4,0,1):0,1-Math.exp(-dt*7));
+    if(c.bow>.005||c.twist>.005){r.root.updateMatrixWorld(true);
+      const side=new T3.Vector3(lx,0,-lz),tw=-c.twist*c.gait;
+      rotWorldN(r.B.spine001,_q1.setFromAxisAngle(side,c.bow*.45));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(side,c.bow*.3));
+      rotWorldN(r.B.spine003,_q1.setFromAxisAngle(side,c.bow*.25));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,tw));
+      rotWorldN(r.B.head,_q1.setFromAxisAngle(side,-c.bow*.75));rotWorldN(r.B.head,_q1.setFromAxisAngle(UPV,-tw));}
+  }
   // Beim Antritt nach vorne lehnen, beim Abbremsen und Schneiden gegenstemmen.
   const forward=(p.ax||0)*fx+(p.az||0)*fz,lateral=(p.ax||0)*lx+(p.az||0)*lz;
   const lean=busy?0:1;
@@ -631,6 +662,7 @@ function poseGLB(p,dt){
   r.root.rotation.x=c.pitch;r.root.rotation.z=c.roll;
   r.root.updateMatrixWorld(true);
   footIK(p,r,c,dt,s,busy);
+  if(NEU)leapLegs(p,r,A,lx,lz,fx,fz,sb,jy);
   // Ball in den Händen: an den Knoten BALL des Aktions-Clips, weich vom zuletzt gezeigten Platz aus
   if(r.ballN&&c.aw>0&&A&&/shoot|layup|catch/.test(A.k)&&ball.owner===p&&(ball.hold||A.k==='catch')&&!ball.fl){
     if(!c.ab){c.ab=0;c.b0=[BL.x,BL.y,BL.z];}c.ab=Math.min(1,c.ab+dt/.08);
@@ -639,7 +671,12 @@ function poseGLB(p,dt){
   else c.ab=0;
   // Arme: Ziele in Spielkoordinaten (x, y, z) relativ zur Blickrichtung
   const loc=(sx,y,f)=>[p.x+lx*sx+fx*f,y,p.z+lz*sx+fz*f];
-  const T=[null,null];let track=false;
+  const T=[null,null];let track=false,swinging=false;
+  // Laufarm (neuer Look), von der Schulter aus: vorn Hand auf Brusthöhe vor der Schulter, hinten Hand an der Hüfte und
+  // Ellbogen hinter dem Rücken. Immer gegengleich zum Bein (c.gait), mit dem Tempo größer.
+  const armSwing=sd=>{const up=r.arms.find(q=>q.s===sd).up.getWorldPosition(_v1),k=GLB.s*r.root.scale.y;
+    const u=.5+.5*clamp(c.gait*sd*1.25,-1,1)*smooth(clamp(s/4,.35,1)),out=lerp(.08,.015,u)*sd*k,f=lerp(-.1,.31,u)*k;
+    return[up.x+lx*out+fx*f,up.y-lerp(.37,.21,u)*k,-up.z+lz*out+fz*f];};
   const wristReach=BALL_RADIUS+.038;
   const onBall=sd=>[ball.x+lx*sd*wristReach-fx*.03,ball.y-.02,ball.z+lz*sd*wristReach-fz*.03];
   // armsUp über 3: den ganzen Anlauf lang eng am Ballführer. Ist der Ball weg, gehen die Hände wieder herunter.
@@ -655,7 +692,8 @@ function poseGLB(p,dt){
   else if(A&&A.k==='shoot'){if(ball.owner===p){track=true;T[sb>0?1:0]=[ball.x-fx*.08,ball.y-.1,ball.z-fz*.08];T[sb>0?0:1]=onBall(-sb);}
     else if(NEU&&A.t>.56){} // Nachklappen zu Ende, Arme gehen vorn herunter
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
-  else if(A&&A.k==='layup'){T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
+  else if(NEU&&A?.k==='layup'&&A.t>.42){} // Arme gehen vorn herunter
+  else if(A&&A.k==='layup'){if(NEU)T[sb>0?0:1]=loc(-sb*.28,1.25+jy,.35);T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
   else if(A?.k==='pass'&&(A.side||A.bounce)){
     const u=smooth(clamp(A.t/PASS_SET,0,1));
     track=true;
@@ -685,6 +723,9 @@ function poseGLB(p,dt){
     const swing=pace*step+(1-pace)*.24*Math.sin((p.drib||0)*2);
     T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
+    // Neuer Look: Der freie Arm schwingt im Lauf angewinkelt mit, statt herunterzuhängen.
+    if(NEU){const pump=smooth(clamp((s-.8)/1.6,0,1))*(1-.75*c.guard),g=armSwing(-sb);
+      for(let j=0;j<3;j++)T[1-i][j]=lerp(T[1-i][j],g[j],pump);}
   }
   else if(def&&s<3.5&&!c.runs&&!watch){
     if(NEU){ // Ellbogen gebeugt, die Hand auf der Ballseite höher (Passweg), die andere tiefer (Dribbling)
@@ -692,6 +733,8 @@ function poseGLB(p,dt){
       const wide=lerp(.36,.48,smooth(clamp((low-.5)/.3,0,1))); // nah am Ball breiter
       T[0]=loc(-wide,1.0-.13*side+sway,.34);T[1]=loc(wide,1.0+.13*side-sway,.34);
     }else{T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}}
+  // Laufen ohne Ball: Ellbogen gebeugt, Hände nah am Körper. In der Aufnahme standen die Arme weit zur Seite ab.
+  else if(c.runs&&s>1.3){swinging=true;T[0]=armSwing(-1);T[1]=armSwing(1);}
   else if(!def&&s<1.2&&p!==Hd&&!watch){
     const ready=p.sel?.045*Math.sin(c.it*3+c.off):0;
     T[0]=loc(-.2,1.2+ready,.36);T[1]=loc(.2,1.2-ready,.36);
@@ -703,22 +746,22 @@ function poseGLB(p,dt){
   c.lr=[p.x,p.z,a];
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
-    if(t){const kk=track?1:1-Math.exp(-dt*16);if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
+    if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
     // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
     else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.25,.98,c[tk][1]>1.25+jy?.6:.32),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
+    // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter.
+    const lower=NEU&&ball.owner!==p?A?.k==='shoot'?smooth(clamp((A.t-.5)/.14,0,1)):A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):0:0;
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>
         bone.quaternion.slerp(c.layupStart[i][j],1-blend));
-      continue;
+      if(!lower)continue;
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
-    // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter.
-    const lower=NEU&&A?.k==='shoot'&&ball.owner!==p?smooth(clamp((A.t-.5)/.14,0,1)):0;
     if(lower)c[wk]=Math.max(c[wk],lower);
     const iw=passIK?c[wk]:c[wk]*Math.max(lower,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
-    const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
+    const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
   if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn

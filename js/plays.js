@@ -440,7 +440,7 @@ function buildLong(v,T,L,M,who){
   [TR,dT].forEach(p=>p&&(p.trail=true));
   const zH=ctr?-23.2:-15.6,zR=ctr?-10.2:-6.4,run=ctr?11.5:10.5;
   if(ctr){setPath(H,[[0,s*.9,-24.4],[T*.55,s*1.2,-23.6],[T,s*1.3,zH]]);}
-  else setPath(H,[[0,s*.5,-19.6],[T,s*.3,zH]],true);
+  else setPath(H,[[0,s*4.7,-21.6],[T*.25,s*4.0,-20.6],[T,s*.3,zH]],true); // Ball an der Seite erobert, dann mit Tempo nach vorne (nicht hinter dem Korb: Die Kamera führe durchs Netz)
   const fL=v==='longL',fR=v==='longR';
   const xr=ctr?4.3:4.4;
   setPath(RL,[[0,-xr,zR-run],[T,-xr-.2,zR+(fL?.4:0)]],true);setPath(RR,[[0,xr,zR-run-.3],[T,xr+.2,zR+(fR?.4:0)]],true);
@@ -455,8 +455,8 @@ function buildLong(v,T,L,M,who){
     const pS=pt(s*5.4,-20.4),pE=pt(s*5.0,-20.9);setPath(PG,[[0,pS.x,pS.z],[T*.7,pE.x,pE.z]]);
     if(v==='outlet')setPath(dP,[[0,s*3.2,-19.0],[T,s*1.4,-15.6]],true); // zurückgelaufen, der Aufbau ist frei
     else setPath(dP,[[0,s*4.4,-19.4],[T*.7,lerp(pE.x,H.path[2][1],.18),lerp(pE.z,zH,.18)+.35]]);} // stellt den kurzen Pass zu
-  else{setPath(dH,[[0,s*.9,-21.0],[T,s*2.2,zH-3.6]],true);setPath(dP,[[0,-s*1.6,-22.4],[T,-s*1.4,zH-3.2]],true);}
-  if(TR){setPath(TR,[[0,-s*2.2,ctr?-25:-21.6],[T,-s*2.0,zH-1.2]],true);setPath(dT,[[0,-s*2.8,ctr?-24.6:-21],[T,-s*2.6,zH-.8]],true);}
+  else{setPath(dH,[[0,s*6.4,-22.0],[T*.3,s*6.0,-21.4],[T,s*3.4,zH-2.6]],true);setPath(dP,[[0,-s*1.6,-24.4],[T*.35,-s*1.6,-23.9],[T,-s*1.4,zH-3.2]],true);}
+  if(TR){setPath(TR,[[0,-s*2.2,ctr?-25:-24.4],[T,-s*2.0,zH-1.2]],true);setPath(dT,[[0,-s*2.8,ctr?-24.6:-23.8],[T,-s*2.6,zH-.8]],true);}
   const ans=fL?'pass:RL':fR?'pass:RR':ctr?'pass:PG':'drive';
   const side=fL?'links':'rechts';
   const why=fL||fR?`Dein Flügel ${side} ist an allen Verteidigern vorbeigesprintet. Vor ihm war nur noch der Korb. ${ctr?'Der lange Pass ist der schnellste Weg nach vorne!':'Ein langer Pass ist schneller als jedes Dribbling!'}`
@@ -468,8 +468,8 @@ function buildLong(v,T,L,M,who){
         goTo(PG,[[1.6,s*3.4,-13.5]],true);goTo(H,[[1.6,s*1.2,-17]]);finish(1.4);},undefined,false);}
     else if(choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);}};}
   else out.outcome=(choice,ok,finish)=>{
-    if(choice==='drive'&&ok){ball.hold=false;const sx=Math.sign(H.x)||1,tx=sx*.55,tz=-1.2,du=Math.hypot(H.x-tx,H.z-tz)/6.3;
-      goTo(H,[[du,tx,tz]],true);goTo(dH,[[du,tx-sx*1.2,tz-4]]);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+    if(choice==='drive'&&ok){ball.hold=false;const sx=Math.sign(H.x)||1,tx=sx*.55,tz=-.95;
+      const t=runLay(H,tx,tz,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));goTo(dH,[[t,tx-sx*1.2,tz-4]]);}
     else if(choice==='drive'){goTo(H,[[1.4,H.x,-9.6]],true);[dL,dR].forEach((D,i)=>goTo(D,[[1.2,(i?1:-1)*1.3,-7.2]]));goTo(fL?RL:RR,[[1.2,(fL?-1:1)*3.6,-3.6]]);
       later(1.35,()=>{G.slowT=.4;sfx.bad();flash('Verteidigung ist zurück',TRY_COL);finish(1.1);});}
     else{const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);}};
@@ -1052,8 +1052,8 @@ function buildP3on1(v,T,L,M){
     if(choice==='pass:'+far.role&&lay){passTo(far,()=>{goTo(dA,[[.7,far.x*.5,-5.0]]);goTo(dH,[[.9,far.x*.6,far.z+3.2]],true);
       later(.7,()=>{flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
     if(choice&&choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,dA);return;}
-    if(choice==='drive'){if(ok){ball.hold=false;const sx=-s,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(H.x-tx,H.z-tz)/6.3);
-        goTo(H,[[du,tx,tz]],true);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+    if(choice==='drive'){if(ok){ball.hold=false;const sx=-s,tx=sx*.55,tz=-.95;
+        runLay(H,tx,tz,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
       else blocked(H,dA,finish);return;}
     goTo(H,[[.1,H.x,H.z]]);goTo(dA,[[.4,lerp(dA.x,H.x,.7),H.z+.9]]);later(.2,()=>{dA.armsUp=1.2;act(dA,'block',.8);});
     shootFrom(H,false,()=>{flash('Daneben',TRY_COL);sfx.bad();finish(.6);});};
@@ -1096,8 +1096,8 @@ function buildCTurn(v,T,L,M){
     const done=()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);};
     if(choice==='drive'||choice==='shot'){ball.hold=false;
       if(!ok){blocked(H,dH,finish);return;}
-      if(choice==='drive'){H.dside=-s;goTo(H,[[.5,midTo.x,midTo.z]],true);goTo(dH,[[.6,lerp(dH.x,hD.x,.5),lerp(dH.z,hD.z,.5)+.3]]);later(.5,()=>layShot(H,done));}
-      else{H.dside=s;goTo(H,[[.32,s*2.25,-.15],[.62,baseTo.x,baseTo.z]],true);goTo(dH,[[.6,lerp(dH.x,hD.x,.4)-s*.3,lerp(dH.z,hD.z,.4)-.2]]);later(.62,()=>layShot(H,done));}
+      if(choice==='drive'){H.dside=-s;runLay(H,midTo.x,midTo.z,()=>layShot(H,done),.3);goTo(dH,[[.6,lerp(dH.x,hD.x,.5),lerp(dH.z,hD.z,.5)+.3]]);}
+      else{H.dside=s;goTo(H,[[.32,s*2.25,-.15]],true);H.path.rollOut=true;goTo(dH,[[.6,lerp(dH.x,hD.x,.4)-s*.3,lerp(dH.z,hD.z,.4)-.2]]);later(.32,()=>runLay(H,baseTo.x,baseTo.z,()=>layShot(H,done),.2));}
       return;}
     const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);};
   return{ans:mid?'drive':'shot',helper:'dH',fake:late,outcome,onBall:true,noShot:true,feed:{from:'W',t0:T*.5,t1:T*.76},hold:true,
@@ -1179,8 +1179,8 @@ function buildPTrail(v,T,L,M){
   setPath(OW,[[0,-s*4.0,-26.5],[T,-s*4.2,-15.6]],true);setPath(dO,[[0,-s*3.4,-27.4],[T,-s*3.6,-16.4]],true);
   if(K){setPath(K,[[0,s*2.0,-28],[T,s*2.2,-17.4]],true);setPath(dK,[[0,s*1.4,-28.6],[T,s*1.6,-18.2]],true);}
   const outcome=(choice,ok,finish)=>{
-    if(choice==='drive'){if(ok){ball.hold=false;const tx=-s*.55,tz=-1.2,du=Math.max(.6,Math.hypot(H.x-tx,H.z-tz)/6.3);H.dside=s;
-        goTo(H,[[du,tx,tz]],true);later(du,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
+    if(choice==='drive'){if(ok){ball.hold=false;const tx=-s*.55,tz=-.95;H.dside=s;
+        runLay(H,tx,tz,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
       else blocked(H,dH,finish);return;}
     if(choice==='shot'){goTo(H,[[.7,H.x*.6,H.z-1.0]]);ball.hold=true;
       players.forEach(p=>{if(p.team==='off'&&p!==H&&p.z<-7)goTo(p,[[1.1,p.x*1.1,Math.min(-4.6,p.z+5)]],true);if(p.team==='def'&&p.z<-8&&p!==dH)goTo(p,[[1.1,p.x*.8,Math.min(-3.8,p.z+5.5)]],true);});

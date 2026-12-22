@@ -169,6 +169,15 @@ function camInside(hx,hz,ox,oz){let k=1;
   if(oz)k=Math.min(k,((oz>0?CAM_BOX.zMax:CAM_BOX.zMin)-hz)/oz);
   return clamp(k,0,1);}
 const tmpCam=new T3.PerspectiveCamera(50,1,.1,200);
+// Hallendach über den Tribünen (Oberkante 7 m, z = 15,3): höchstens so viel der sichtbaren Höhe.
+const ROOF={max:.17,sit:.1,lift:1.8};
+const roofV=new T3.Vector3();
+// Anteil der Höhe über der Tribünenkante in Blickrichtung, für tmpCam mit Maßstab f und Bildmitte py
+function roofShare(f,py){
+  tmpCam.getWorldDirection(roofV);const n=Math.hypot(roofV.x,roofV.z)||1,dx=roofV.x/n,dz=roofV.z/n,p=tmpCam.position;
+  const d=Math.min(dz<-.05?(-15.3-p.z)/dz:99,Math.abs(dx)>.05?(Math.sign(dx)*20.6-p.x)/dx:99);
+  roofV.set(p.x+dx*d,7,p.z+dz*d).applyMatrix4(tmpCam.matrixWorldInverse);
+  return(py-f*roofV.y/-roofV.z)/VH;}
 function computeFit(){
   W=innerWidth;H=cv.clientHeight||innerHeight;VH=Math.min(H,innerHeight||H);fitPR();renderer.setSize(W,H,false);fxSize();
   // Unterkante aus der sichtbaren Höhe (VH), nicht aus dem Canvas: In Safari ist der Canvas um die Leisten höher,
@@ -226,8 +235,18 @@ function computeFit(){
     const h0=CP.h,top=Math.min(h0+CAM_LIFT*t,camTop()-.1);
     for(let h=h0+.3;m.fill<CAM_FILL&&h<=top+.001;h+=.3){CP.h=h;const n=measure();if(n.fill<m.fill+.002){CP.h=h-.3;break;}m=n;}
   }
-  const{mnx,mxx,mny,mxy,f}=m;
-  let px=left+rw/2-f*(mnx+mxx)/2,py=top+rh/2+f*(mny+mxy)/2;const slack=rh-f*(mxy-mny);if(slack>0)py+=slack*((sc.featured||sc.driveRead)?.06:NEU?lerp(.42,.22,t):.42);
+  // Rest der Höhe, der nach dem Einpassen frei bleibt: Der Anteil sagt, wie weit die Szene nach unten rückt.
+  let sit=(sc.featured||sc.driveRead)?.06:NEU?lerp(.42,.22,t):.42;
+  const place=()=>{const s=rh-m.f*(m.mxy-m.mny);return top+rh/2+m.f*(m.mny+m.mxy)/2+(s>0?s*sit:0);};
+  // Neuer Look, Querformat: Breite Aufstellungen (Einwurf, Durchbruch vom Flügel) ließen über den Tribünen ein Drittel
+  // Hallendach frei. Erst die Szene höher setzen, dann die Kamera etwas anheben (höchstens ROOF.lift), bis es passt.
+  if(NEU&&t<.25&&!replayAngle&&cameraChoice!=='player'&&cameraChoice!=='broadcast'){
+    const cap=Math.min(CP.h+ROOF.lift,camTop()-.1);
+    while(sit>ROOF.sit&&roofShare(m.f,place())>ROOF.max)sit=Math.max(ROOF.sit,sit-.04);
+    while(CP.h+.2<=cap&&m.fill<.8&&roofShare(m.f,place())>ROOF.max){CP.h+=.2;m=measure();}
+  }
+  const{mnx,mxx,f}=m;
+  const px=left+rw/2-f*(mnx+mxx)/2,py=place();
   // Während der Wurfkamera nicht die Spielkamera-Optik setzen (perfAdapt ruft computeFit mitten im Wurf auf);
   // endCam() kommt immer zusammen mit computeFit(), das sie danach wieder anlegt.
   fit={f,px,py,k:1};
@@ -537,7 +556,10 @@ function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
 // Korbleger mit der äußeren Hand: von rechts (x > 0) mit rechts werfen, links abspringen; von links umgekehrt (layupM).
 // dside > 0 = Ball links.
 function layShot(S,after,plan=null){
-  S.dside=S.x>0?-1:1;S.armsUp=1;act(S,'layup',.85);shooter=S;S.layupAttempt=true;rimCam(S);
+  const leap=S.leap;S.leap=null;
+  S.dside=(leap||S).x>0?-1:1;S.armsUp=1;act(S,'layup',.85,{leap:!!leap});shooter=S;S.layupAttempt=true;rimCam(leap||S);
+  // Aus dem Lauf: im Sprung weiter Richtung Korb fliegen und nach der Landung einen Schritt auslaufen
+  if(leap)goTo(S,[[LEAP_T,leap.x,leap.z],[LEAP_T+.4,leap.x+leap.ux*.35,leap.z+leap.uz*.35]],true);
   const make=plan?.make??true;
   const release=()=>{
     if(plan){
@@ -558,9 +580,20 @@ function layShot(S,after,plan=null){
   if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,release);}
   else{ball.owner=null;release();}
 }
-function layup(S,after){const sx=Math.sign(S.x)||1,tx=sx*.6,tz=-.9,d=Math.hypot(S.x-tx,S.z-tz),du=Math.max(.25,d/6.5);
-  const t=goTo(S,[[du,tx,tz]],true);if(ball.owner===S)ball.hold=false; // zum Korb dribbeln, nicht mit dem Ball in den Händen laufen
-  later(t,()=>layShot(S,after));}
+// Zum Korb laufen und ohne Bremsen abspringen: Die letzten Meter bis (tx, tz) legt der Spieler im Sprung zurück (S.leap, layShot).
+// Aus kurzer Entfernung oder aus dem Stand bleibt es beim beidbeinigen Abschluss. Rückgabe: Zeit bis zum Absprung.
+const LEAP_T=.6,LEAP_MAX=1.6;
+function runLay(S,tx,tz,shoot,min=0,v=6.3){
+  const dx=tx-S.x,dz=tz-S.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;
+  const air=d>1.3?Math.min(LEAP_MAX,d-.7):0,run=d-air,step=Math.min(1.5,run*.5); // die letzten Schritte etwas ruhiger
+  const at=k=>[tx-ux*k,tz-uz*k],t1=(run-step)/v,t2=t1+step/4.6;
+  const list=min>t2?[[min,...at(air)]]:[[t1,...at(air+step)],[t2,...at(air)]]; // mit Wartezeit gleichmäßig laufen
+  const t=goTo(S,air?list:[[Math.max(.25,min,d/v),tx,tz]],true);
+  if(air)S.path.rollOut=true;
+  later(t,()=>{S.leap=air?{x:tx,z:tz,ux,uz}:null;shoot();});
+  return t;}
+function layup(S,after){const sx=Math.sign(S.x)||1;
+  runLay(S,sx*.6,-.9,()=>layShot(S,after));if(ball.owner===S)ball.hold=false;} // zum Korb dribbeln, nicht mit dem Ball in den Händen laufen
 // Kamera-Moment: Schnitt auf eine tiefe Kamera neben dem Korb
 let camMode=null;
 let hallShotPaused=false,hallShotShown=false;
@@ -591,9 +624,12 @@ function passOk(Wp,finish){
     return;
   }
   if(Wp.finish==='layup'){
-    const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,du=Math.max(.5,Math.hypot(Wp.x-tx,Wp.z-tz)/6.5);
-    const t=goTo(Wp,[[du,tx,tz]],true);
-    passTo(Wp,()=>later(Math.max(.05,t-Wp.pt),()=>finishAttack(Wp,true,finish)),undefined,false);
+    const tx=(Math.sign(Wp.x)||1)*.6,tz=-.9,from=ball.owner||ball,far=Math.hypot(Wp.x-from.x,Wp.z-from.z);
+    // Erst fangen, dann abspringen: Bei langer Flugzeit läuft der Empfänger ruhiger, statt am Korb zu warten.
+    const catchAt=PASS_SET+Math.max(passT(far),.12+far/11)+.2;
+    let caught=false,ready=false;const go=()=>{if(caught&&ready)finishAttack(Wp,true,finish);};
+    runLay(Wp,tx,tz,()=>{ready=true;go();},Math.max(.5,catchAt));
+    passTo(Wp,()=>later(.05,()=>{caught=true;go();}),undefined,false);
   }else{
     const gather=!oldKickPresentation();
     passTo(Wp,()=>{
@@ -636,9 +672,8 @@ function animateOutcome(choice,ok){
   if(sc.outcome&&!generic){sc.outcome(choice,ok,finish);return;}
   if(choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish);return;}
   if(choice==='drive'){
-    if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-1.2,du=Math.max(.6,Math.hypot(Hd.x-tx,Hd.z-tz)/6.3);
-      const t=goTo(Hd,[[du,tx,tz]],true);const D=role('dH');goTo(D,[[t+.15,tx-sx*.7,tz-1.1]]);
-      later(t,()=>finishAttack(Hd,true,finish));}
+    if(ok){ball.hold=false;Hd.dside=-(Math.sign(Hd.x)||1);const sx=Math.sign(Hd.x)||1,tx=sx*.55,tz=-.95;
+      const t=runLay(Hd,tx,tz,()=>finishAttack(Hd,true,finish),.45);const D=role('dH');goTo(D,[[t+.15+LEAP_T*.6,tx-sx*.7,tz-1.6]]);}
     else blocked(Hd,blocker(),finish);
     return;}
   if(choice==='shot'||choice==='throw'){goTo(Hd,[[.1,Hd.x,Hd.z]]);jumpShot(ok,finish);}
