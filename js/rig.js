@@ -489,9 +489,14 @@ function poseGLB(p,dt){
   const a=c.facing,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
   const busy=A&&/shoot|layup|block|cheer|sad/.test(A.k);
   let yawT=0,slideWeight=0;
+  // Haltung je nach Lage (neuer Look): Ist der Wurf in der Luft, richten sich alle auf und schauen zu. Wer nach vorn
+  // läuft, läuft normal mit schwingenden Armen statt in der Hocke. Tief steht nur, wer verteidigt.
+  const shotAge=ball.fl?.shot?ball.fl.t:ball.free?9:0,watch=NEU&&shotAge>.12;
+  const ahead=s>.35?(p.vx*fx+p.vz*fz)/s:0;
+  c.runs=NEU&&ahead>.55&&s>(c.runs?.9:1.4);
   const sideways=p.vx*lx+p.vz*lz;
   if(s>.35&&!busy){const rel=Math.atan2(p.vx*lx+p.vz*lz,p.vx*fx+p.vz*fz),ar=Math.abs(rel);
-    if(def&&has('slide')&&has('slideM')){
+    if(def&&!watch&&has('slide')&&has('slideM')){
       const across=Math.abs(Math.sin(rel));
       slideWeight=smooth(clamp((across-.62)/.30,0,1))*smooth(clamp((s-.15)/.55,0,1))*(1-smooth(clamp((s-2.7)/1.3,0,1)));
     }
@@ -507,7 +512,7 @@ function poseGLB(p,dt){
   const mv=W.walk+W.jog+W.sprint,ub=clamp((s-2.6)/1.4,0,1);
   W.jogBack=mv*c.bk*(1-ub);W.runBack=mv*c.bk*ub;W.walk*=1-c.bk;W.jog*=1-c.bk;W.sprint*=1-c.bk;
   // Verteidiger rückwärts: tief in Abwehrhaltung (eigener Clip backD), erst bei hohem Tempo aufrecht rückwärts laufen
-  const bd=def&&has('backD')?1-clamp((s-1.7)/.8,0,1):0;W.backD=(W.jogBack+W.runBack)*bd;W.jogBack*=1-bd;W.runBack*=1-bd;
+  const bd=def&&!watch&&has('backD')?1-clamp((s-1.7)/.8,0,1):0;W.backD=(W.jogBack+W.runBack)*bd;W.jogBack*=1-bd;W.runBack*=1-bd;
   // traurig und unterwegs: sadWalk statt normalem Gehen
   const sadMv=A&&A.k==='sad'&&has('sadWalk')?clamp((s-.3)/.5,0,1):0;
   if(sadMv){W.sadWalk=(W.walk+W.jog+W.sprint+W.jogBack+W.runBack)*sadMv;for(const n of['walk','jog','sprint','jogBack','runBack'])W[n]*=1-sadMv;}
@@ -522,7 +527,8 @@ function poseGLB(p,dt){
   // Ballführer: Dribbel-Clip (Hand passend zur Ballseite), Takt an den Ball gekoppelt
   const sb=p.dside>0?1:-1;
   const drib=(!driving||p.travel===0)&&ball.owner===p&&!ball.hold&&has('dribble')&&!(A&&/shoot|layup|pass/.test(A.k))?1-clamp((s-.6)/1.6,0,1):0;
-  let cr=(def&&!(p.armsUp>0)?(NEU?.86:.5)*(1-smooth(clamp((s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
+  const low=watch||ball.owner===p?.12:lerp(.82,.5,smooth(clamp((Math.hypot(ball.x-p.x,ball.z-p.z)-2.2)/3,0,1)));
+  let cr=(def&&!(p.armsUp>0)?(NEU?low:.5)*(1-smooth(clamp(NEU&&ahead>.55?(s-.4)/1:(s-1.6)/2,0,1))):(p===Hd&&ball.owner===p&&!drib?.14:0))*(1-W.backD);
   // im Stand der ganze Dribbel-Clip, in Bewegung nur sein Oberkörper (dribbleU)
   const dmv=has('dribbleU')?clamp((s-.25)/.5,0,1):0,dF=drib*(1-dmv),dU=drib*dmv;if(A&&/shoot|layup|block|cheer/.test(A.k))cr=0;
   const air=clamp(jy/.12,0,1),cheer=A&&A.k==='cheer'&&A.t>=(A.dl||0)?1:0;
@@ -533,7 +539,7 @@ function poseGLB(p,dt){
   }
   const idleN=has('ready')?'ready':'idle';
   const tw={idle:0,ready:0,walk:W.walk,jog:W.jog,sprint:W.sprint,jogBack:W.jogBack,runBack:W.runBack,sadWalk:W.sadWalk||0,backD:W.backD,
-    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,pump:0,salute:0,victory:0,flex:0,threeUp:0,threeWide:0,dribble:0,dribbleM:0};
+    crouch:cr*(1-clamp(s/1.5,0,1)),crouchFwd:NEU?0:cr*clamp(s/1.5,0,1)*(1-c.bk),jump:air,dance:0,cheer:0,clap:0,pump:0,salute:0,victory:0,flex:0,threeUp:0,threeWide:0,dribble:0,dribbleM:0};
   tw[idleN]=W.idle;if(cheer)tw[c.ck]=1;if(dF)tw[sb>0?'dribbleM':'dribble']=dF;
   const keep=(1-air)*(1-cheer);
   for(const n of['idle','ready','walk','jog','sprint','jogBack','runBack','sadWalk'])tw[n]*=(1-cr)*(1-dF)*keep;
@@ -636,8 +642,18 @@ function poseGLB(p,dt){
   const T=[null,null];let track=false;
   const wristReach=BALL_RADIUS+.038;
   const onBall=sd=>[ball.x+lx*sd*wristReach-fx*.03,ball.y-.02,ball.z+lz*sd*wristReach-fz*.03];
-  if(A&&A.k==='block'||p.armsUp>0&&(def||!has('shot'))){T[0]=loc(-.24,2.2+jy,.18);T[1]=loc(.24,2.2+jy,.18);}
+  // armsUp über 3: den ganzen Anlauf lang eng am Ballführer. Ist der Ball weg, gehen die Hände wieder herunter.
+  const handsUp=p.armsUp>0&&(def||!has('shot'))&&!(NEU&&p.armsUp>3&&G.phase==='outcome'&&(s>2.2||Math.hypot(ball.x-p.x,ball.z-p.z)>1.9));
+  if(NEU&&handsUp&&!(A&&/block|catch/.test(A.k))&&ball.owner!==p&&shotAge<.55&&!(c.runs&&s>4.3)){
+    if(p.armsUp>3){T[0]=loc(-.3,1.8,.3);T[1]=loc(.3,1.8,.3);} // eng am Ballführer: beide Hände hoch, Ellbogen locker
+    else{ // Wurf stören: eine Hand hoch zum Ball, die andere hält das Gleichgewicht
+      const hs=(ball.x-p.x)*lx+(ball.z-p.z)*lz>=0?1:-1;
+      T[hs>0?1:0]=loc(hs*.14,1.98,.4);T[hs>0?0:1]=loc(-hs*.4,1.15,.28);
+    }
+  }
+  else if(A&&A.k==='block'||!NEU&&handsUp){T[0]=loc(-.24,2.2+jy,.18);T[1]=loc(.24,2.2+jy,.18);}
   else if(A&&A.k==='shoot'){if(ball.owner===p){track=true;T[sb>0?1:0]=[ball.x-fx*.08,ball.y-.1,ball.z-fz*.08];T[sb>0?0:1]=onBall(-sb);}
+    else if(NEU&&A.t>.56){} // Nachklappen zu Ende, Arme gehen vorn herunter
     else{T[sb>0?1:0]=loc(sb*.14,2.25+jy,.38);T[sb>0?0:1]=loc(-sb*.22,1.85+jy,.25);}}
   else if(A&&A.k==='layup'){T[sb>0?1:0]=ball.owner===p?(track=true,[ball.x,ball.y-.1,ball.z]):loc(sb*.14,2.3+jy,.3);}
   else if(A?.k==='pass'&&(A.side||A.bounce)){
@@ -670,12 +686,13 @@ function poseGLB(p,dt){
     T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
   }
-  else if(def&&s<3.5){
+  else if(def&&s<3.5&&!c.runs&&!watch){
     if(NEU){ // Ellbogen gebeugt, die Hand auf der Ballseite höher (Passweg), die andere tiefer (Dribbling)
       const side=clamp((ball.x-p.x)*lx+(ball.z-p.z)*lz,-1,1),sway=.03*Math.sin(c.it*2.6+c.off*6);
-      T[0]=loc(-.5,1.0-.13*side+sway,.34);T[1]=loc(.5,1.0+.13*side-sway,.34);
+      const wide=lerp(.36,.48,smooth(clamp((low-.5)/.3,0,1))); // nah am Ball breiter
+      T[0]=loc(-wide,1.0-.13*side+sway,.34);T[1]=loc(wide,1.0+.13*side-sway,.34);
     }else{T[0]=loc(-.62,1.12,.22);T[1]=loc(.62,1.12,.22);}}
-  else if(!def&&s<1.2&&p!==Hd){
+  else if(!def&&s<1.2&&p!==Hd&&!watch){
     const ready=p.sel?.045*Math.sin(c.it*3+c.off):0;
     T[0]=loc(-.2,1.2+ready,.36);T[1]=loc(.2,1.2-ready,.36);
   }
@@ -687,6 +704,8 @@ function poseGLB(p,dt){
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*16);if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
+    // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
+    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.25,.98,c[tk][1]>1.25+jy?.6:.32),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>
@@ -694,7 +713,10 @@ function poseGLB(p,dt){
       continue;
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
-    const iw=passIK?c[wk]:c[wk]*(1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    // Der Wurfclip nimmt die Arme sonst seitlich ausgebreitet herunter.
+    const lower=NEU&&A?.k==='shoot'&&ball.owner!==p?smooth(clamp((A.t-.5)/.14,0,1)):0;
+    if(lower)c[wk]=Math.max(c[wk],lower);
+    const iw=passIK?c[wk]:c[wk]*Math.max(lower,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}

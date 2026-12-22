@@ -1012,7 +1012,7 @@ function buildWHelp(v,T,L,M){
       if(ok)later(.3,()=>passTo(H,()=>{flash('Gut geholfen!','#7ff0ad');sfx.good();finish(.8);}));
       else later(.35,()=>passBad(C,finish,dH));}
     else{goTo(H,[[.3,hD.x,hD.z]]);
-      if(ok){later(.15,()=>passOk(C,finish));later(.3,()=>goTo(dC,[[.8,elbow.x+s*.3,elbow.z+.6]]));}
+      if(ok)later(.15,()=>{GUARD.C=dC;passOk(C,finish);});
       else later(.6,()=>passBad(H,finish,dH));}};
   return{ans:busy?'shot':'drive',helper:null,fake:false,outcome,ballAt:'PG',driveTo:meet,shotDir:'stay',rel:['PG','dPG','C','dC'],camSide:-s,
     pickUp:tP,camFix:{x:s*3.4,z:-7.0,dx:-s*.35,dz:.937}, // von oben auf deiner Seite: Aufbau, Center und du nebeneinander

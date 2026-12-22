@@ -464,7 +464,7 @@ function defRun(res,finish){const Mp=role('M'),Hb=ball.owner||role('B'),H=Hd;
   const bad=()=>{flash('Korb für die anderen',TRY_COL);sfx.bad();finish(.7);},good=t=>{flash(t,'#7ff0ad');sfx.good();defCheer();};
   const withM=fn=>ball.owner===Mp?fn():passTo(Mp,fn);
   const dribble=P=>{if(ball.owner===P)ball.hold=false;}; // wer mit dem Ball läuft, dribbelt
-  if(res==='stopDrive'){const D=Hb;dribble(D);const tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{act(H,'block',.6);H.armsUp=1;ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}
+  if(res==='stopDrive'){const D=Hb;dribble(D);const tx=lerp(D.x,H.x,.75),tz=lerp(D.z,H.z,.75)-.35,du=Math.max(.45,Math.hypot(tx-D.x,tz-D.z)/6.5),t=goTo(D,[[du,tx,tz]],true);later(t-.05,()=>{act(H,'catch',.45);ball.owner=H;ball.hold=true;G.slowT=.45;good('Gestoppt!');finish(1.2);});}
   else if(res==='steal'){const ix=lerp(Hb.x,Mp.x,.6),iz=lerp(Hb.z,Mp.z,.6);const du=goTo(H,[[.32,ix,iz-.1]],true);
     // Nach dem Ballgewinn dribbelt er nach vorn (nicht mit dem Ball an der Brust laufen)
     passTo(H,()=>{G.slowT=.45;good('Abgefangen!');ball.hold=false;goTo(H,[[1.6,ix*.4,-12]],true);finish(1.2);},Math.max(.4,du-PASS_SET),true,.4,Mp);}
@@ -621,4 +621,17 @@ function closeOut(D,X,delay){
   if(run>.1)steps.push([delay+run/5.2,lerp(D.x,end.x,run/d),lerp(D.z,end.z,run/d)]);
   steps.push([delay+run/5.2+Math.min(.42,d/2.3),end.x,end.z]);
   goTo(D,steps,true);
+}
+// Close-out nach dem richtigen Pass: Der Verteidiger reagiert erst, wenn der Ball unterwegs ist, und kommt knapp zu spät.
+// Beim Abwurf (release, Sekunden ab jetzt) fehlen ihm noch OPEN_GAP Meter, sonst wäre der freie Mitspieler wieder gedeckt.
+const OPEN_GAP=2.2;
+function lateCloseOut(D,X,release){
+  const e=pathEnd(X),react=.34+.12*ownPace(D,3),k=react*.5;
+  const a=pt(D.x+D.vx*k,D.z+D.vz*k),[ux,uz]=unitV(-e.x,-e.z),end=pt(e.x+ux*1.1,e.z+uz*1.1);
+  const d=Math.hypot(a.x-e.x,a.z-e.z),steps=[[react,a.x,a.z]];
+  if(d>OPEN_GAP+.1){const f=OPEN_GAP/d;steps.push([release,lerp(e.x,a.x,f),lerp(e.z,a.z,f)]);}
+  else steps.push([release,a.x,a.z]);
+  steps.push([release+.5,end.x,end.z]);
+  goTo(D,steps,true);
+  later(release-.05,()=>{D.armsUp=.5;});
 }

@@ -583,6 +583,7 @@ function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.
     camMode={pos:[qx/qn*Rw,2.9,Math.min(-.6,qz/qn*Rw)],look:[S.x*.38,rimHeight()-1.05,S.z*.38],t:0,snap:true};}
   else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
+const CATCH_SHOOT=.3; // Fang bis Wurfbeginn in Sekunden
 function passOk(Wp,finish){
   if(G.sc.driveRead?.reset){
     passTo(Wp,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();finish(.8);});
@@ -598,15 +599,15 @@ function passOk(Wp,finish){
     passTo(Wp,()=>{
       if(gather){
         if(G.sc.featured)flash(Wp.role==='K'?'Freie Ecke gefunden!':'Freien Flügel gefunden!','#7ff0ad');
-        goTo(Wp,[[.14,Wp.x*.987,Wp.z*.987],[.32,Wp.x*.964,Wp.z*.964]],true);
-        later(.14,()=>sfx.step(Wp,.15));later(.32,()=>sfx.step(Wp,.24));
+        goTo(Wp,[[.1,Wp.x*.987,Wp.z*.987],[.24,Wp.x*.97,Wp.z*.97]],true);
+        later(.1,()=>sfx.step(Wp,.15));later(.24,()=>sfx.step(Wp,.24));
       }
-      later(gather?.46:.18,()=>finishAttack(Wp,false,finish));
-    },undefined,true,gather?.46:.25);
+      later(gather?CATCH_SHOOT:.18,()=>finishAttack(Wp,false,finish));
+    },undefined,true,gather?CATCH_SHOOT:.25);
   }
   const D=GUARD[Wp.role];
   if(!D)return;
-  if(Wp.finish!=='layup')closeOut(D,Wp,PASS_SET+.08);
+  if(Wp.finish!=='layup')lateCloseOut(D,Wp,PASS_SET+(ball.pass||ball.fl).d+CATCH_SHOOT+.24*SHOT_K);
   else{
     const end=pathEnd(Wp);
     goTo(D,[[.12,D.x,D.z],[.95,end.x+Math.sign(D.x-end.x)*.65,end.z-.6]],true);
