@@ -1,4 +1,4 @@
-/* Neuer Look (?look=neu, js/neu.js): Flächen in zwei Tönen mit harter Kante, keine Verläufe, kein Leuchten.
+/* Neuer Look (Standard, js/neu.js): Flächen in zwei Tönen mit harter Kante, keine Verläufe, kein Leuchten.
    Die Farben aus app.css rechnet neuPaint() um, hier stehen nur Regeln, die mehr als die Farbe ändern. */
 html.neu{--n-dark:#101c42;--n-card:#1a2a5c;--n-card2:#213571;--n-line:rgba(255,255,255,.15);--n-cream:#fbf7ef;--n-gold:#ffc928;--n-orange:#ff7a1f;--n-orange2:#c24d00;--n-petrol:#1a7a84;--n-ink:#101c42}
 html.neu body{background:var(--n-dark);color:var(--n-cream)}

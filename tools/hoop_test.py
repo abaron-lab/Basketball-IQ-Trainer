@@ -120,7 +120,7 @@ def main():
             for age in ['U12','U14']:
                 for label in ['swish','ring-ein','leger-links','leger-rechts','ring-aus',
                               'brett','dbox-richtig','dbox-falsch','creb']:
-                    page.goto(url)
+                    page.goto(url+'?look=stil')
                     page.wait_for_function('window.__glb?.() && window.__cordNet?.()')
                     assert page.evaluate("LOOK==='stil' && !!ballMesh.material.normalMap && ballMesh.material.isMeshStandardMaterial")
                     if label=='swish':

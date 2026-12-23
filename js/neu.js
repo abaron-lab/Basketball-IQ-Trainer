@@ -1,8 +1,9 @@
-// ?look=neu (Probe): gemalter Zwei-Ton-Look wie in gezeichneten Erklärfilmen. Zwei Lichtstufen mit harter Schattenkante,
+// Standard-Look: gemalter Zwei-Ton-Look wie in gezeichneten Erklärfilmen. Zwei Lichtstufen mit harter Schattenkante,
 // keine Umrisse, kräftige Vereinsfarben (Weiß, Orange, Marineblau), Figur aus player_neu.glb (tools/blender_build_neu.py).
 // Teil des Spiels: Alle Dateien in js/ sind normale Skripte (kein Build), Reihenfolge wie in index.html.
 
-const NEU=/[?&]look=neu\b/i.test(location.search);
+// Die früheren Darstellungen gibt es nur noch zum Vergleich: ?look=stil, ?look=comic, ?look=klassisch
+const NEU=!/[?&]look=(stil|comic|klassisch)\b/i.test(location.search);
 const PLAYER_GLB=NEU?'player_neu.glb':'player.glb';
 // Der Sprungwurf aus der Aufnahme braucht etwas mehr Zeit zum Hochgehen als der alte Clip (Faktor auf die Spielzeit)
 const SHOT_K=NEU?1.3:1;
