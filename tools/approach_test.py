@@ -1,6 +1,6 @@
 """Anlauf mit schräger Hochformat-Kamera (camHi): Bleiben du und dein Verteidiger vom ersten Bild an im Bild?
 
-Spielt für alle Spielzüge mit camHi (wdrive, dkick, inb), alle Varianten, 4 gegen 4 und 5 gegen 5, die gewählten Stufen
+Spielt für alle Spielzüge mit camHi (wdrive, dkick, inb und TALL_VIEW), alle Varianten, 4 gegen 4 und 5 gegen 5, die gewählten Stufen
 und Seeds den Anlauf in Schritten von 0,05 s durch (ohne Rendern) und prüft in jedem Schritt:
 - du (H) und dein Verteidiger (dH) ganz im sichtbaren Bild (unter der Kopfzeile, über der Steuerung), sofern camHi
   wirkt (Hochformat; im Querformat steht die Kamera wie bisher hinter dir),
@@ -21,7 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_STEP, MAX_JERK, REST = 2.0, .6, .3
 
 PROBE = r'''
-window.apCases=(levels,seeds)=>{const o=[];for(const level of levels)for(const mode of [4,5])for(const play of ['wdrive','dkick','inb'])
+window.apCases=(levels,seeds)=>{const o=[];for(const level of levels)for(const mode of [4,5])for(const play of ['wdrive','dkick','inb',...Object.keys(TALL_VIEW)])
   for(const variant of new Set(PLAYS[play].vars(mode,level)))for(const seed of seeds)o.push({mode,level,play,variant,seed});return o;};
 window.apRun=({mode,level,play,variant,seed},noGuide)=>{
   for(const id of ['welcome','menu','feedback','summary','unlock','who'])$(id)?.classList.add('hidden');
@@ -40,7 +40,7 @@ window.apRun=({mode,level,play,variant,seed},noGuide)=>{
       if(f[2]>=1||f[0]-hw<0||f[0]+hw>W0||h[1]<top||f[1]>bot)out.push(`${ro} bei ${G.t.toFixed(2)} s nicht ganz im Bild (${Math.round(f[0])}, ${Math.round(f[1])})`);}};
   check();for(let i=0;i<1200&&G.phase==='approach';i++){update(.05);if(G.phase==='approach')check();}
   cam.updateMatrixWorld();
-  return{ap,active:!!(G.sc.camHi&&CP.hi>0),out,dirs,hidden:[...hidden],T:G.sc.T,pl:players.map(p=>{const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z);return[p.role,f[0],f[1],h[1]];})};
+  return{ap,active:!!(G.sc.camHi&&CP.hi>0),follows:!(G.sc.camHi&&CP.hi>0)&&!G.sc.camFix,out,dirs,hidden:[...hidden],T:G.sc.T,pl:players.map(p=>{const f=pr(p.x,0,p.z),h=pr(p.x,1.75,p.z);return[p.role,f[0],f[1],h[1]];})};
 };
 '''
 
@@ -70,7 +70,8 @@ def judge(r, ref):
     jerk = max((abs(steps[i + 1] - steps[i]) for i in range(len(steps) - 1)), default=0)
     if jerk > MAX_JERK: issues.append(f'Drehung springt um {jerk:.2f}° je Schritt')
     rest = [x for x in d if x[0] >= r['T'] - REST]
-    if len(rest) > 1 and ang(rest[0], rest[-1]) > .05: issues.append(f'Kamera dreht in den letzten {REST} s noch {ang(rest[0], rest[-1]):.2f}°')
+    # Ohne schräge und ohne feste Kamera (Querformat) folgt die normale Kamera dir und schwingt noch kurz nach
+    if not r['follows'] and len(rest) > 1 and ang(rest[0], rest[-1]) > .05: issues.append(f'Kamera dreht in den letzten {REST} s noch {ang(rest[0], rest[-1]):.2f}°')
     dmax = max(max(abs(a[1] - b[1]), abs(a[2] - b[2]), abs(a[3] - b[3])) for a, b in zip(r['pl'], ref['pl']))
     if dmax > .5: issues.append(f'Entscheidungsbild weicht um {dmax:.1f} px ab')
     return issues, (max(steps) if steps else 0), dmax

@@ -153,7 +153,12 @@ function camPose(hx,hz,dx,dz){
   // von der Lösung) liegen sie mehr hintereinander als nebeneinander und werden größer. CP.hi blendet nach Seitenverhältnis über.
   const hi=G.sc?.camHi,u=hi&&!angle&&(!cameraChoice||cameraChoice==='coach'||cameraChoice==='still')?CP.hi||0:0;
   // Die Anhebung aus computeFit (CP.h über CP.h0) gilt auch hier, höchstens bis CAM_BOX.y bzw. camTop().
-  if(u>0){const P=[hi.x,Math.min(hi.y+Math.max(0,CP.h-(CP.h0??CP.h)),CAM_BOX.y,camTop()),hi.z],L=[hi.lx,CP.lookY,hi.lz];
+  // Ohne camFix läuft die schräge Kamera mit dir mit (gleicher Winkel, gleicher Abstand); im Entscheidungsmoment steht
+  // sie genau auf den Werten aus camHi. Sonst wärst du bei langen Anläufen (Schnellangriff) hinter der Kamera.
+  const sc=G.sc,ride=u>0&&!sc.camFix,mz=ride?hz-Math.min(sc.he.z,-5.2):0;
+  // An der hinteren Hallenwand kommt die Kamera nicht weiter zurück: dafür seitlich zu dir rücken, sonst stehst du am Rand
+  const wall=u>0?Math.max(0,CAM_BOX.zMin-hi.z-mz):0,mx=ride?hx-sc.he.x+wall*.6*Math.sign(hx-hi.x):0;
+  if(u>0){const P=[clamp(hi.x+mx,-CAM_BOX.x,CAM_BOX.x),Math.min(hi.y+Math.max(0,CP.h-(CP.h0??CP.h)),hi.top||CAM_BOX.y,camTop()),clamp(hi.z+mz,CAM_BOX.zMin,CAM_BOX.zMax)],L=[hi.lx+mx,CP.lookY,hi.lz+mz];
     for(let i=0;i<3;i++){pose.pos[i]=lerp(pose.pos[i],P[i],u);pose.look[i]=lerp(pose.look[i],L[i],u);}}
   return pose;
 }
@@ -197,6 +202,8 @@ function computeFit(){
   const t=clamp((rh/rw-.55)/1.1,0,1);
   CP.h=lerp(2.6,CAM_HI.h,t);CP.back=lerp(4.8,CAM_HI.back,t);CP.look=lerp(7,4,t);CP.side=lerp(.85,.6,t);CP.hi=smooth(clamp((t-.15)/.35,0,1));
   const sc=G.sc;if(!sc)return;
+  // Ohne feste Kamera im Querformat (camFix) gibt es keinen Zwischenstand, die normale Kamera läuft dort mit dir mit
+  if(!sc.camFix)CP.hi=t>.4?1:0;
   // Beim Kick-out die Hilfe im Hochformat seitlich vom Ballführer zeigen.
   // Der Blickwinkel bleibt bei freier Bahn und bei Hilfe von beiden Seiten gleich.
   if(sc.play==='dkick'&&!stillCam&&!replayAngle&&(!cameraChoice||cameraChoice==='coach')){
@@ -396,6 +403,8 @@ function updCam(dt,snap){
     look[0]=camPos.p[0]+lx*c+lz*s;look[2]=camPos.p[2]-(lz*c-lx*s);}
   if(Math.abs(zk-(fit.k||1))>1e-4&&!camMode){fit.k=zk;applyFit();}
   cam.position.copy(V(...camPos.p));cam.lookAt(V(...look));
+  // Schnellangriff mit mitlaufender Schrägansicht: Am Anfang steht die Kamera hinter dem anderen Korb, sein Brett wäre groß im Bild
+  if(farHoop)farHoop.visible=!(sc.camHi&&!cf&&CP.hi>0&&camPos.p[2]<-20);
 }
 
 // ================= Ablauf =================

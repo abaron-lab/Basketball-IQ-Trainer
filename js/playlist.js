@@ -151,6 +151,23 @@ function harden(info,T,L){
         if(!info.notes[k])info.notes[k]=(nm+': sah halb frei aus, aber sein Verteidiger stand genau im Passweg und hätte den Pass abgefangen. '+(info.notes.pass||'')).trim();}}}
   return done;}
 
+// Hochformat: feste, schräge Kamera für breite Aufstellungen (camHi in camPose, js/game.js). Gerade von hinten bestimmt die
+// Feldbreite die Größe, die Figuren waren dort nur 35 bis 50 px hoch. Werte [x, Höhe, z, Blick x, Blick z] für camSide 1,
+// bei -1 gespiegelt. Ohne camFix läuft die Kamera im Anlauf mit (camPose). Nur Spielzüge, die dadurch deutlich größer werden:
+// Stehen Mitspieler in beiden Ecken (top, wing, wcatch, wpost, xpass, cpost, chigh),
+// hilft auch die Schräge nicht. Je Spielzug eine Kamera für alle Varianten, sonst verrät der Blickwinkel die Lösung.
+const TALL_VIEW={
+  give:[-1.2,3,-11.3,1.6,-2.7],
+  backdoor:[-9,5.4,-14,-4.5,-6.2],
+  swing:[-9,4,-14.9,-4.8,-7],
+  wcorner:[4.8,4.2,-11.9,2,-3.3],
+  two:[0.9,4.6,-15.5,-0.7,-6.6],
+  cflash:[-9,4.4,-8,-2.1,-2.2],
+  creb:[9,5.4,-15.5,4.2,-7.9],
+  djump:[9,3.2,-12.2,3.2,-5.3]};
+// Bei „Bewegung reduzieren“ (stillCam) nicht: Dort steht die Kamera fest und muss auch den Start des Anlaufs zeigen.
+function tallView(play,side){const v=!stillCam&&TALL_VIEW[play];return v?{x:v[0]*side,y:v[1],z:v[2],lx:v[3]*side,lz:v[4],top:5.4}:null;}
+
 function buildScenario(seed,play,variant){
   R=mulberry(seed);lookRandom=mulberry(seed^0x73a91);clearPlayers();
   const P=PLAYS[play],T=P.T[G.level-1];
@@ -160,6 +177,7 @@ function buildScenario(seed,play,variant){
   // das Mittel). Solche Wege laufen linear weiter (nur an Start, Ziel und Wendungen kurze Rampen, Spitze ca. 1,2-mal das Mittel).
   players.forEach(p=>{if(p.path&&!p.lin&&pathVmax(p.path,false)>RUN_MAX)p.lin=true;});
   looseApproach(info,T);
+  info.camHi??=tallView(play,info.camSide||1);
   const original=oldKickPresentation();
   if(original&&!comparisonFloor)comparisonFloor=courtTexture();
   floorMaterial.map=original?comparisonFloor:trainingFloor;
