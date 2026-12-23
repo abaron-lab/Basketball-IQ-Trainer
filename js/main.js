@@ -202,6 +202,15 @@ window.initFX=function(M){
     // Hätten sie ebenfalls MSAA (EffectComposer klont sein Ziel), schreibt jeder Vollbild-Schritt (Unschärfe, Bloom) in einen
     // 4-fach-Puffer und löst ihn wieder auf. Das kostete auf Retina-Fenstern so viel, dass die Wurfkamera ruckelte.
     const ty=hf?T3.HalfFloatType:T3.UnsignedByteType;
+    if(NEU){
+      // Neuer Look: ein einziger Vollbild-Schritt, deshalb ohne Composer. Die Szene liegt als sRGB mit 8 Bit in einem MSAA-Ziel ohne
+      // Tiefentextur (halber Speicherverkehr gegenüber HalfFloat, auf dem Handy der teuerste Teil), NEU_FX schreibt direkt auf den Bildschirm.
+      const t=new T3.WebGLRenderTarget(W,H,{type:T3.UnsignedByteType,encoding:T3.sRGBEncoding,samples:4,stencilBuffer:true,generateMipmaps:false});
+      const np=new M.ShaderPass(NEU_FX);np.renderToScreen=true;let pr=1;
+      const C={render(){renderer.setRenderTarget(t);renderer.render(scene,cam);np.render(renderer,null,t);},setPixelRatio(v){pr=v;},setSize(w,h){t.setSize(Math.floor(w*pr),Math.floor(h*pr));}};
+      Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
+      const gl=renderer.getContext();renderer.setRenderTarget(t);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
+      if(!ok)throw new Error('Framebuffer');C.render();warmGL();return;}
     const srt=new T3.WebGLRenderTarget(W,H,{type:ty,samples:COMIC?0:4,stencilBuffer:true}); // Comic: Tuschelinien statt MSAA
     // Tiefe als Textur (wird beim Auflösen des MSAA-Bildes mitkopiert): die Tiefenunschärfe liest sie direkt,
     // statt die ganze Halle ein zweites Mal mit Tiefen-Material zu rendern
@@ -212,10 +221,6 @@ window.initFX=function(M){
       fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}'});
     C.addPass({enabled:true,needsSwap:true,clear:false,renderToScreen:false,setSize:(w,h)=>srt.setSize(w,h),dispose(){},
       render(r,wb){r.setRenderTarget(srt);r.render(scene,cam);cp.render(r,wb,srt);}});
-    if(NEU){
-      const np=new M.ShaderPass(NEU_FX);C.addPass(np);Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
-      const gl=renderer.getContext();renderer.setRenderTarget(srt);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
-      if(!ok)throw new Error('Framebuffer');C.render(0);warmGL();return;}
     if(COMIC){
       // Ein einziger Vollbild-Schritt statt Bloom + Tiefenunschärfe + Gamma: Linien, Rasterpunkte, Druckversatz
       const cm=new M.ShaderPass(COMIC_FX);cm.uniforms.tDepth.value=srt.depthTexture;C.addPass(cm);
@@ -298,19 +303,37 @@ function perfCheck(dt){if(perfDone)return;
   // Lange Bilder (App gewechselt, Laden von player.glb und Shadern) nicht als langsames Gerät werten
   if(dt>.25||document.hidden||GLB.want&&!GLB.ok&&clock<8)return;perfN++;if(perfN<30)return;perfSum+=dt;if(perfN>=120){perfDone=true;const a=perfSum/90;
   if(a>.03)reduceHall();
-  if(a>.03&&FX.on&&!FX.force){FX.on=false;if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
+  if(NEU){if(a>.03){PR_CAP=a>.045?1:1.25;if(a>.045){sun.castShadow=false;warmGL();}computeFit();}}
+  else if(a>.03&&FX.on&&!FX.force){FX.on=false;if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
   else if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}}
 // Laufend nachregeln: Ist das Spiel (nicht das Menü) über ~30 Bilder zu langsam, eine Stufe herunter, dann wieder messen.
 // Reihenfolge: Tiefenunschärfe → Auflösung (bis 1,25) → Bildeffekte → Schatten und Auflösung 1. Nie wieder hoch (kein Flackern).
 // Zusätzlich zählen verpasste Bilder (> 25 ms, bei 60 Hz ein doppeltes Bild): Ruckelt es nur jedes 3.–5. Bild, bleibt der
 // Durchschnitt unter 22 ms, man sieht es aber deutlich (Wurfkamera). Ab 4 von 30 gilt das als zu langsam.
 let adN=0,adS=0,adL=0;
-function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
+// Auf dem Handy füllen Menü, Auswertung und Ergebnis den ganzen Bildschirm. Dahinter wird nicht gezeichnet (spart Strom, das Gerät
+// bleibt kühler). Der Takt ohne Zeichnen zeigt zugleich, ob das System selbst bremst: iOS begrenzt im Stromsparmodus und bei
+// warmem Gerät auf 30 Bilder. Dann hilft weniger Qualität nicht, und perfAdapt lässt die Grafik, wie sie ist.
+const COVER={on:false,at:0,since:0,n:0,s:0,beat:0,capped:false,cpu:0};
+function covered(now,raw){
+  if(!MOBILE)return false;
+  if(now-COVER.at>200){COVER.at=now;
+    const on=[...document.querySelectorAll('.overlay:not(.hidden)')].some(o=>{const c=o.querySelector('.card');if(!c)return false;const r=c.getBoundingClientRect(),q=getComputedStyle(c),b=q.backgroundColor;
+      return r.left<=1&&r.top<=1&&r.right>=W-1&&r.bottom>=VH-1&&getComputedStyle(o).opacity==='1'&&q.opacity==='1'&&!/^rgba\(.*, ?0?\.\d+\)$|transparent/.test(b);});
+    if(on!==COVER.on){COVER.on=on;COVER.since=now;COVER.n=COVER.s=0;}}
+  // Erst nach dem Einblenden aufhören
+  if(!COVER.on||now-COVER.since<500)return false;
+  if(raw<.25){COVER.n++;COVER.s+=raw;if(COVER.n>=40){COVER.beat=COVER.s/COVER.n;COVER.capped=COVER.beat>.028;COVER.n=COVER.s=0;}}
+  return true;
+}
+function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
   adN++;adS+=raw;if(raw>.025)adL++;if(adN<30)return;const a=adS/adN,L=adL;adN=0;adS=0;adL=0;const pr=renderer.getPixelRatio();
   if(a<.022&&L<4)return;
   if(hallDetail)reduceHall();
   if(FX.on&&FX.bokeh&&camMode){FX.bokeh=false;return;}
   if(pr>1.25&&(a>.024||L>=4)){PR_CAP=Math.max(1.25,pr-.25);computeFit();return;}
+  // Neuer Look: Der eine Bildschritt kostet wenig und trägt die Kantenglättung, deshalb zuerst die Auflösung
+  if(NEU){if(pr>1){PR_CAP=1;computeFit();}else if(a>.028&&sun.castShadow){sun.castShadow=false;warmGL();}return;}
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
 window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
@@ -319,7 +342,10 @@ function frame(now){
     if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
     openMenu();last=now;
   }
-  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
+  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
+  if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
+  try{update(dt,raw);if(!hidden&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
+  COVER.cpu=performance.now()-now;requestAnimationFrame(frame);}
 if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);
   // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.

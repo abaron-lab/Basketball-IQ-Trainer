@@ -12,7 +12,8 @@ const HALL_COMPARE=HALL_MODE==='vergleich';
 const LOOK=(new URLSearchParams(location.search).get('look')||'neu').toLowerCase(),COMIC=LOOK==='comic',SPORT=LOOK==='stil'||NEU,STIL=COMIC||SPORT;
 // Handy/Tablet: weniger Pixel (DPR höchstens 1,5), kleinere Schattenkarte, keine Tiefenunschärfe
 const MOBILE=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch(e){return false;}})();
-const renderer=new T3.WebGLRenderer({canvas:cv,antialias:!LITE,powerPreference:'high-performance'});
+// Im neuen Look kommt das Bild schon geglättet aus dem Szenenziel (initFX), die Leinwand selbst braucht dann keine Glättung
+const renderer=new T3.WebGLRenderer({canvas:cv,antialias:!LITE&&!(NEU&&window.WebGL2RenderingContext&&!/[?&]fx=0\b/.test(location.search)),powerPreference:'high-performance'});
 // Pixel-Budget: Große Retina-Fenster (z. B. 2230×1220 bei DPR 2 = 10,9 Mio. Pixel) schafft die GPU mit Bildeffekten nicht in
 // 16 ms, die Wurfkamera ruckelte. Höchstens PX_MAX echte Pixel; PR_CAP ist die Obergrenze (perfAdapt senkt sie). fitPR() in computeFit().
 let PR_CAP=LITE?1:Math.min(MOBILE?1.5:2,window.devicePixelRatio||1);const PX_MAX=4.2e6;
