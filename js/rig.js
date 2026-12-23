@@ -385,7 +385,7 @@ function makeGLBRig(team,num,look){
       ['formA','formB','formC'].forEach((k,i)=>{o.morphTargetInfluences[o.morphTargetDictionary[k]]=w[i]*q;});}
     o.skeleton=skeleton||(skeleton=o.skeleton);
     o.castShadow=true;o.frustumCulled=false;
-    lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
+    lod.push({mesh:o,hair:o.name.startsWith('Near_Hair'),near:o.geometry,far:GLB.far.get(o.geometry)});
   });
   for(const o of omit)o.removeFromParent();
   for(const [name,bone] of Object.entries(B))if(name.startsWith('HairPivot'+L.hair))
@@ -444,7 +444,7 @@ function quickWorld(up,down){if(up&&this.parent)this.parent.updateWorldMatrix(tr
   if(down)for(const c of this.children)c.updateWorldMatrix(false,true);}
 function quickAll(force){const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
   // Während poseGLB nur das Skelett: Finger und Netze braucht erst das Zeichnen (getWorldPosition rechnet bei Bedarf nach)
-  if(QUICK.pose&&(c.isMesh||c._quick?.hand))continue;c.updateMatrixWorld(fresh||force);}}
+  if(QUICK.pose?c.isMesh||c._quick?.hand:c._quick&&!c.visible)continue;c.updateMatrixWorld(fresh||force);}}
 function quickBones(root){root.traverse(o=>{if(o.isMesh)return;
   o._quick={hand:/^DEF-(f_|thumb)/.test(o.name),c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
   // Die Euler-Winkel der Knochen liest niemand, sie nach jeder Drehung nachzuführen kostet nur Zeit
@@ -705,7 +705,8 @@ function poseGLB(p,dt){
   const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
   // Neuer Look: nach echten Bildpunkten schalten, sonst sieht man auf Retina die grobe Stufe
   const far=NEU?1.68*ppm*renderer.getPixelRatio()<(c.far?165:148):1.68*ppm<(c.far?126:108);
-  if(far!==c.far){for(const item of r.lod)item.mesh.geometry=far?item.far:item.near;c.far=far;}
+  if(far!==c.far){for(const item of r.lod){item.mesh.geometry=far?item.far:item.near;if(NEU&&item.hair)item.mesh.castShadow=!far;} // Haare aus der Ferne: der Kopf wirft genug Schatten
+    c.far=far;}
   let A=p.act;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen

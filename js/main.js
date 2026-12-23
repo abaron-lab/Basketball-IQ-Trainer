@@ -106,12 +106,21 @@ function tweenTo(next,phase){TWEEN.a=guide&&next&&G.phase===phase&&TWEEN.n>1?cla
 // Notstufe für ältere Geräte (TRY_STEPS): Nebenfiguren nur jedes zweite Bild neu berechnen, abwechselnd. Wer gerade etwas tut, läuft
 // immer voll. Zeit und Weg des ausgelassenen Bildes holt die Figur nach, sonst passt der Schritt nicht zum Boden.
 const HALF={on:false,n:0};
+// Wer nicht im Bild ist, wird weder gezeichnet noch berechnet (Wurfkamera: im Schnitt etwa ein Viertel der Figuren). Der Rand von 3 m
+// lässt Schatten von knapp außerhalb stehen. Nach einem Kameraschnitt holt draw() die Haltung nach, bevor gezeichnet wird.
+const CULL={on:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.Sphere(new T3.Vector3(),3)};
+function cullView(){cam.updateMatrixWorld();CULL.f.setFromProjectionMatrix(CULL.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));}
+function offView(p){CULL.s.center.set(p.x,1,-p.z);return !CULL.f.intersectsSphere(CULL.s);}
 function posePlayer(p,i,dt){
-  const h=p.held;
-  if(HALF.on&&!h&&p.rig.glb&&(i+HALF.n)%2&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase)){
-    p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
-  if(h){dt+=h.dt;p.travel=(p.travel||0)+h.travel;p.startX=h.x;p.startZ=h.z;p.held=null;}
+  const h=p.held,free=p.rig.glb&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
+  if(free&&(CULL.on&&!guide&&offView(p)||HALF.on&&!h&&(i+HALF.n)%2)){
+    if(h){h.dt+=dt;h.travel+=p.travel||0;}else p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
+  poseNow(p,dt);}
+function poseNow(p,dt){const h=p.held;
+  if(h){dt=Math.min(.1,dt+h.dt);p.travel=(p.travel||0)+h.travel;p.startX=h.x;p.startZ=h.z;p.held=null;}
   poseP(p,dt);}
+function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=offView(p);p.rig.body.visible=!off;
+  if(!off&&p.held&&p.held.dt>.04&&!guide){p.travel=0;poseNow(p,0);}}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -316,6 +325,7 @@ function draw(rdt){
   if(!guide||guide.paused||TWEEN.a>=1||TWEEN.n<2||TWEEN.of!==players||!/approach|outcome/.test(G.phase)){render(rdt);return;}
   tweenPose(TWEEN.a);try{render(rdt);}finally{tweenPose(1);for(const p of players)p.rig.root.updateMatrixWorld(true);ballMesh.updateMatrixWorld(true);ring.updateMatrixWorld(true);}}
 function render(rdt){
+  if(NEU)cullPlayers();
   if(SPORT&&G.phase==='decide')updRing();
   if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){
@@ -374,13 +384,16 @@ const TRY_STEPS=[
   // Nicht abschalten: Dann übersetzt das Gerät alle Materialien neu und steht über eine Sekunde
   ['Schatten jedes 2. Bild',()=>{if(SHADOW.every>1)return null;SHADOW.every=2;return()=>{SHADOW.every=1;};}],
   ['Nebenfiguren jedes 2. Bild',()=>{if(HALF.on)return null;HALF.on=true;return()=>{HALF.on=false;};}]];
+// Was geholfen hat, gilt eine Woche lang schon ab dem Start, sonst ruckeln die ersten Runden jedes Mal, bis alles ausprobiert ist.
+function trySave(name){try{const l=tryLoad();if(!l.includes(name))l.push(name);localStorage.setItem('pgt_perf',JSON.stringify({at:Date.now(),l}));}catch(e){}}
+function tryLoad(){try{const o=JSON.parse(localStorage.getItem('pgt_perf'));return o&&Date.now()-o.at<6048e5&&Array.isArray(o.l)?o.l.filter(n=>TRY_STEPS.some(s=>s[0]===n)):[];}catch(e){return[];}}
 function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.undo)return;
   if(T.undo&&key!==T.key)return;
   if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
   if(T.skip>0){T.skip--;return;}
   T.n++;T.s+=raw;if(raw>.025)T.late++;if(T.n<45)return;const a=T.s/T.n,late=T.late;T.n=T.s=T.late=0;
   if(T.undo){const gain=1-a/T.base,ok=gain>=(T.i>1?.04:.1); // Schatten und Nebenfiguren sieht man kaum, da reicht weniger Gewinn
-    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();T.undo=null;T.skip=20;return;}
+    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();else trySave(T.name);T.undo=null;T.skip=20;return;}
   if(a<.021&&late<7)return;
   while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
 function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
@@ -398,7 +411,7 @@ function frame(now){
     if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
     openMenu();last=now;
   }
-  const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
+  CULL.on=NEU;const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
   if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
   try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
   COVER.cpu=performance.now()-began;requestAnimationFrame(frame);}
@@ -416,6 +429,7 @@ if(!LITE&&!COMIC&&!NEU){
   catch(e){/* Die direkten Hallenlichter bleiben aktiv. */}
   finally{pm.dispose();frame.dispose();env.children.forEach(panel=>panel.material.dispose());}
 }
+if(NEU&&!LITE)for(const n of tryLoad()){TRY_STEPS.find(q=>q[0]===n)[1]();TRY.log.push(n+': gemerkt');}
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
 // Menü öffnen, sobald alles bereit ist (bootStep in js/boot.js). Erst danach den Offline-Cache füllen:
 // Beim ersten Besuch lädt er alle Töne und Ansagen und nähme sonst Figuren und Halle die Bandbreite weg.
