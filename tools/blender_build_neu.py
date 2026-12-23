@@ -17,6 +17,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_retarget import read_glb, rest_frames, ROOT, MODEL_SCALE
+import proportions
 
 SRC = Path(sys.argv[sys.argv.index('--') + 1])
 TAU = 2 * pi
@@ -48,7 +49,7 @@ def target(name):
         if line[0] != '#' and line.strip():
             a = line.split(); d[int(a[0])] = [float(x) for x in a[1:4]]
     return d
-def person(gender, races, muscle, child=.20, lean=.62):      # lean: Anteil der schlanken Körperform
+def person(gender, races, muscle, child=.20, lean=.36):      # lean: Anteil der schlanken Körperform
     v = BASE.copy()
     for age, w in (('child', child), ('young', 1 - child)):
         for race, k in races.items(): v += w * k * target(f'{race}-{gender}-{age}')
@@ -86,6 +87,24 @@ for s in ('.L', '.R'):
     for k, f in (('1', 'thumb'), ('2', 'f_index'), ('3', 'f_middle'), ('4', 'f_ring'), ('5', 'f_pinky')):
         for j in '123':
             LIMB[f'DEF-{f}.0{j}{s}'] = (f'finger{k}-{j}{s}', f'finger{k}-{int(j)+1}{s}' if j < '3' else None, f'DEF-{f}.0{int(j)+1}{s}' if j < '3' else None)
+def athletic(P):
+    """Muskelformen, die beim Umhängen auf das Spielskelett verloren gehen: Schulterkappe, Trapez, Oberarm, Unterarm, Wade."""
+    P = P.copy(); x, y, z = P.T; ax = np.abs(x); sg = np.sign(x); hump = lambda v, m, w: np.exp(-((v - m) / w) ** 2)
+    # Arme (Ruhepose waagerecht): radial um die Knochenachse, unten an der Achsel weniger
+    dy, dz = y - rest['DEF-upper_arm.L'][1], z - rest['DEF-upper_arm.L'][2]; rad = np.maximum(np.hypot(dy, dz), 1e-4); on = (y > 1.33) & (y < 1.58)
+    top = .5 + .5 * dy / rad; side = np.abs(dz) / rad
+    grow = .017 * hump(ax, .235, .058) * (.25 + .75 * top) + .007 * hump(ax, .345, .062) * (.45 + .55 * side) + .006 * hump(ax, .535, .06)
+    grow = np.where(on & (ax > .13), grow, 0); fade = np.clip((ax - .13) / .06, 0, 1)
+    P[:, 1] += dy / rad * grow * fade; P[:, 2] += dz / rad * grow * fade
+    # Trapez: weicher Anstieg von der Schulter zum Hals
+    P[:, 1] += .016 * hump(ax, .098, .036) * np.clip((y - 1.455) / .03, 0, 1) * np.clip((1.57 - y) / .04, 0, 1) * np.clip((.03 - z) / .05, 0, 1)
+    # Rumpf im Profil: Brustkorb vor, Schulterblätter zurück, Lendenwirbel leicht hohl
+    core = np.clip((.20 - ax) / .05, 0, 1); front = np.clip((z + .01) / .05, 0, 1); back = np.clip((-.04 - z) / .05, 0, 1)
+    P[:, 2] += core * (.012 * hump(y, 1.35, .075) * front - .010 * hump(y, 1.37, .07) * back + .010 * hump(y, 1.10, .07) * back)
+    # Wade hinten und außen voller, darüber und darunter unverändert
+    leg = ax < .3; c = sg * .089; q = hump(y, .405, .062) * leg * (y > .2) * (y < .6)
+    P[:, 2] -= .011 * q * np.clip((-.005 - z) / .03, 0, 1); P[:, 0] += .005 * q * np.sign(x - c) * np.clip(np.abs(x - c) / .02, 0, 1)
+    return P
 HEADK = 1.07   # Kopf eine Spur größer: jugendlicher und auf dem Handy besser lesbar
 def rebind(V):
     J = {k: V[v].mean(0) for k, v in skel['joints'].items()}
@@ -136,10 +155,10 @@ def rebind(V):
     rest_ = tot < 1e-6; out[rest_] = tr[rest_]; tot[rest_] = 1; out /= tot[:, None]
     # schlanker, jugendlicher Hals
     y = out[:, 1]; ax = np.interp(y, [1.49, 1.63], [-.035, -.012]); d = np.hypot(out[:, 0], out[:, 2] - ax)
-    k = np.clip((y - 1.49) / .045, 0, 1) * np.clip((1.655 - y) / .05, 0, 1) * np.clip((.088 - d) / .02, 0, 1); k = 1 - .13 * k * k * (3 - 2 * k)
+    k = np.clip((y - 1.49) / .045, 0, 1) * np.clip((1.655 - y) / .05, 0, 1) * np.clip((.088 - d) / .02, 0, 1); k = 1 - .03 * k * k * (3 - 2 * k)
     out[:, 0] *= k; out[:, 2] = ax + (out[:, 2] - ax) * k
-    return out, tr
-MUSCLE = .72
+    return athletic(out), tr
+MUSCLE = .86
 mix = dict(african=.34, asian=.33, caucasian=.33)
 body, trunkBody = rebind(person('male', mix, MUSCLE))
 def delta(V): return rebind(V)[0] - body
@@ -379,7 +398,7 @@ for i, p in enumerate(C):
     r = rad[i] * (1 - k) + max(rad[i], e) * k; p[0] = r * sin(a); p[2] = AX + r * cos(a)
 # V-Form: Taille schmaler, Brust eine Spur breiter
 wst = np.exp(-((C[:, 1] - 1.085) / .10) ** 2); C[:, 0] *= 1 - .085 * wst + .02 * np.exp(-((C[:, 1] - 1.33) / .05) ** 2) * (ca > .02); C[:, 2] = AX + (C[:, 2] - AX) * (1 - .05 * wst)
-C[:, 1] = np.where(C[:, 1] < 1.2, 1.2 - (1.2 - C[:, 1]) * 1.42, C[:, 1])
+C[:, 1] = np.where(C[:, 1] < 1.2, 1.2 - (1.2 - C[:, 1]) * 1.34, C[:, 1])
 jersey = Mesh()
 for i, p in enumerate(C):
     x, y, z = p; fr = z > AX; sp = clamp(1 - abs(abs(ang[i]) - pi / 2) / .62) * smooth(1.36, 1.30, y) if y > 1.28 else clamp(1 - abs(abs(ang[i]) - pi / 2) / .62)
@@ -417,7 +436,7 @@ for s, side in ((1, '.L'), (-1, '.R')):
             a = TAU * i / n; c = cos(a); sn = sin(a)
             fold = 1 + (.045 * cos(4 * a + 7 * y) + .022 * cos(9 * a - 5 * y)) * (1 - bl) * smooth(.5, .6, .62 + .0 * y)
             x = s * (.098 + w * s * sn * fold * (1 if True else 0)) if s > 0 else -.098 + w * sn * fold
-            z = d * c * fold - .018
+            z = d * c * fold - .018 - .014 * max(0, -c) * float(np.exp(-((y - .87) / .07) ** 2))      # Gesäß
             if y < .9:
                 bx, bz = legC(s, y); need = legR(s, y, a, (bx, bz)) + .014; ex, ez = bx + need * sn, bz + need * c
                 if (ex - s * .098) ** 2 + (ez + .018) ** 2 > (x - s * .098) ** 2 + (z + .018) ** 2: x, z = ex, ez
@@ -465,7 +484,7 @@ def skull(d):
     d = Vector(d).normalized(); h, n, *_ = headTree.ray_cast(Vector(C0) + d * .3, -d, .4); return np.array(h) if h else C0 + np.array(d) * .1
 def direc(a, e): return np.array([sin(a) * cos(e), sin(e), cos(a) * cos(e)])
 def hairline(a):  # Höhe des Haaransatzes je Winkel (0 vorn, pi hinten)
-    return EYE[1] + float(np.interp(abs((a + pi) % TAU - pi), [0, .5, .8, 1.05, 1.25, 1.5, 1.75, 2.1, 2.6, pi], [.068, .066, .052, .030, -.012, .012, .026, -.022, -.062, -.070]))
+    return EYE[1] + float(np.interp(abs((a + pi) % TAU - pi), [0, .5, .8, 1.05, 1.25, 1.5, 1.72, 1.95, 2.2, 2.6, pi], [.068, .066, .052, .030, -.012, .012, .018, -.050, -.082, -.092, -.092]))
 E0 = {}
 def lowE(a):
     k = round(a, 3)
@@ -657,6 +676,7 @@ def gl(rows): return [tuple(float(x) for x in r) for r in rows]
 for n, p in pivots.items():     # Zopf-Gelenke an die neue Kopfform setzen
     i = node[n]; w = Matrix.Translation(Vector(p)); out.frames[i] = w; t, q, _ = (out.frames[node['DEF-head']].inverted() @ w).decompose()
     doc['nodes'][i]['translation'] = list(t); doc['nodes'][i]['rotation'] = [q.x, q.y, q.z, q.w]
+oldFrames = proportions.skeleton(out)      # ab hier gelten die neuen Gelenke; die Netze folgen in write()
 doc['meshes'] = []; matId = {m['name']: i for i, m in enumerate(doc['materials'])}
 total = {'Near': 0, 'Far': 0}
 def join(a, *more):
@@ -678,13 +698,13 @@ def write(name, mat, m, morphs=0):
     for w in m.w:
         o = sorted(((b, k) for b, k in w.items() if k > .004), key=lambda q: -q[1])[:4]; t = sum(k for _, k in o); ws = [round(255 * k / t) for _, k in o]; ws[0] += 255 - sum(ws)
         jn.append(tuple(([jointId[b] for b, _ in o] + [0] * 4)[:4])); wt.append(tuple((ws + [0] * 4)[:4]))
-    nn = [n / (np.linalg.norm(n) or 1) for n in m.n]
-    at = dict(POSITION=out.attribute(gl(m.v), 'VEC3', bounds=True), NORMAL=out.attribute(gl(nn), 'VEC3') if mat in ('shoe', 'sock') else byte(nn),
+    V0 = np.array(m.v); V1 = proportions.warp(V0); nn = proportions.warpNormals(V0, [n / (np.linalg.norm(n) or 1) for n in m.n])
+    at = dict(POSITION=out.attribute(gl(V1), 'VEC3', bounds=True), NORMAL=out.attribute(gl(nn), 'VEC3') if mat in ('shoe', 'sock') else byte(nn),
               JOINTS_0=out.attribute(jn, 'VEC4', 5121), WEIGHTS_0=out.attribute(wt, 'VEC4', 5121, True), TEXCOORD_0=out.attribute([tuple(round(65535 * clamp(float(x))) for x in u) for u in m.uv], 'VEC2', 5123, True),
               COLOR_0=out.attribute([tuple(round(255 * clamp(float(c))) for c in (*col, 1)) for col in m.c], 'VEC4', 5121, True))
     pr = dict(attributes=at, material=matId[mat], indices=out.attribute([(int(i),) for f in m.f for i in f], 'SCALAR', 5123)); me = dict(name=name, primitives=[pr])
     if morphs:
-        pr['targets'] = [dict(POSITION=short([q[k] for q in m.m])) for k in range(morphs)]; me.update(weights=[0] * morphs, extras=dict(targetNames=Mesh.MORPH[:morphs]))
+        pr['targets'] = [dict(POSITION=short(proportions.warp(V0 + np.array([q[k] for q in m.m])) - V1)) for k in range(morphs)]; me.update(weights=[0] * morphs, extras=dict(targetNames=Mesh.MORPH[:morphs]))
     nd = doc['nodes'][node[name]]; nd['mesh'] = len(doc['meshes']); nd['skin'] = 0; doc['meshes'].append(me); total[name.split('_')[0]] += len(m.f) if 'Hair' not in name or name.endswith('Hair1') else 0
 def sides(m):     # Dreiecke über der Seitennaht ganz nach vorn oder hinten legen, sonst laufen sie durch das Feld der Nummer
     q = {}
@@ -725,6 +745,7 @@ if (SRC / 'cmu').is_dir():
         inv = np.array(out.frames[node['DEF-hand' + s]].to_quaternion().to_matrix()).T; h = rest['DEF-hand' + s]; k = W['DEF-hand' + s] > .6
         pts = body[k & (bodyN[:, 1] < -.6)]; c = pts.mean(0); palm[s] = (inv @ (c - h), inv @ np.array([0, -1., 0]))
     mocap_neu.install(out, SRC / 'cmu', palm)
+proportions.clips(out, oldFrames, [q for n, c in mocap_neu.CLIPS.items() for q in (n, c.get('mirror')) if q] if (SRC / 'cmu').is_dir() else [])
 doc['extensionsUsed'] = sorted({*doc.get('extensionsUsed', []), 'KHR_mesh_quantization'}); doc['extensionsRequired'] = sorted({*doc.get('extensionsRequired', []), 'KHR_mesh_quantization'})
 # Clips: Drehungen in 16 Bit, gleiche Zeitreihen und Spuren nur einmal speichern
 seen = {}

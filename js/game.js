@@ -329,10 +329,10 @@ function updCam(dt,snap){
         for(const q of players)if(q!==S){const x=q.x-S.x,z=q.z-S.z,along=x*ux+z*uz;if(along>.35&&along<range+.4)n+=Math.max(0,1.05-Math.abs(x*uz-z*ux));}return n;};
       const a=S.ang+[side,-side,side*1.9,-side*1.9].reduce((b,o)=>near(o)<near(b)-.05?o:b);
       const pos=[S.x+range*Math.sin(a),1.65,S.z-range*Math.cos(a)];
-      camPos={p:pos,l:[S.x,1.32,S.z]};
+      camPos={p:pos,l:[S.x,1.37,S.z]};
       m.celebration=true;m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;
-      cam.fov=2*Math.atan(Math.max(.99,.88/cam.aspect)/range)*180/Math.PI;
+      cam.fov=2*Math.atan(Math.max(1.03,.90/cam.aspect)/range)*180/Math.PI;
       cam.updateProjectionMatrix();cam.position.copy(V(...pos));cam.lookAt(V(...camPos.l));
       return;
     }

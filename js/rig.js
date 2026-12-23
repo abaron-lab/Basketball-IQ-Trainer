@@ -183,8 +183,9 @@ window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
     if(G.phase==='menu')demo();if(CARD.on)cardRig();bootDone('player');
   },e=>bootPart('player',e.loaded),e=>{console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
-if(NEU)STRIDE.sprint=3.02; // Weg je Zyklus der Aufnahme (tools/mocap_neu.py)
-const SLIDE_WAY=NEU?.82:.64;
+// Neuer Look: Beine 6,6 % länger (tools/proportions.py), also auch die Schritte; sprint und slide aus tools/mocap_neu.py
+if(NEU){for(const k in STRIDE)STRIDE[k]*=1.066;STRIDE.sprint=3.21;}
+const SLIDE_WAY=NEU?.875:.64;
 // Zusätzliche Clips aus Mixamo (tools/add_mixamo.mjs): dribble/dribbleM (rechte/linke Hand), ready (Grundstellung),
 // jogBack/runBack (rückwärts), cheer/clap (Jubel), sadWalk. Fehlen sie, laufen die alten Clips weiter.
 const CHEERS=['cheer','pump','clap','salute','victory'];
@@ -200,13 +201,13 @@ const _v1=new T3.Vector3(),_v2=new T3.Vector3(),_v3=new T3.Vector3(),_v4=new T3.
 const NUMP={width:.17,front:.25,back:.75,height:.66};
 // Neuer Look: Nummer gerade von vorn bzw. hinten auf den Stoff projiziert (Lage in der Ruhepose), so bleiben die Ziffern
 // auch gebückt und in der Fernstufe gerade; die UV-Felder waren leicht verzogen.
-const NUM_UV=NEU?'vec2(mix(.250+.857*kitPos.x,.747-.857*kitPos.x,back),mix(1.884*kitPos.y-1.830,1.841*kitPos.y-1.771,back))':'kitUV';
+const NUM_UV=NEU?'vec2(mix(.250+.857*kitPos.x,.747-.857*kitPos.x,back),mix(1.884*kitPos.y-1.918,1.841*kitPos.y-1.857,back))':'kitUV';
 const SIDE_PANEL='1.-smoothstep(.34,.41,vColor.b)';
 const playerMats=new Map();
 // Stoff (neuer Look): Trikotsaum und Hosenbeine hängen an Federn (clothSway) und werden im Vertex-Shader verschoben. Nur
 // nach außen, also dort, wo der Stoff vom Körper weg schwingt; auf der anderen Seite liegt er an. So sticht nie ein Bein durch.
 // Außen folgt aus der Lage um Rumpf bzw. Bein: Die Normalen wechseln am Saum von Punkt zu Punkt und fransten ihn aus.
-const CLOTH={jersey:'smoothstep(1.16,.94,position.y)',shorts:'smoothstep(.90,.56,position.y)'};
+const CLOTH={jersey:'smoothstep(1.21,.99,position.y)',shorts:'smoothstep(.95,.575,position.y)'};
 const clothVertex=part=>`#include <skinning_vertex>
   {vec3 cs=${part==='jersey'?'swayA':'position.x>0.?swayA:swayB'};float cw=${CLOTH[part]},cl=length(cs);
   if(cl>1e-4&&cw>0.){vec3 cn=normalize((skinMatrix*vec4(${part==='jersey'?'position.x*.7':'position.x-sign(position.x)*.1'},0.,position.z,0.)).xyz);transformed+=cw*(cs*smoothstep(-.2,.7,dot(cn,cs/cl))+cn*max(0.,dot(cs,swayUp))*.5);}}`;
@@ -267,8 +268,8 @@ function tidyKit(geo,jersey,rounds){
       for(let c=0;c<3;c++)q[i*3+c]+=o[j*3+c]*.6;}});unit();}
   const nn=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)nn[i*3+c]=q[id[i]*3+c];
   for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),out=nn[i*3]*x+nn[i*3+2]*z>0;
-    if(jersey){if(y<1.1&&out){C.setY(i,Math.max(C.getY(i),.6));const k=1+.03*smooth(clamp((1.04-y)/.1,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
-    else if(y>.9){const k=1-.13*smooth(clamp((y-.9)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
+    if(jersey){if(y<1.15&&out){C.setY(i,Math.max(C.getY(i),.6));const k=1+.03*smooth(clamp((1.09-y)/.1,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
+    else if(y>.95){const k=1-.13*smooth(clamp((y-.95)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
   geo.setAttribute('normal',new T3.BufferAttribute(nn,3));
 }
 function preparePlayer(src){
@@ -427,7 +428,7 @@ function ik2(a,T,pole,w){
 // entlastet ein kleiner Schritt den Fuß, während das andere Bein trägt.
 // Nach dem Abheben baut sich der Abstand in einer S-Kurve ab (FOOT.rel Sekunden).
 // flat/toe/ground/swing in Metern der unskalierten Clips, im Gebrauch mal GLB.s
-const FOOT={flat:.135,toe:.05,groundF:.105,groundT:.025,swing:.104,drag:.2,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
+const FOOT={flat:.135,toe:.05,groundF:.105,groundT:.025,swing:.104,drag:.17,cap:.3,step:.13,stepT:.2,lift:.07,rel:.22};
 const _fA=new T3.Vector3(),_fT=new T3.Vector3(),_fK=new T3.Vector3(),_fH=new T3.Vector3(),_fP=new T3.Vector3(),_fPole=new T3.Vector3(),_fQ=new T3.Quaternion(),_fQ2=new T3.Quaternion();
 function footIK(p,r,c,dt,s,busy){
   if(!r.legs)r.legs=['L','R'].map(k=>({k,up:r.B['thigh'+k],lo:r.B['shin'+k],hand:r.B['foot'+k],toe:r.B['toe'+k]}));
@@ -472,7 +473,7 @@ function footIK(p,r,c,dt,s,busy){
       if(calm&&d>FOOT.step&&o.st<0){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       // Beim Antritt darf das hintere Bein abdrücken, sobald das
       // vordere wieder sinkt. Sonst zieht der Rumpf den Standfuß mit.
-      else if(!calm&&d>FOOT.drag&&(o.st<0||(s>1.4&&o.st>=.5))){f.st=0;f.sx=f.ox;f.sz=f.oz;}
+      else if(!calm&&d>FOOT.drag&&(o.st<0||(s>1.4&&o.st>=.3))){f.st=0;f.sx=f.ox;f.sz=f.oz;}
       // Kann gerade kein Schritt starten (anderes Bein im Schritt), rutscht der Punkt ab FOOT.cap mit, statt das Bein zu überstrecken
       else if(d>FOOT.cap){const q=FOOT.cap/d;f.ox*=q;f.oz*=q;f.lx=P.x+f.ox;f.lz=P.z+f.oz;}}
     else{ // abgehoben: Abstand in einer weichen S-Kurve abbauen (sonst springt das Knie im ersten Bild nach vorn)
@@ -559,7 +560,9 @@ function capElev(bone,d,cu,lim){const e=Math.asin(clamp(d.dot(cu),-1,1));if(e<=l
 function calmNeck(r){if(!r.nref||window.__neckOff)return;r.root.updateMatrixWorld(true);
   const cu=_nc.set(0,1,0).applyQuaternion(r.chestA.getWorldQuaternion(_q1)),R=r.nref;
   for(const s of['L','R']){const sh=r.B['shoulder'+s],ua=r.B['upper_arm'+s];if(!sh||!ua)continue;
-    capElev(sh,_nv.copy(ua.getWorldPosition(_v2)).sub(sh.getWorldPosition(_v3)).normalize(),cu,R['e'+s]+NECK.sh);}
+    // Neuer Look: Wer den Arm über die Schulter hebt, nimmt Schlüsselbein und Schulterblatt mit, sonst knickt die Achsel ein
+    let up=0;if(NEU){const fo=r.B['forearm'+s];up=smooth(clamp((_nv.copy(fo.getWorldPosition(_v2)).sub(ua.getWorldPosition(_v3)).normalize().dot(cu)+.15)/.95,0,1));}
+    capElev(sh,_nv.copy(ua.getWorldPosition(_v2)).sub(sh.getWorldPosition(_v3)).normalize(),cu,R['e'+s]+NECK.sh+.24*up);}
   capElev(r.B.head,_nv.set(0,0,1).applyQuaternion(r.headA.getWorldQuaternion(_q1)),cu,R.h+NECK.up);}
 // Korbleger aus dem Lauf: von einem Bein abspringen. Das Knie auf der Wurfseite geht hoch, das Sprungbein bleibt lang
 // und zieht nach. Die Aufnahme zeigt nur einen beidbeinigen Sprung.
