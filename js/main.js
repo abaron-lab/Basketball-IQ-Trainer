@@ -46,7 +46,27 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   const u=G.stopElapsed/TAPE_STOP;
   return Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
 }
+// Zwischenbilder der Zeitlupe: Die Wiederholung spielt die aufgezeichneten Schritte unverändert ab (sonst liefe der Wurf anders aus),
+// aber mit halbem Tempo. Ohne Zwischenbilder war nur jedes zweite bis dritte Bild neu, und es ruckelte auf jedem Gerät.
+// tweenSnap merkt sich nach jedem Schritt die Lage von Figuren, Ball und Kamera, draw() zeigt die Mischung der letzten zwei.
+const TWEEN={a:1,nodes:null,of:null,was:null,now:null,n:0};
+function tweenRead(o,b,i){const p=o.position,q=o.quaternion;b[i]=p.x;b[i+1]=p.y;b[i+2]=p.z;b[i+3]=q.x;b[i+4]=q.y;b[i+5]=q.z;b[i+6]=q.w;}
+function tweenSnap(){const T=TWEEN;
+  if(T.of!==players){T.of=players;T.n=0;const l=[cam,ballMesh,ring];
+    for(const p of players){p.rig.root.traverse(o=>{if(!o.isSkinnedMesh)l.push(o);});if(p.blobs)for(const b of Object.values(p.blobs).flat())if(b?.isObject3D)l.push(b);}
+    T.nodes=l;T.was=new Float64Array(l.length*7);T.now=new Float64Array(l.length*7);}
+  [T.was,T.now]=[T.now,T.was];T.nodes.forEach((o,i)=>tweenRead(o,T.now,i*7));T.fov0=T.fov1;T.fov1=cam.fov;T.n++;
+  // Schnitt der Kamera: nicht überblenden
+  if(Math.hypot(T.now[0]-T.was[0],T.now[1]-T.was[1],T.now[2]-T.was[2])>.5)T.n=1;}
+function tweenPose(a){const T=TWEEN,A=T.was,B=T.now;
+  T.nodes.forEach((o,n)=>{const i=n*7,k=a<1&&Math.hypot(B[i]-A[i],B[i+1]-A[i+1],B[i+2]-A[i+2])<.8?a:1,j=1-k;
+    const w=A[i+3]*B[i+3]+A[i+4]*B[i+4]+A[i+5]*B[i+5]+A[i+6]*B[i+6]<0?-j:j;
+    o.position.set(A[i]*j+B[i]*k,A[i+1]*j+B[i+1]*k,A[i+2]*j+B[i+2]*k);
+    o.quaternion.set(A[i+3]*w+B[i+3]*k,A[i+4]*w+B[i+4]*k,A[i+5]*w+B[i+5]*k,A[i+6]*w+B[i+6]*k);if(k<1)o.quaternion.normalize();});
+  const f=T.fov0*(1-a)+T.fov1*a;if(Math.abs(f-cam.fov)>1e-6){cam.fov=f;cam.updateProjectionMatrix();}
+  cam.updateMatrixWorld();}
 function update(rdt,raw=rdt){
+  if(!guide)TWEEN.n=0;
   if(guide?.paused||G.match?.paused)return;
   if(G.match&&!guide&&tickMatch(rdt))return;
   updBed(rdt);
@@ -59,9 +79,9 @@ function update(rdt,raw=rdt){
         const step=approachSteps[guide.index];
         if(guide.budget<step[0])break;
         guide.budget-=step[0];guide.index++;
-        advanceSimulation(...step);
+        advanceSimulation(...step);tweenSnap();
       }
-      return;
+      tweenTo(steps[guide.index]?.[0],'approach');return;
     }
     if(!guide&&!G.replay)approachSteps.push([rdt,raw]);
   }
@@ -74,14 +94,35 @@ function update(rdt,raw=rdt){
         const dt=outcomeSteps[guide.index];
         if(guide.budget<dt)break;
         guide.budget-=dt;guide.index++;
-        advanceSimulation(dt,dt);
+        advanceSimulation(dt,dt);tweenSnap();
       }
-      return;
+      tweenTo(outcomeSteps[guide?.index],'outcome');return;
     }
     if(!guide&&!G.replay)outcomeSteps.push(rdt);
   }
   advanceSimulation(guide&&!guide.practice?rdt*.5:rdt,raw);
 }
+function tweenTo(next,phase){TWEEN.a=guide&&next&&G.phase===phase&&TWEEN.n>1?clamp(guide.budget/next,0,1):1;}
+// Notstufe für ältere Geräte (TRY_STEPS): Nebenfiguren nur jedes zweite Bild neu berechnen, abwechselnd. Wer gerade etwas tut, läuft
+// immer voll. Zeit und Weg des ausgelassenen Bildes holt die Figur nach, sonst passt der Schritt nicht zum Boden.
+const HALF={on:false,n:0};
+// Wer nicht im Bild ist, wird weder gezeichnet noch berechnet (Wurfkamera: im Schnitt etwa ein Viertel der Figuren). Der Rand von 3 m
+// lässt Schatten von knapp außerhalb stehen. Nach einem Kameraschnitt holt draw() die Haltung nach, bevor gezeichnet wird.
+const CULL={on:false,hide:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.Sphere(new T3.Vector3(),3)};
+function cullView(){cam.updateMatrixWorld();CULL.f.setFromProjectionMatrix(CULL.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));}
+function offView(p){CULL.s.center.set(p.x,1,-p.z);return !CULL.f.intersectsSphere(CULL.s);}
+function posePlayer(p,i,dt){
+  const h=p.held,free=p.rig.glb&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
+  if(free&&(CULL.on&&!guide&&offView(p)||HALF.on&&!h&&(i+HALF.n)%2)){
+    if(h){h.dt+=dt;h.travel+=p.travel||0;}else p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
+  poseNow(p,dt);}
+function poseNow(p,dt,own=p.travel||0){const h=p.held;if(!h){poseP(p,dt);return;}
+  // Der nachgeholte Weg gilt nur für diese Haltung, danach steht wieder der Weg des letzten Bildes in p
+  // (höchstens 0,1 s; war die Figur länger nicht im Bild, zählt der Weg nur anteilig, sonst liefe sie scheinbar viel zu schnell).
+  const {travel,startX,startZ}=p,all=dt+h.dt,k=Math.min(1,.1/all);p.travel=(own+h.travel)*k;p.startX=p.x-(p.x-h.x)*k;p.startZ=p.z-(p.z-h.z)*k;p.held=null;
+  poseP(p,all*k);Object.assign(p,{travel,startX,startZ});}
+function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=CULL.hide||offView(p);p.rig.body.visible=!off;
+  if(!off&&p.held&&p.held.dt>.04&&!guide)poseNow(p,0,0);}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -117,7 +158,7 @@ function advanceSimulation(rdt,raw){
   const ballDt=G.phase==='feedback'||G.phase==='feedbackDemo'||G.phase==='summary'?0:dt;
   if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=ballDt*7.5/Math.sqrt(dribTall(ball.owner));
   updBall(ballDt);
-  players.forEach(p=>poseP(p,dt));
+  HALF.n++;players.forEach((p,i)=>posePlayer(p,i,dt));
   updNet(dt,sc.finishPlan?G.t:gclock);
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
@@ -202,6 +243,21 @@ window.initFX=function(M){
     // Hätten sie ebenfalls MSAA (EffectComposer klont sein Ziel), schreibt jeder Vollbild-Schritt (Unschärfe, Bloom) in einen
     // 4-fach-Puffer und löst ihn wieder auf. Das kostete auf Retina-Fenstern so viel, dass die Wurfkamera ruckelte.
     const ty=hf?T3.HalfFloatType:T3.UnsignedByteType;
+    if(NEU){
+      // Neuer Look: ein einziger Vollbild-Schritt, deshalb ohne Composer. Die Szene liegt als sRGB mit 8 Bit in einem MSAA-Ziel ohne
+      // Tiefentextur (halber Speicherverkehr gegenüber HalfFloat, auf dem Handy der teuerste Teil), NEU_FX schreibt direkt auf den Bildschirm.
+      const t=new T3.WebGLRenderTarget(W,H,{type:T3.UnsignedByteType,encoding:T3.sRGBEncoding,samples:4,stencilBuffer:true,generateMipmaps:false});
+      const np=new M.ShaderPass(NEU_FX);np.renderToScreen=true;let pr=1;
+      // three.js löst sonst auch Tiefe und Schablone auf und behält das 4-fach-Bild. Beides braucht danach niemand; auf dem Handy muss es
+      // dafür jedes Mal aus dem schnellen Kachelspeicher in den Hauptspeicher.
+      const gx=renderer.getContext(),own=()=>renderer.properties.get(t); // nach jeder Größenänderung neu
+      FX.rt=t;FX.keep=false; // für den Leistungstest
+      const drop=()=>{if(FX.keep)return;const fb=own().__webglMultisampledFramebuffer;if(!fb)return;renderer.state.bindFramebuffer(gx.READ_FRAMEBUFFER,fb);
+        gx.invalidateFramebuffer(gx.READ_FRAMEBUFFER,[gx.COLOR_ATTACHMENT0,gx.DEPTH_STENCIL_ATTACHMENT]);renderer.state.bindFramebuffer(gx.READ_FRAMEBUFFER,null);};
+      const C={render(){own().__ignoreDepthValues=!FX.keep;renderer.setRenderTarget(t);renderer.render(scene,cam);drop();np.render(renderer,null,t);},setPixelRatio(v){pr=v;},setSize(w,h){t.setSize(Math.floor(w*pr),Math.floor(h*pr));}};
+      Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
+      const gl=renderer.getContext();renderer.setRenderTarget(t);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
+      if(!ok)throw new Error('Framebuffer');C.render();warmGL();return;}
     const srt=new T3.WebGLRenderTarget(W,H,{type:ty,samples:COMIC?0:4,stencilBuffer:true}); // Comic: Tuschelinien statt MSAA
     // Tiefe als Textur (wird beim Auflösen des MSAA-Bildes mitkopiert): die Tiefenunschärfe liest sie direkt,
     // statt die ganze Halle ein zweites Mal mit Tiefen-Material zu rendern
@@ -212,10 +268,6 @@ window.initFX=function(M){
       fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}'});
     C.addPass({enabled:true,needsSwap:true,clear:false,renderToScreen:false,setSize:(w,h)=>srt.setSize(w,h),dispose(){},
       render(r,wb){r.setRenderTarget(srt);r.render(scene,cam);cp.render(r,wb,srt);}});
-    if(NEU){
-      const np=new M.ShaderPass(NEU_FX);C.addPass(np);Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
-      const gl=renderer.getContext();renderer.setRenderTarget(srt);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
-      if(!ok)throw new Error('Framebuffer');C.render(0);warmGL();return;}
     if(COMIC){
       // Ein einziger Vollbild-Schritt statt Bloom + Tiefenunschärfe + Gamma: Linien, Rasterpunkte, Druckversatz
       const cm=new M.ShaderPass(COMIC_FX);cm.uniforms.tDepth.value=srt.depthTexture;C.addPass(cm);
@@ -270,11 +322,20 @@ const COMIC_FX={uniforms:{tDiffuse:{value:null},tDepth:{value:null},res:{value:n
     gl_FragColor=vec4(col,1.);}`};
 const _fp=new T3.Vector3();
 let shadowClock=-1;
+const SHADOW={every:1,n:0};
+// Die gemeinsamen Schattennetze der Fernstufe (shadowBody) nur für die Schattenkarte einblenden
+{const M=renderer.shadowMap,f=M.render;M.render=function(...a){const l=[];if(M.needsUpdate||M.autoUpdate)for(const p of players){const o=p.rig.caster;if(o?.userData.on){o.visible=true;l.push(o);}}
+  f.apply(M,a);for(const o of l)o.visible=false;};}
 function draw(rdt){
+  if(!guide||guide.paused||TWEEN.a>=1||TWEEN.n<2||TWEEN.of!==players||!/approach|outcome/.test(G.phase)){render(rdt);return;}
+  tweenPose(TWEEN.a);try{render(rdt);}finally{tweenPose(1);for(const p of players)p.rig.root.updateMatrixWorld(true);ballMesh.updateMatrixWorld(true);ring.updateMatrixWorld(true);}}
+function render(rdt){
+  if(NEU)cullPlayers();
+  drawBlobs();
   if(SPORT&&G.phase==='decide')updRing();
   if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){
-    shadowClock=gclock;sun.shadow.needsUpdate=true;
+    shadowClock=gclock;if(SHADOW.n++%SHADOW.every===0||G.phase==='decide')sun.shadow.needsUpdate=true;
   }
   if(!FX.on){renderer.render(scene,cam);return;}
   if(NEU){const pr=renderer.getPixelRatio();FX.comic.uniforms.res.value.set(W*pr,H*pr);FX.C.render(rdt);return;}
@@ -294,7 +355,7 @@ function reduceHall(){
   if(hallDetail>0)hallDetail--;
   gloss.value=hallDetail?.045:0;
 }
-function perfCheck(dt){if(perfDone)return;
+function perfCheck(dt){if(perfDone||NEU)return; // neuer Look: nur perfTry
   // Lange Bilder (App gewechselt, Laden von player.glb und Shadern) nicht als langsames Gerät werten
   if(dt>.25||document.hidden||GLB.want&&!GLB.ok&&clock<8)return;perfN++;if(perfN<30)return;perfSum+=dt;if(perfN>=120){perfDone=true;const a=perfSum/90;
   if(a>.03)reduceHall();
@@ -305,7 +366,46 @@ function perfCheck(dt){if(perfDone)return;
 // Zusätzlich zählen verpasste Bilder (> 25 ms, bei 60 Hz ein doppeltes Bild): Ruckelt es nur jedes 3.–5. Bild, bleibt der
 // Durchschnitt unter 22 ms, man sieht es aber deutlich (Wurfkamera). Ab 4 von 30 gilt das als zu langsam.
 let adN=0,adS=0,adL=0;
-function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
+// Auf dem Handy füllen Menü, Auswertung und Ergebnis den ganzen Bildschirm. Dahinter wird nicht gezeichnet (spart Strom, das Gerät
+// bleibt kühler). Der Takt ohne Zeichnen zeigt zugleich, ob das System selbst bremst: iOS begrenzt im Stromsparmodus und bei
+// warmem Gerät auf 30 Bilder. Dann hilft weniger Qualität nicht, und perfAdapt lässt die Grafik, wie sie ist.
+const COVER={on:false,at:0,since:0,n:0,s:0,beat:0,capped:false,cpu:0,f:0};
+function covered(now,raw){
+  if(!MOBILE)return false;
+  if(now-COVER.at>200){COVER.at=now;
+    const on=[...document.querySelectorAll('.overlay:not(.hidden)')].some(o=>{const c=o.querySelector('.card');if(!c)return false;const r=c.getBoundingClientRect(),q=getComputedStyle(c),b=q.backgroundColor;
+      return r.left<=1&&r.top<=1&&r.right>=W-1&&r.bottom>=VH-1&&getComputedStyle(o).opacity==='1'&&q.opacity==='1'&&!/^rgba\(.*, ?0?\.\d+\)$|transparent/.test(b);});
+    if(on!==COVER.on){COVER.on=on;COVER.since=now;COVER.n=COVER.s=0;}}
+  // Erst nach dem Einblenden aufhören
+  if(!COVER.on||now-COVER.since<500)return false;
+  if(raw<.25){COVER.n++;COVER.s+=raw;if(COVER.n>=40){COVER.beat=COVER.s/COVER.n;COVER.capped=COVER.beat>.028;COVER.n=COVER.s=0;}}
+  return true;
+}
+// Neuer Look: jede Stufe erst ausprobieren. Bringt sie zu wenig (dann bremst etwas anderes, z. B. iOS im Stromsparmodus),
+// kommt sie zurück: Früher sank die Auflösung bis 1, das Bild war matschig und trotzdem nicht flüssiger. Nie unter 1,5.
+// Verglichen wird nur Spiel mit Spiel und Wurfkamera mit Wurfkamera.
+const TRY={i:0,n:0,s:0,late:0,skip:0,key:null,base:0,undo:null,log:[]};
+const TRY_STEPS=[
+  ['Auflösung 1,5',()=>{const o=PR_CAP;if(renderer.getPixelRatio()<=1.5)return null;PR_CAP=1.5;computeFit();return()=>{PR_CAP=o;computeFit();};}],
+  // Nicht abschalten: Dann übersetzt das Gerät alle Materialien neu und steht über eine Sekunde
+  ['Schatten jedes 2. Bild',()=>{if(SHADOW.every>1)return null;SHADOW.every=2;return()=>{SHADOW.every=1;};}],
+  ['Nebenfiguren jedes 2. Bild',()=>{if(HALF.on)return null;HALF.on=true;return()=>{HALF.on=false;};}]];
+// Was geholfen hat, gilt eine Woche lang schon ab dem Start, sonst ruckeln die ersten Runden jedes Mal, bis alles ausprobiert ist.
+function trySave(name){try{const l=tryLoad();if(!l.includes(name))l.push(name);localStorage.setItem('pgt_perf',JSON.stringify({at:Date.now(),l}));}catch(e){}}
+function tryLoad(){try{const o=JSON.parse(localStorage.getItem('pgt_perf'));return o&&Date.now()-o.at<6048e5&&Array.isArray(o.l)?o.l.filter(n=>n===LOCK.name||TRY_STEPS.some(s=>s[0]===n)):[];}catch(e){return[];}}
+function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.undo)return;
+  if(T.undo&&key!==T.key)return;
+  if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
+  if(T.skip>0){T.skip--;return;}
+  T.n++;T.s+=raw;if(raw>.025)T.late++;if(T.n<45)return;const a=T.s/T.n,late=T.late;T.n=T.s=T.late=0;
+  if(T.undo){const gain=1-a/T.base,ok=gain>=(T.i>1?.04:.1); // Schatten und Nebenfiguren sieht man kaum, da reicht weniger Gewinn
+    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();else if(T.name==='Alle Stufen')TRY_STEPS.forEach(q=>trySave(q[0]));else trySave(T.name);T.undo=null;T.skip=20;return;}
+  if(a<.021&&late<7)return;
+  // Weit weg von flüssig (unter 30 Bilder): alle Stufen auf einmal. Einzeln dauerte es auf dem iPhone SE 2 über 20 Sekunden bei 21 Bildern.
+  if(a>.033&&T.i===0){const u=TRY_STEPS.map(q=>q[1]());T.i=TRY_STEPS.length;if(u.some(Boolean)){Object.assign(T,{name:'Alle Stufen',undo:()=>u.forEach(f=>f&&f()),base:a,skip:20});return;}}
+  while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
+function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
+  if(NEU){perfTry(raw);lockWatch(raw);return;}
   adN++;adS+=raw;if(raw>.025)adL++;if(adN<30)return;const a=adS/adN,L=adL;adN=0;adS=0;adL=0;const pr=renderer.getPixelRatio();
   if(a<.022&&L<4)return;
   if(hallDetail)reduceHall();
@@ -313,13 +413,26 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||!/approach|decide|outcome|feed
   if(pr>1.25&&(a>.024||L>=4)){PR_CAP=Math.max(1.25,pr-.25);computeFit();return;}
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
-window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
+// Fester Takt: Bleibt das Gerät trotz aller Stufen unter etwa 37 Bildern, schwankt es sichtbar, und das sieht unruhiger aus als
+// gleichmäßige 30. Darüber nicht: Das iPhone SE 2 läuft mit rund 50 Bildern und wenig Schwankung, da wären 30 ein Rückschritt. Dann jedes zweite Bild auslassen; dafür sind Nebenfiguren und Schatten wieder in jedem Bild neu. ?takt=frei schaltet das ab.
+const LOCK={on:false,n:0,s:0,name:'Fester Takt',free:/[?&]takt=frei\b/.test(location.search)};
+function lockOn(){if(LOCK.free)return;LOCK.on=true;SHADOW.every=1;HALF.on=false;}
+function lockWatch(raw){if(LOCK.on||LOCK.free||TRY.undo||TRY.i<TRY_STEPS.length)return;
+  LOCK.n++;LOCK.s+=raw;if(LOCK.n<150)return;const slow=LOCK.s/LOCK.n>.027;LOCK.n=LOCK.s=0;
+  if(slow){lockOn();TRY.log.push(LOCK.name);trySave(LOCK.name);}}
+window.__perf=()=>({tried:TRY.log,hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){
   if(!BOOT.open){
     if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
     openMenu();last=now;
   }
-  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;if(G.phase!=='decide'&&!hallShotPaused){perfCheck(raw);perfAdapt(raw);}try{update(dt,raw);if(!CARD.on||W>560)draw(dt);cardFrame();}catch(e){console.error(e);}requestAnimationFrame(frame);}
+  if(LOCK.on&&!COVER.on&&now-last<28){requestAnimationFrame(frame);return;}
+  COVER.f++;CULL.on=NEU;const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
+  if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
+  try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();
+    if((COVER.on||/decide|feedback/.test(G.phase))&&!guide&&COVER.f%3===0)stockRigs(); // Figuren der nächsten Runde vorbereiten
+  }catch(e){console.error(e);}
+  COVER.cpu=performance.now()-began;requestAnimationFrame(frame);}
 if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);
   // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.
@@ -334,6 +447,7 @@ if(!LITE&&!COMIC&&!NEU){
   catch(e){/* Die direkten Hallenlichter bleiben aktiv. */}
   finally{pm.dispose();frame.dispose();env.children.forEach(panel=>panel.material.dispose());}
 }
+if(NEU&&!LITE){const l=tryLoad();for(const n of l){TRY_STEPS.find(q=>q[0]===n)?.[1]();TRY.log.push(n+': gemerkt');}if(l.includes(LOCK.name))lockOn();}
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
 // Menü öffnen, sobald alles bereit ist (bootStep in js/boot.js). Erst danach den Offline-Cache füllen:
 // Beim ersten Besuch lädt er alle Töne und Ansagen und nähme sonst Figuren und Halle die Bandbreite weg.

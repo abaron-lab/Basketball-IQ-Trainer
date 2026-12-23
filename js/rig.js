@@ -69,7 +69,7 @@ const _cl=new T3.Vector3(),_cm=new T3.Matrix3();
 function clothSway(p,dt){const r=p.rig,U=r.cloth,c=r.cur;if(!U||!r.root.visible)return;
   if(!(dt>0))return;
   const S=c.cloth??=[r.B.hips,r.B.shinL,r.B.shinR].map(b=>({b,o:new T3.Vector3(),v:new T3.Vector3(),a:null,va:new T3.Vector3()}));
-  _cm.setFromMatrix4(r.faceMesh?r.faceMesh.matrixWorld:r.body.matrixWorld).invert();
+  {const m=r.faceMesh||r.body;m.updateWorldMatrix(true,false);_cm.setFromMatrix4(m.matrixWorld).invert();}
   S.forEach((q,i)=>{const at=q.b.getWorldPosition(_cl);
     if(!q.a||q.a.distanceTo(at)>.6){(q.a??=new T3.Vector3()).copy(at);q.o.set(0,0,0);q.v.set(0,0,0);q.va.set(0,0,0);q.fresh=true;}
     // Tempo des Körpers in diesem Bild; der Unterschied zum letzten Bild schiebt den Saum in die Gegenrichtung
@@ -164,14 +164,16 @@ function makeRig(team,num,look){
 // GLB.s = Maßstab der Figur (Knoten „Rig“ im GLB, aus tools/blender_retarget.py MODEL_SCALE). Schrittlänge und Fußkontakte
 // der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
-window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
+window.initGLB=function(GLTFLoader,skClone,unpack=null,url=unpack&&PLAYER_PACK||PLAYER_GLB,first=true){
   if(!GLB.want||GLB.ok){bootDone('player');bootDone('hoop');return;}
   const loader=new GLTFLoader();
-  if(url===PLAYER_GLB)loadHoopKit(loader).finally(()=>bootDone('hoop'));
+  if(first)loadHoopKit(loader).finally(()=>bootDone('hoop'));
+  if(url===PLAYER_PACK)loader.setMeshoptDecoder(unpack);
+  const retry=u=>window.initGLB(GLTFLoader,skClone,null,u,false);
   loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
-      if(url===PLAYER_GLB)window.initGLB(GLTFLoader,skClone,PLAYER_GLB+'?neu='+Date.now());
+      if(url===PLAYER_GLB)retry(PLAYER_GLB+'?neu='+Date.now());
       else{console.warn('player.glb veraltet, alte Figuren');bootDone('player');}
       return;}
     if(NEU_BIG!==1)g.scene.getObjectByName('Rig').scale.multiplyScalar(NEU_BIG);
@@ -181,7 +183,8 @@ window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
     // Dribbeln im Gehen: nur der Oberkörper aus dem Dribbel-Clip, die Beine laufen mit (sonst schleifen die Füße)
     ['pass','passO','catch','dribble','dribbleM'].forEach(n=>{const c=GLB.clips[n];if(c)GLB.clips[n+'U']=new T3.AnimationClip(n+'U',c.duration,c.tracks.filter(t=>UPPER.test(t.name)));});
     if(G.phase==='menu')demo();if(CARD.on)cardRig();bootDone('player');
-  },e=>bootPart('player',e.loaded),e=>{console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
+  },e=>bootPart('player',e.loaded),e=>{if(url===PLAYER_PACK){console.warn('Gepackte Figur nicht lesbar, lade das Original',e);retry(PLAYER_GLB);return;}
+    console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
 // Neuer Look: Beine 6,6 % länger (tools/proportions.py), also auch die Schritte; sprint und slide aus tools/mocap_neu.py
 if(NEU){for(const k in STRIDE)STRIDE[k]*=1.066;STRIDE.sprint=3.21;}
@@ -275,6 +278,25 @@ function tidyKit(geo,jersey,rounds){
     else if(y>.95){const k=1-.13*smooth(clamp((y-.95)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
   geo.setAttribute('normal',new T3.BufferAttribute(nn,3));
 }
+// Der Trikotrand unter der Achsel hing fast zur Hälfte am Oberarm: Beim Korbleger zog der Arm dort eine Ecke hoch, beim Sinken
+// drückte er sie als Zacke nach außen. Unterhalb der Schulter gehört der Stoff an den Brustkorb.
+const ARMPIT={y0:1.43,y1:1.53,keep:.12,in:.115};
+function freeArmpit(mesh){
+  const g=mesh.geometry,P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,names=mesh.skeleton.bones.map(b=>b.name);
+  const chest=names.findIndex(n=>/spine003$/.test(n)),ax=['X','Y','Z','W'];if(chest<0)return;
+  for(let i=0;i<P.count;i++){
+    // Der Schnitt ist dort für seitlich abstehende Arme gemacht: Rand näher an den Brustkorb holen, nach oben und unten auslaufend
+    const x=P.getX(i),y=P.getY(i),pull=ARMPIT.in*smooth(clamp((y-1.24)/.13,0,1))*smooth(clamp((1.5-y)/.09,0,1))*smooth(clamp((Math.abs(x)-.13)/.07,0,1));
+    P.setX(i,x*(1-pull));
+    const k=lerp(ARMPIT.keep,1,smooth(clamp((P.getY(i)-ARMPIT.y0)/(ARMPIT.y1-ARMPIT.y0),0,1)));if(k>=1)continue;
+    let moved=0,at=-1,arm=-1;
+    ax.forEach((c,n)=>{const b=J['get'+c](i),w=W['get'+c](i);if(b===chest&&w>0)at=n;
+      if(w>0&&/upper_arm|forearm/.test(names[b])){moved+=w*(1-k);W['set'+c](i,w*k);arm=n;}});
+    if(!moved)continue;
+    if(at>=0)W['set'+ax[at]](i,W['get'+ax[at]](i)+moved);else{J['set'+ax[arm]](i,chest);W['set'+ax[arm]](i,W['get'+ax[arm]](i)+moved);}
+  }
+  W.needsUpdate=J.needsUpdate=true;
+}
 function preparePlayer(src){
   // LOD shares the near mesh's skeleton and materials. Keep just one object per draw.
   const meshes=[];
@@ -283,15 +305,31 @@ function preparePlayer(src){
     const shoe=src.getObjectByName(tier+'_shoe'),sock=src.getObjectByName(tier+'_sock');
     shoe.geometry=joinFootwear(shoe.geometry,sock.geometry);sock.removeFromParent();
   }
-  if(NEU)for(const [tier,k] of [['Near',5],['Far',2]])for(const part of ['jersey','shorts'])tidyKit(src.getObjectByName(tier+'_'+part).geometry,part==='jersey',k);
+  if(NEU)for(const [tier,k] of [['Near',5],['Far',2]])for(const part of ['jersey','shorts']){const m=src.getObjectByName(tier+'_'+part);tidyKit(m.geometry,part==='jersey',k);if(part==='jersey')freeArmpit(m);}
   GLB.far=new Map();
   for(const o of meshes.filter(o=>o.name.startsWith('Far_')&&o.parent)){
     const near=src.getObjectByName(o.name.replace('Far_','Near_'));
     GLB.far.set(near.geometry,o.geometry);o.removeFromParent();
   }
 }
+// Grundgerüst einer Figur: Körper, Gelenke und alle Clips, unabhängig vom Aussehen. Zehn davon in einem Bild ließen das Spiel beim
+// Rundenstart hängen (auf dem iPhone 0,2 bis 0,4 s). Deshalb baut stockRigs sie vorher, eine je Bild, solange die Szene stillsteht.
+const RIG_POOL=[];
+function rigBase(){
+  const body=GLB.clone(GLB.src),bodyMx=new T3.AnimationMixer(body),handMx=new T3.AnimationMixer(body),A={},hands={};
+  // Finger laufen in einem eigenen Mixer: Mehr als die Hälfte der Spuren bewegt nur sie, und aus der Ferne sieht man sie nicht.
+  // mx.far schaltet sie ab (die Finger behalten ihre letzte Haltung).
+  const start=(m,clip)=>{const a=m.clipAction(clip);a.play();a.timeScale=0;a.setEffectiveWeight(0);return a;};
+  GLB.split??=Object.fromEntries(Object.entries(GLB.clips).map(([k,c])=>{const f=t=>/DEF-(f_|thumb)/.test(t.name);
+    return[k,[false,true].map(h=>new T3.AnimationClip(c.name+(h?'-hand':''),c.duration,c.tracks.filter(t=>f(t)===h)))];}));
+  for(const k in GLB.split){A[k]=start(bodyMx,GLB.split[k][0]);if(GLB.split[k][1].tracks.length)hands[k]=start(handMx,GLB.split[k][1]);}
+  const mx={far:false,posed:false,update(d){bodyMx.update(d);if(this.far&&this.posed)return;this.posed=true;
+    for(const k in hands){const h=hands[k],a=A[k];h.time=a.time;h.setEffectiveWeight(a.getEffectiveWeight());}handMx.update(d);}};
+  return{body,A,mx};
+}
+function stockRigs(){if(GLB.ok&&RIG_POOL.length<10)RIG_POOL.push(rigBase());}
 function makeGLBRig(team,num,look){
-  const L=look||randLook(),c=TEAM[team],root=new T3.Group(),body=GLB.clone(GLB.src);
+  const L=look||randLook(),c=TEAM[team],root=new T3.Group(),{body,A,mx}=RIG_POOL.pop()||rigBase();
   root.add(body);
   const B={},lod=[],omit=[],sway=[],hair='Near_Hair'+L.hair;
   const dye=(k,color)=>playerMaterial(k,color,'');
@@ -366,6 +404,7 @@ function makeGLBRig(team,num,look){
     lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
   });
   for(const o of omit)o.removeFromParent();
+  const caster=NEU?shadowBody(lod,skeleton):null;
   for(const [name,bone] of Object.entries(B))if(name.startsWith('HairPivot'+L.hair))
     sway.push({pv:bone,th:0,side:name.endsWith('L')?1:name.endsWith('R')?-1:0});
   root.updateMatrixWorld(true);
@@ -377,11 +416,9 @@ function makeGLBRig(team,num,look){
   if(!hairstyle.boundingBox)hairstyle.computeBoundingBox();
   crown.position.copy(head.worldToLocal(_v1.set(0,GLB.s*hairstyle.boundingBox.max.y,0)));
   head.add(crown);
-  const mx=new T3.AnimationMixer(body),A={};
-  for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
+  const r={glb:true,caster,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
   if(NEU)r.fingers=[-1,1].map(s=>Object.keys(B).filter(n=>/^(f_|thumb)/.test(n)&&n.endsWith(s>0?'L':'R')).map(n=>({b:B[n],q:B[n].quaternion.clone(),n})));
   // Bezug für calmWrists: Hand zu Unterarm in der Bindepose, Drehachse ist der Unterarm selbst
   if(NEU)for(const a of r.arms){const i=skeleton.bones.indexOf(a.lo),j=skeleton.bones.indexOf(a.hand);
@@ -394,11 +431,70 @@ function makeGLBRig(team,num,look){
   root.rotation.order='YXZ';
   const build=(num*7+L.skin*3)%5-2;
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
+  if(!window.__slowBones)quickBones(root);
   return r;
 }
-function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));bone.updateMatrixWorld(true);}
+// Schatten der Fernstufe: Haut, Trikot, Hose, Schuhe und Kopf als ein Netz, sonst sind es fünf Zeichenaufrufe je Figur. Die Haare
+// fehlen, der Kopf wirft genug Schatten. Sichtbar ist das Netz nur, während die Schattenkarte entsteht.
+const CASTERS=new Set();
+function shadowBody(lod,skeleton){
+  if(GLB.caster===undefined){const parts=lod.filter(l=>!l.mesh.name.startsWith('Near_Hair')),names=['girl','formA','formB','formC'];
+    if(parts.some(l=>!l.far))GLB.caster=null;
+    else{const n=parts.reduce((s,l)=>s+l.far.attributes.position.count,0),g=new T3.BufferGeometry(),pos=new Float32Array(n*3),si=new Uint8Array(n*4),sw=new Uint8Array(n*4),mo=names.map(()=>new Float32Array(n*3)),ix=[];let at=0;
+      for(const {mesh,far} of parts){const a=far.attributes,D=mesh.morphTargetDictionary||{},M=far.morphAttributes.position||[];
+        for(let i=0;i<a.position.count;i++){pos.set([a.position.getX(i),a.position.getY(i),a.position.getZ(i)],(at+i)*3);
+          names.forEach((k,j)=>{const m=M[D[k]];if(m)mo[j].set([m.getX(i),m.getY(i),m.getZ(i)],(at+i)*3);});}
+        si.set(a.skinIndex.array,at*4);sw.set(a.skinWeight.array,at*4);for(const v of far.index.array)ix.push(v+at);at+=a.position.count;}
+      g.setAttribute('position',new T3.BufferAttribute(pos,3));g.setAttribute('skinIndex',new T3.BufferAttribute(si,4));g.setAttribute('skinWeight',new T3.BufferAttribute(sw,4,true));
+      g.morphAttributes.position=mo.map(m=>new T3.BufferAttribute(m,3));g.morphTargetsRelative=true;g.setIndex(ix);
+      GLB.caster={g,m:new T3.MeshBasicMaterial(),names};}}
+  if(!GLB.caster)return null;
+  const o=new T3.SkinnedMesh(GLB.caster.g,GLB.caster.m),src=lod.find(l=>l.mesh.name==='Near_skin').mesh;
+  o.name='Schatten';o.bind(skeleton,src.bindMatrix);o.frustumCulled=false;o.castShadow=true;o.visible=false;o.userData.on=false;
+  GLB.caster.names.forEach((k,j)=>{o.morphTargetInfluences[j]=src.morphTargetInfluences[src.morphTargetDictionary[k]]||0;});
+  src.parent.add(o);return o;
+}
+// Clips mischen: Nachbarbilder und ähnliche Haltungen liegen nah beieinander, da genügt geradliniges Mischen mit anschließendem
+// Normieren (unter etwa 23° Unterschied weniger als 0,02° Abweichung). Die genaue Rechnung mit Winkelfunktionen bleibt für große Winkel.
+{const Q=T3.Quaternion,exact=Q.slerpFlat;
+  Q.slerpFlat=function(d,i,a,j,b,k,t){
+    const x=a[j],y=a[j+1],z=a[j+2],w=a[j+3],X=b[k],Y=b[k+1],Z=b[k+2],W=b[k+3];
+    if(t>0&&t<1){const c=x*X+y*Y+z*Z+w*W;if(c<.98&&c>-.98){exact.call(Q,d,i,a,j,b,k,t);return;}
+      const u=c<0?-t:t,v=1-t,p=v*x+u*X,q=v*y+u*Y,r=v*z+u*Z,s=v*w+u*W,n=1/Math.sqrt(p*p+q*q+r*r+s*s);d[i]=p*n;d[i+1]=q*n;d[i+2]=r*n;d[i+3]=s*n;return;}
+    if(t<=0){d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;}else{d[i]=X;d[i+1]=Y;d[i+2]=Z;d[i+3]=W;}};}
+// Gelenkmatrizen nur neu rechnen, wenn sich etwas geändert hat. three.js rechnet bei jedem getWorldPosition die ganze Kette bis zur
+// Halle neu, und poseGLB fragt pro Bild und Figur Dutzende Male (Bein- und Arm-IK, Hals, Handgelenke). Auf dem iPhone 16 kostete
+// das gut 10 der 16 ms eines Bildes. Jeder Knoten merkt sich seine letzten Werte und einen Zählerstand der Weltmatrix.
+// Während poseGLB zählt QUICK.e jede Änderung an einem Gelenk. Hat ein Knoten den aktuellen Stand schon, stimmt auch die ganze Kette
+// über ihm, und die Abfrage kostet nichts (vorher rund 700 Prüfungen je Figur und Bild). Wer in dieser Zeit etwas anderes als die
+// Drehung eines Knochens ändert (Wurzel, Position), ruft danach updateMatrixWorld auf, das zählt nur weiter.
+const QUICK={pose:false,e:0};
+function quickSync(o){
+  const f=o._quick,P=o.parent,p=o.position,q=o.quaternion,s=o.scale,c=f.c;let fresh=false;
+  if(c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z){
+    c[0]=p.x;c[1]=p.y;c[2]=p.z;c[3]=q._x;c[4]=q._y;c[5]=q._z;c[6]=q._w;c[7]=s.x;c[8]=s.y;c[9]=s.z;
+    o.matrix.compose(p,q,s);fresh=true;}
+  const g=P&&P._quick;
+  if(g){if(f.of!==g||f.seen!==g.ver){f.of=g;f.seen=g.ver;fresh=true;}}
+  else if(P){const e=P.matrixWorld.elements,m=f.m??=new Float64Array(16).fill(NaN);for(let i=0;i<16;i++)if(m[i]!==e[i]){m[i]=e[i];fresh=true;}}
+  if(fresh){if(P)o.matrixWorld.multiplyMatrices(P.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix);f.ver++;}
+  o.matrixWorldNeedsUpdate=false;return fresh;}
+function quickWorld(up,down){
+  if(QUICK.pose&&!down){const f=this._quick;if(f.at===QUICK.e)return;if(up&&this.parent?._quick)this.parent.updateWorldMatrix(true,false);quickSync(this);if(up)f.at=QUICK.e;return;}
+  if(up&&this.parent)this.parent.updateWorldMatrix(true,false);quickSync(this);
+  if(down)for(const c of this.children)c.updateWorldMatrix(false,true);}
+function quickAll(force){if(QUICK.pose){QUICK.e++;return;}
+  const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
+  if(c._quick&&!c.visible)continue;c.updateMatrixWorld(fresh||force);}}
+function quickBones(root){root.traverse(o=>{if(o.isMesh)return;
+  o._quick={at:-1,c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
+  // Die Euler-Winkel der Knochen liest niemand, sie nach jeder Drehung nachzuführen kostet nur Zeit
+  if(o.isBone)o.quaternion._onChange(()=>{QUICK.e++;});});}
+function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
-function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));}
+// Die Figuren sind je Achse leicht verschieden gestreckt (root.scale). getWorldQuaternion liefert dann Drehungen, deren Länge nicht
+// genau 1 ist. Ohne normalize() bricht slerp ab und nimmt die volle Drehung statt des Anteils: Der Arm zuckt.
+function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();}
 const ikUpper=new T3.Quaternion(),ikLower=new T3.Quaternion(),ikRotation=new T3.Quaternion();
 const ikNormal=new T3.Vector3(),ikPole=new T3.Vector3();
 function ik2(a,T,pole,w){
@@ -493,7 +589,7 @@ function footIK(p,r,c,dt,s,busy){
     L.up.getWorldPosition(_fH);L.lo.getWorldPosition(_fK);
     const pole=_fPole.subVectors(_fK,_fH.add(_fA).multiplyScalar(.5)).normalize().multiplyScalar(.6).add(_fK);
     ik2(L,T,pole,1);
-    L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
+    L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();L.hand.updateMatrixWorld(true);}
 }
 // Neuer Look: Die Mocap-Daten des Sprungwurfs enthalten keine Handgelenke. Bis zum Abwurf die Finger hinter dem Ball
 // aufrichten, danach die Hand nach vorn abklappen und halten, bis der Arm sinkt. Winkel der Finger gegen die Senkrechte
@@ -520,24 +616,24 @@ function shotGrip(r,t,a){
   const normal=_fH.set(Math.cos(a),0,-Math.sin(a)).cross(finger).normalize();
   const target=r.ballN.getWorldPosition(_fP).addScaledVector(normal,-BALL_RADIUS-.014).sub(finger);
   arm.lo.getWorldPosition(_fPole);
-  const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));
+  const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));if(w<.002)return;
   ik2(arm,target,_fPole,w);
-  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();
   hand.updateMatrixWorld(true);
 }
 // Neuer Look: Im Wurfclip kippt der Ellbogen nach dem Abwurf nach oben weg und springt dann zurück. Von der Lage beim
 // Abwurf gleichmäßig zur gestreckten Haltung führen (r.elbow: Versatz zur Schulter, vorn/oben/seitlich); die Hand bleibt, wo sie ist.
 const ELBOW_UP=[.13,.25,0];
 function shotElbow(r,t,a){
-  if(t<.15||t>=.38)return;
+  if(t<.15||t>=.5)return;
   const arm=r.arms[0],hand=arm.hand,sn=Math.sin(a),cs=Math.cos(a);
   const S=arm.up.getWorldPosition(_fH),E=arm.lo.getWorldPosition(_fPole).sub(S);
   if(t<=.24){r.elbow=[E.x*sn+E.z*cs,E.y,E.x*cs-E.z*sn];return;}
   if(!r.elbow)return;
-  const u=smooth((t-.24)/.1),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
+  const u=smooth(clamp((t-.24)/.17,0,1)),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
   hand.getWorldQuaternion(_fQ);
-  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.38-t)/.05,0,1)));
-  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.5-t)/.09,0,1)));
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();
   hand.updateMatrixWorld(true);
 }
 // Sprunghöhe der Aktionen (wie poseP)
@@ -650,7 +746,9 @@ function poseGLB(p,dt){
   const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
   // Neuer Look: nach echten Bildpunkten schalten, sonst sieht man auf Retina die grobe Stufe
   const far=NEU?1.68*ppm*renderer.getPixelRatio()<(c.far?165:148):1.68*ppm<(c.far?126:108);
-  if(far!==c.far){for(const item of r.lod)item.mesh.geometry=far?item.far:item.near;c.far=far;}
+  if(far!==c.far){for(const item of r.lod){item.mesh.geometry=far?item.far:item.near;if(NEU)item.mesh.castShadow=!far;}
+    if(r.caster)r.caster.userData.on=far; // aus der Ferne wirft ein gemeinsames Netz den Schatten (shadowBody)
+    c.far=far;}
   let A=p.act;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
   // Beine/Körper: Clips nach Tempo überblenden, gemeinsamer Schrittzyklus gegen Fußrutschen
@@ -729,7 +827,7 @@ function poseGLB(p,dt){
   for(const n in tw)tw[n]*=1-slideWeight;
   tw.slide=sideways>=0?slideWeight:0;
   tw.slideM=sideways<0?slideWeight:0;
-  for(const n in tw){c['w_'+n]=c['w_'+n]===undefined?tw[n]:lerp(c['w_'+n],tw[n],k);}
+  for(const n in tw){const w=c['w_'+n]===undefined?tw[n]:lerp(c['w_'+n],tw[n],k);c['w_'+n]=!tw[n]&&w<.004?0:w;} // sonst rechnet der Mixer ausgeklungene Clips ewig mit
   let sum=0;for(const n in tw)if(r.A[n])sum+=c['w_'+n];
   // Grundstellung und Hocke in Echtzeit, je Figur mit festem Versatz (p.ph wächst mit dem Tempo und ließ sie bis 8-mal zu schnell laufen)
   c.it=(c.it||0)+dt;c.off??=p.ph;c.dt2=cheer?(c.dt2||0)+dt:0;
@@ -761,7 +859,7 @@ function poseGLB(p,dt){
   if(cl)c.at=clamp(A.t/A.d,0,1);
   // Block und Ballannahme behalten ihr kurzes Fenster für Landung und Fußwechsel.
   const contact=/block|catch/.test(c.ac);
-  c.aw=cl?Math.min(1,(c.aw||0)+dt/(contact?.06:.09)):Math.max(0,(c.aw||0)-dt/(contact?.15:.18));
+  c.aw=cl?Math.min(1,(c.aw||0)+dt/(contact?.06:NEU&&cl==='shot'?.14:.09)):Math.max(0,(c.aw||0)-dt/(contact?.15:.18));
   const actionWeight=contact?c.aw:smooth(c.aw),up=c.ac&&/U$/.test(c.ac);
   const leaving=c.outgoing;
   const prior=leaving?leaving.weight*(1-actionWeight):0;
@@ -786,17 +884,17 @@ function poseGLB(p,dt){
     if(weight)an.time=((active?c.at:leaving.at)||0)*an.getClip().duration;
   }
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
-    c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
+    c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);if(!w&&c['w_'+n]<.004)c['w_'+n]=0;an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
   // Der Mixer schreibt einen Knochen nur neu, wenn sich der gemischte Clip-Wert geändert hat. Halten Aktions-Clips
   // ein Schlüsselbild (Korbleger, Wurf, Pass), blieben sonst die Korrekturen danach (Hüftdrehung, Bein- und Arm-IK,
   // Hals, Kopf) stehen und addierten sich Bild für Bild. Deshalb vor dem Update die letzte Clip-Pose aller Knochen
   // zurückschreiben und danach neu sichern.
   const bones=r.skeleton.bones;
   if(r.clipQ)for(let i=0;i<bones.length;i++)bones[i].quaternion.fromArray(r.clipQ,i*4);
-  r.mx.update(0);
+  r.mx.far=!!c.far;r.mx.update(0);
   r.clipQ??=new Float64Array(bones.length*4);
   for(let i=0;i<bones.length;i++)bones[i].quaternion.toArray(r.clipQ,i*4);
-  calmNeck(r);
+  r.root.updateMatrixWorld(true);calmNeck(r);
   // seitlich laufen: Hüfte dreht in Laufrichtung, Wirbelsäule dreht zurück, damit die Brust zum Ball zeigt
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));
@@ -930,11 +1028,11 @@ function poseGLB(p,dt){
     A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):!cl&&c.aw>0?c.lower||0:0;
   // Nach dem Abwurf übernimmt der Nachschwung weich vom Pass-Clip
   c.follow=NEU?lerp(c.follow||0,A?.k==='pass'&&!ball.pass&&ball.owner!==p&&A.t>PASS_SET?.85:0,1-Math.exp(-dt*14)):0;
-  for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
+  for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i,dk='dn'+i;if(t)c[dk]=0; // dk: weiches Anlaufen beim Herunternehmen
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
     // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
-    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?.46:.17),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
+    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?(A?.k==='shoot'?.62:.46):.17),q=1-Math.exp(-dt*9*smooth(c[dk]=Math.min(1,(c[dk]||0)+dt/(A?.k==='shoot'?.11:.05))));for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>
@@ -943,7 +1041,7 @@ function poseGLB(p,dt){
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
     if(lower)c[wk]=Math.max(c[wk],lower);
-    const iw=passIK?c[wk]:c[wk]*Math.max(lower,c.follow,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    const iw=passIK?c[wk]:c[wk]*Math.max(lower,c.follow,1-(NEU?smooth(c.aw||0):c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
@@ -1028,7 +1126,18 @@ opponentMark.visible=false;
 const blobTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'#fff');r.addColorStop(.45,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
 blobTex.encoding=T3.LinearEncoding;
 const blobGeo=new T3.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
+// Alle Flecken stecken in einem Netz (ein Zeichenaufruf statt 30). blob() merkt sich nur Lage und Deckkraft, drawBlobs trägt sie ein.
+function blob(){const m=new T3.Object3D();m.material={opacity:0,dispose(){}};return m;}
+const BLOBS={max:60,mesh:null};
+function drawBlobs(){let B=BLOBS.mesh;
+  if(!B){const g=new T3.BufferGeometry(),n=BLOBS.max,uv=[],ix=[];for(let i=0;i<n;i++){uv.push(...blobGeo.attributes.uv.array);ix.push(...Array.from(blobGeo.index.array,v=>v+i*4));}
+    g.setAttribute('position',new T3.BufferAttribute(new Float32Array(n*12),3).setUsage(T3.DynamicDrawUsage));g.setAttribute('color',new T3.BufferAttribute(new Float32Array(n*16),4).setUsage(T3.DynamicDrawUsage));
+    g.setAttribute('uv',new T3.Float32BufferAttribute(uv,2));g.setIndex(ix);
+    B=BLOBS.mesh=new T3.Mesh(g,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false,vertexColors:true}));B.renderOrder=1;B.frustumCulled=false;scene.add(B);}
+  const P=B.geometry.attributes.position,C=B.geometry.attributes.color,q=blobGeo.attributes.position;let k=0;
+  for(const p of players)for(const b of p.blobs){if(!b.visible||k>=BLOBS.max*4)continue;const cs=Math.cos(b.rotation.y),sn=Math.sin(b.rotation.y);
+    for(let i=0;i<4;i++,k++){const x=q.getX(i)*b.scale.x,z=q.getZ(i)*b.scale.z;P.setXYZ(k,b.position.x+x*cs+z*sn,b.position.y,b.position.z-x*sn+z*cs);C.setW(k,b.material.opacity);}}
+  B.geometry.setDrawRange(0,k/4*6);P.needsUpdate=C.needsUpdate=true;}
 const _bh=new T3.Vector3(),_bt=new T3.Vector3();
 function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShadow;
   bl.forEach(b=>b.visible=vis);if(!vis)return;

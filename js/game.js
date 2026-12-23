@@ -267,12 +267,13 @@ function approachPlan(sc,pose,f,px,py,box){
   const T=sc.T,C=[pose.pos[0],pose.pos[1],-pose.pos[2]],L0=[pose.look[0]-pose.pos[0],pose.look[1]-pose.pos[1],-pose.look[2]+pose.pos[2]];
   const basis=th=>{const c=Math.cos(th),s=Math.sin(th),fx=L0[0]*c+L0[2]*s,fz=L0[2]*c-L0[0]*s,fy=L0[1],n=Math.hypot(fx,fy,fz);
     const F=[fx/n,fy/n,fz/n],rn=Math.hypot(F[2],F[0]),R=[-F[2]/rn,0,F[0]/rn],U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];return{F,R,U};};
+  let base,baseTh=NaN; // zuletzt benutzte Blickrichtung
   // Abtastung: Fuß und Kopf je Spieler, alle 0,05 s
   const mates=players.filter(p=>p.team===HTEAM&&p.role!=='H'&&p.path);
   const S=[];for(let t=0;t<=T+1e-6;t+=.05)S.push({t,p:who.map(p=>{const[x,z]=evalPath(p.path,t,p.lin);return[[x,0,-z],[x,1.85,-z]];}),
     q:mates.map(p=>{const[x,z]=evalPath(p.path,t,p.lin);return[x,.9,-z];})});
   // Überschreitung des sichtbaren Bereichs in px (0 = ganz im Bild) bei Drehung th und Zoom k
-  const over=(s,th,k,own)=>{const{F,R,U}=basis(th);let o=0;
+  const over=(s,th,k,own)=>{const{F,R,U}=th===baseTh?base:(baseTh=th,base=basis(th));let o=0;
     for(const[a,b]of s.p){const q=[a,b].map(P=>{const d=[P[0]-C[0],P[1]-C[1],P[2]-C[2]],z=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];
         return z<.5?null:[px+f*k*(d[0]*R[0]+d[1]*R[1]+d[2]*R[2])/z,py-f*k*(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/z];});
       if(!q[0]||!q[1]){o+=1e4;continue;}
@@ -290,16 +291,23 @@ function approachPlan(sc,pose,f,px,py,box){
   // Ab wann reicht das Entscheidungsbild für alle? Bis dahin braucht der Anlauf die Führung.
   let tf=-1;S.forEach(s=>{if(over(s,0,1)>.5)tf=s.t;});if(tf<0)return null;
   // Anfangsbild: kleinste Drehung (und notfalls Zoom), in der beide bis tf ganz zu sehen sind
-  const early=S.filter(s=>s.t<=tf+1e-6);let best=null;
+  const early=S.filter(s=>s.t<=tf+1e-6);let best=null,bad=early[0]; // bad = Zeitpunkt, an dem der letzte Winkel scheiterte: meist scheitert dort auch der nächste
   for(const k of [1,.95,.9,.85,.8,.75,.7])for(let a=0;a<=70;a++)for(const sg of a?[1,-1]:[1]){const th=sg*a*Math.PI/180,c=a+(1-k)*100;
-    if(best&&c>=best.c)continue;let o=0;for(const s of early){o+=over(s,th,k);if(o>.5)break;}if(o<=.5)best={th,k,c};}
+    if(best&&c>=best.c||over(bad,th,k)>.5)continue;let o=0;for(const s of early){o+=over(s,th,k);if(o>.5){bad=s;break;}}if(o<=.5)best={th,k,c};}
   // Kein Platz für alle (z. B. Tablet hochkant): kleinste Überschreitung, du und dein Verteidiger zuerst
-  if(!best){let m=1e9;for(const k of [1,.9,.8,.7])for(let a=-70;a<=70;a++){const th=a*Math.PI/180,o=early.reduce((x,s)=>x+over(s,th,k),0)+Math.abs(a)*.01;if(o<m){m=o;best={th,k};}}}
+  if(!best){let m=1e9;for(const k of [1,.9,.8,.7])for(let a=-70;a<=70;a++){const th=a*Math.PI/180;let o=0;for(const s of early){o+=over(s,th,k);if(o>=m)break;}o+=Math.abs(a)*.01;if(o<m){m=o;best={th,k};}}}
   // Weicher Übergang von ta bis tb: möglichst lang, vor der Entscheidung mindestens 0,35 s Ruhe
   const tbMax=Math.max(tf,T-.35),plan=(ta,tb)=>({th:best.th,k:best.k,ta,tb});
-  const cost=pl=>S.reduce((x,s)=>{const w=approachW(pl,s.t);return x+over(s,best.th*(1-w),lerp(best.k,1,w));},0);
+  // Vor und nach dem Übergang (w = 0 oder 1) kommen immer dieselben Werte heraus, die braucht es nur einmal. Wer schon schlechter
+  // ist als der beste Plan, wird nicht zu Ende gerechnet. Sonst dauerte die Suche auf dem Handy über 0,1 s, das hakte beim Rundenstart.
+  const ends=[0,1].map(w=>S.map(s=>over(s,best.th*(1-w),lerp(best.k,1,w))));
+  const pre=[0],post=Array(S.length+1).fill(0); // Summen vom Anfang bzw. bis zum Ende: So viel kostet ein Plan mindestens
+  for(let i=0;i<S.length;i++)pre.push(pre[i]+ends[0][i]);for(let i=S.length-1;i>=0;i--)post[i]=post[i+1]+ends[1][i];
+  const cost=(pl,max)=>{let a=0,b=S.length;while(a<S.length&&S[a].t<=pl.ta)a++;while(b>0&&S[b-1].t>=pl.tb)b--;if(pre[a]+post[b]>max+1e-3)return Infinity;
+    let x=0;for(let i=0;i<S.length;i++){const w=approachW(pl,S[i].t);x+=w===0||w===1?ends[w][i]:over(S[i],best.th*(1-w),lerp(best.k,1,w));if(x>max)return Infinity;}return x;};
   let pick=null,pc=1e9;
-  for(let tb=tbMax;tb>=Math.min(tf,tbMax)-1e-6;tb-=.05)for(let ta=0;ta<=tb-.3+1e-6;ta+=.05){const pl=plan(ta,tb),c=cost(pl);
+  for(let tb=tbMax;tb>=Math.min(tf,tbMax)-1e-6;tb-=.05)for(let ta=0;ta<=tb-.3+1e-6;ta+=.05){if(pc<=.5&&tb-ta<=pick.tb-pick.ta+1e-6)break; // passt schon einer, zählt nur noch ein längerer
+    const pl=plan(ta,tb),c=cost(pl,Math.max(.5,pc));
     // ohne Überschreitung: der längste Übergang; sonst der mit der kleinsten Überschreitung
     if(c<=.5?(pc>.5||tb-ta>pick.tb-pick.ta+1e-6):c<pc-1e-6){pick=pl;pc=c;}}
   return pick&&Object.assign(pick,{tf,over:+pc.toFixed(1)});

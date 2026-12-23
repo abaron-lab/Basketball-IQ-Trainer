@@ -145,9 +145,22 @@ function bedFinish(st){const a=AC,{sr,n,fd,out}=st;
   const tg=a.createGain();lp.connect(hp).connect(g).connect(tg);route(tg,0,.18);g.tg=tg;g.buf=b;g.srcs=[];
   [[1,0,-.45],[.94,2.7,.45]].forEach(([r,o,pn])=>{const s=a.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=r;let n=s;if(a.createStereoPanner){const P=a.createStereoPanner();P.pan.value=pn;n=s.connect(P);}n.connect(lp);s.start(0,o);g.srcs.push([s,r]);});
   return g;}
-let bedSt=null;
+let bedSt=null,bedWork=null;
+// Am liebsten rechnet ein eigener Thread: In Zeitscheiben kostete es während der ersten Runden 3 ms je Bild und hielt perfAdapt an.
+// Ohne Worker (gesperrt oder Fehler) bleibt es bei den Zeitscheiben.
+function bedWorker(){
+  bedWork={ready:[]};
+  try{const url=URL.createObjectURL(new Blob([`const AC={sampleRate:${AC.sampleRate}};${bedInit}\n${bedVoice}\nfor(const r of [false,true]){const st=bedInit(r);bedVoice(st);postMessage(st,[st.out.buffer]);}`],{type:'text/javascript'}));
+    const w=new Worker(url),end=()=>{w.terminate();URL.revokeObjectURL(url);};
+    w.onmessage=e=>{bedWork.ready.push(e.data);if(e.data.roar)end();};
+    w.onerror=()=>{end();bedWork.off=true;};
+  }catch(e){bedWork.off=true;}
+}
 function updBed(rdt){const a=AC;if(!a||a.state!=='running'||muted&&!BED||G.phase==='decide'||(G.phase==='approach'&&G.stopElapsed!==null))return;
-  if(!BED||!BED.r){try{const roar=!!BED;bedSt=bedSt||bedInit(roar);if(bedVoice(bedSt,3)){const g=bedFinish(bedSt);bedSt=null;if(roar)BED.r=g;else BED={g,r:null,t:0,ex:0};}}catch(e){BED={g:null,r:1};}if(!BED||!BED.r)return;}
+  if(!BED||!BED.r){try{const roar=!!BED;
+    if(!bedWork)bedWorker();
+    if(!bedWork.off){const st=bedWork.ready.shift();if(!st)return;const g=bedFinish(st);if(roar)BED.r=g;else BED={g,r:null,t:0,ex:0};return;}
+    bedSt=bedSt||bedInit(roar);if(bedVoice(bedSt,3)){const g=bedFinish(bedSt);bedSt=null;if(roar)BED.r=g;else BED={g,r:null,t:0,ex:0};}}catch(e){BED={g:null,r:1};}if(!BED||!BED.r)return;}
   if(!BED.g)return;
   BED.t-=rdt;if(BED.t>0)return;BED.t=.1;const on=!muted&&(G.phase==='approach'||G.phase==='outcome'),wave=gclock-G.wave>=0&&gclock-G.wave<3.4,ex=on?Math.max(G.excite,wave?.75:0):0;
   BED.g.gain.setTargetAtTime(on?.05+.03*ex:0,a.currentTime,on?.4:.25);
