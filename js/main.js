@@ -46,7 +46,27 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   const u=G.stopElapsed/TAPE_STOP;
   return Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
 }
+// Zwischenbilder der Zeitlupe: Die Wiederholung spielt die aufgezeichneten Schritte unverändert ab (sonst liefe der Wurf anders aus),
+// aber mit halbem Tempo. Ohne Zwischenbilder war nur jedes zweite bis dritte Bild neu, und es ruckelte auf jedem Gerät.
+// tweenSnap merkt sich nach jedem Schritt die Lage von Figuren, Ball und Kamera, draw() zeigt die Mischung der letzten zwei.
+const TWEEN={a:1,nodes:null,of:null,was:null,now:null,n:0};
+function tweenRead(o,b,i){const p=o.position,q=o.quaternion;b[i]=p.x;b[i+1]=p.y;b[i+2]=p.z;b[i+3]=q.x;b[i+4]=q.y;b[i+5]=q.z;b[i+6]=q.w;}
+function tweenSnap(){const T=TWEEN;
+  if(T.of!==players){T.of=players;T.n=0;const l=[cam,ballMesh,ring];
+    for(const p of players){p.rig.root.traverse(o=>{if(!o.isSkinnedMesh)l.push(o);});if(p.blobs)for(const b of Object.values(p.blobs).flat())if(b?.isObject3D)l.push(b);}
+    T.nodes=l;T.was=new Float64Array(l.length*7);T.now=new Float64Array(l.length*7);}
+  [T.was,T.now]=[T.now,T.was];T.nodes.forEach((o,i)=>tweenRead(o,T.now,i*7));T.fov0=T.fov1;T.fov1=cam.fov;T.n++;
+  // Schnitt der Kamera: nicht überblenden
+  if(Math.hypot(T.now[0]-T.was[0],T.now[1]-T.was[1],T.now[2]-T.was[2])>.5)T.n=1;}
+function tweenPose(a){const T=TWEEN,A=T.was,B=T.now;
+  T.nodes.forEach((o,n)=>{const i=n*7,k=a<1&&Math.hypot(B[i]-A[i],B[i+1]-A[i+1],B[i+2]-A[i+2])<.8?a:1,j=1-k;
+    const w=A[i+3]*B[i+3]+A[i+4]*B[i+4]+A[i+5]*B[i+5]+A[i+6]*B[i+6]<0?-j:j;
+    o.position.set(A[i]*j+B[i]*k,A[i+1]*j+B[i+1]*k,A[i+2]*j+B[i+2]*k);
+    o.quaternion.set(A[i+3]*w+B[i+3]*k,A[i+4]*w+B[i+4]*k,A[i+5]*w+B[i+5]*k,A[i+6]*w+B[i+6]*k);if(k<1)o.quaternion.normalize();});
+  const f=T.fov0*(1-a)+T.fov1*a;if(Math.abs(f-cam.fov)>1e-6){cam.fov=f;cam.updateProjectionMatrix();}
+  cam.updateMatrixWorld();}
 function update(rdt,raw=rdt){
+  if(!guide)TWEEN.n=0;
   if(guide?.paused||G.match?.paused)return;
   if(G.match&&!guide&&tickMatch(rdt))return;
   updBed(rdt);
@@ -59,9 +79,9 @@ function update(rdt,raw=rdt){
         const step=approachSteps[guide.index];
         if(guide.budget<step[0])break;
         guide.budget-=step[0];guide.index++;
-        advanceSimulation(...step);
+        advanceSimulation(...step);tweenSnap();
       }
-      return;
+      tweenTo(steps[guide.index]?.[0],'approach');return;
     }
     if(!guide&&!G.replay)approachSteps.push([rdt,raw]);
   }
@@ -74,14 +94,15 @@ function update(rdt,raw=rdt){
         const dt=outcomeSteps[guide.index];
         if(guide.budget<dt)break;
         guide.budget-=dt;guide.index++;
-        advanceSimulation(dt,dt);
+        advanceSimulation(dt,dt);tweenSnap();
       }
-      return;
+      tweenTo(outcomeSteps[guide?.index],'outcome');return;
     }
     if(!guide&&!G.replay)outcomeSteps.push(rdt);
   }
   advanceSimulation(guide&&!guide.practice?rdt*.5:rdt,raw);
 }
+function tweenTo(next,phase){TWEEN.a=guide&&next&&G.phase===phase&&TWEEN.n>1?clamp(guide.budget/next,0,1):1;}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -276,6 +297,9 @@ const COMIC_FX={uniforms:{tDiffuse:{value:null},tDepth:{value:null},res:{value:n
 const _fp=new T3.Vector3();
 let shadowClock=-1;
 function draw(rdt){
+  if(!guide||guide.paused||TWEEN.a>=1||TWEEN.n<2||TWEEN.of!==players||!/approach|outcome/.test(G.phase)){render(rdt);return;}
+  tweenPose(TWEEN.a);try{render(rdt);}finally{tweenPose(1);for(const p of players)p.rig.root.updateMatrixWorld(true);ballMesh.updateMatrixWorld(true);ring.updateMatrixWorld(true);}}
+function render(rdt){
   if(SPORT&&G.phase==='decide')updRing();
   if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){

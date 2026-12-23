@@ -34,7 +34,7 @@ function makeFollow(base,kind,seed){
   R=mulberry(seed);
   const T=FOLLOW_T[G.level-1]||FOLLOW_T[2];
   const start=players.map(p=>({
-    r:p.role,x:p.x,z:p.z,ang:p.ang,vx:p.vx,vz:p.vz,spd:p.spd,ph:p.ph,drib:p.drib,
+    r:p.role,x:p.x,z:p.z,ang:p.ang,vx:p.vx,vz:p.vz,spd:p.spd,ph:p.ph,drib:p.drib,dribKind:p.dribKind,guard:p.rig.cur.guard,
     dside:p.dside,crossBeat:p.crossBeat,avoidRole:p.avoid?.role,avoidSide:p.avoidSide
   }));
   const startOwner=ball.owner?.role,startBall={x:ball.x,y:ball.y,z:ball.z,hold:ball.hold};
@@ -50,9 +50,9 @@ function makeFollow(base,kind,seed){
 function replayFollow(sc){
   const base=buildScenario(sc.base.seed,sc.base.play,sc.base.variant);
   base.route=sc.base.route;
-  for(const {r,avoidRole,...motion} of sc.start){
+  for(const {r,avoidRole,guard,...motion} of sc.start){
     const p=role(r);
-    Object.assign(p,motion,{avoid:role(avoidRole)});
+    Object.assign(p,motion,{avoid:role(avoidRole)});p.rig.cur.guard=guard; // Dribbel-Art und Deckung bestimmen den Takt des Balls
     setPath(p,[[0,p.x,p.z]]);
   }
   const o=role(sc.startOwner)||Hd;ball.pass=null;ball.fl=null;ball.owner=o;Object.assign(ball,sc.startBall);
