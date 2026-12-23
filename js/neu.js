@@ -48,18 +48,25 @@ if(NEU){
   for(const s of document.styleSheets)if(/app\.css/.test(s.href||''))try{walk(s.cssRules);}catch(e){}
 }
 const NEU_NOISE=`
-  float nh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-  float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nh(i),nh(i+vec2(1,0)),f.x),mix(nh(i+vec2(0,1)),nh(i+vec2(1,1)),f.x),f.y);}`;
+  float nh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
+// Weiches Rauschen für den gemalten Boden und die Wände: aus einem kleinen Bild gelesen statt je Bildpunkt aus acht Sinuswerten
+// berechnet (auf dem iPhone SE 2 spürbar). Die Karte glättet zwischen den Feldern, f*f*(3-2f) macht den Übergang weich.
+const NEU_TEX=(()=>{const n=128,d=new Uint8Array(n*n*4),r=mulberry(4711);for(let i=0;i<n*n;i++){d[i*4]=d[i*4+1]=d[i*4+2]=r()*256;d[i*4+3]=255;}
+  const t=new T3.DataTexture(d,n,n);t.wrapS=t.wrapT=T3.RepeatWrapping;t.minFilter=t.magFilter=T3.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
+const NEU_SOFT=`
+  uniform sampler2D noiseT;
+  float nn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return texture2D(noiseT,(i+f+.5)/128.).r;}`;
 // Art: 'figur' (kräftige Schattenstufe), 'ding' (Korb, Ball), 'boden', sonst Halle (ruhiger, gemalt).
 function neuShader(sh,art){
   const hall=!/figur|haut|gesicht|ding|boden/.test(art);
+  sh.uniforms.noiseT={value:NEU_TEX};
   sh.vertexShader='varying vec3 nPos;varying vec3 nNor;\n'+sh.vertexShader
     .replace('#include <project_vertex>','#include <project_vertex>\nnPos=(modelMatrix*vec4(transformed,1.)).xyz;nNor=normalize(mat3(modelMatrix)*normal);');
   let f=sh.fragmentShader;
   // Umgebungsverdeckung aus dem grünen Farbkanal verschiebt die Schattenkante, statt die Farbe grau zu machen
   const kit=f.includes('diffuseColor.rgb*=vColor.g;');
   f=f.replace('diffuseColor.rgb*=vColor.g;','nAO=vColor.g;');
-  f='varying vec3 nPos;varying vec3 nNor;float nAO=1.;\n'+NEU_NOISE+'\n'+f
+  f='varying vec3 nPos;varying vec3 nNor;float nAO=1.;\n'+NEU_NOISE+NEU_SOFT+'\n'+f
     .replace('#include <gradientmap_pars_fragment>','vec3 getGradientIrradiance(vec3 n,vec3 l){return vec3(smoothstep(-.04,.10,dot(n,l)));}')
     .replace('#include <lights_toon_fragment>','#include <lights_toon_fragment>\nmaterial.diffuseColor=vec3(1.);')
     .replace(/vec3 outgoingLight = [^;]+;/,`
@@ -149,7 +156,8 @@ function neuSun(list,light){
 const NEU_FX={uniforms:{tDiffuse:{value:null},res:{value:new T3.Vector2(1,1)}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 res;varying vec2 vUv;${NEU_NOISE}
-  vec3 px(vec2 o){vec3 c=max(texture2D(tDiffuse,vUv+o/res).rgb,0.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
+  vec3 px(vec2 o){return sqrt(max(texture2D(tDiffuse,vUv+o/res).rgb,0.));} // Wurzel statt genauer Umrechnung: fast gleich hell, viel billiger
+  vec3 enc(vec3 q){vec3 c=q*q;return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
   float lu(vec3 c){return dot(c,vec3(.35,.5,.15));}
   void main(){vec3 c=px(vec2(0.));
     // Kantenglättung (FXAA) nach der Farbumrechnung: MSAA erfasst nur Umrisse, nicht die harten Farbkanten auf Trikot und Haut
@@ -160,5 +168,6 @@ const NEU_FX={uniforms:{tDiffuse:{value:null},res:{value:new T3.Vector2(1,1)}},
       g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+d0+e)*.03125,.0078)),-2.,2.);
       vec3 s=.5*(px(g*(1./3.-.5))+px(g*(2./3.-.5))),w=s*.5+.25*(px(g*-.5)+px(g*.5));float l=lu(w);
       c=l<lo||l>hi?s:w;}
+    c=enc(c);
     vec2 d=(vUv-.5)*vec2(1.,.9);c*=1.-.20*smoothstep(.22,.75,dot(d,d)*1.9);
     c+=(nh(floor(gl_FragCoord.xy*.5))-.5)*.012;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`};

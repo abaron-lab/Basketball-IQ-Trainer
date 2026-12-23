@@ -18,16 +18,16 @@ if(/[?&]messen\b/.test(location.search)){
     requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
   // Selbsttest: schaltet nacheinander einzelne Bildteile ab und misst je 2,5 s. So ist auf dem Gerät zu sehen, was bremst.
-  btn.textContent='Leistungstest starten (25 s)';
+  btn.textContent='Leistungstest starten (40 s)';
   btn.style.cssText='position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9999;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#ffc928;color:#101c42;font:800 14px Nunito,sans-serif';
   document.body.appendChild(btn);
-  const css=document.createElement('style');css.textContent='.mtest .overlay{display:none!important}.mblur{position:fixed;left:8px;right:8px;height:44px;z-index:9;background:rgba(13,21,40,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}';document.head.appendChild(css);
+  const css=document.createElement('style');css.textContent='.mtest .overlay{display:none!important}';document.head.appendChild(css);
   const beat=ms=>new Promise(ok=>{let t0=0,last=0,n=0,late=0,cpu=0;const f=now=>{
     if(!t0)t0=now;const d=now-last;last=now;
     if(now-t0>500){n++;if(d>25)late++;cpu+=COVER.cpu;}
     if(now-t0<ms+500)requestAnimationFrame(f);else ok([Math.round(1000*n/ms),Math.round(100*late/n),cpu/n]);};requestAnimationFrame(f);});
   const res=v=>{const o=PR_CAP;PR_CAP=v;computeFit();return()=>{PR_CAP=o;computeFit();};};
-  const blur=()=>{const l=[.02,.09,.8,.88].map(y=>{const e=document.createElement('div');e.className='mblur';e.style.top=100*y+'%';document.body.appendChild(e);return e;});return()=>l.forEach(e=>e.remove());};
+const smp=n=>{const t=FX.rt,o=t?.samples;if(t){t.dispose();t.samples=n;}return()=>{if(t){t.dispose();t.samples=o;}};};
   const TESTS=[
     ['Leer (nur Takt)',()=>{COVER.skip=true;return()=>{COVER.skip=false;};}],
     ['Alles an',()=>()=>{}],
@@ -36,7 +36,11 @@ if(/[?&]messen\b/.test(location.search)){
     ['Ohne Glättung',()=>{const o=FX.on;FX.on=false;return()=>{FX.on=o;};}],
     ['Ohne Zuschauer',()=>{const g=typeof FANS!=='undefined'&&FANS.group,o=g&&g.visible;if(g)g.visible=false;return()=>{if(g)g.visible=o;};}],
     ['Nebenfiguren halb',()=>{const o=HALF.on;HALF.on=true;return()=>{HALF.on=o;};}],
-    ['Mit Weichzeichner',blur],
+    ['Ohne Figuren',()=>{const l=players.map(p=>p.rig.root);l.forEach(o=>o.visible=false);return()=>l.forEach(o=>o.visible=true);}],
+    ['Alle Notstufen',()=>{const u=res(1.5),o=[SHADOW.every,HALF.on];SHADOW.every=2;HALF.on=true;return()=>{u();SHADOW.every=o[0];HALF.on=o[1];};}],
+    ['Glättung 2-fach',()=>smp(2)],
+    ['Glättung nur FXAA',()=>smp(0)],
+    ['Tiefe behalten',()=>{FX.keep=true;return()=>{FX.keep=false;};}],
     ['Alles an, noch mal',()=>()=>{}]];
   btn.onclick=async()=>{
     btn.style.display='none';document.body.classList.add('mtest');box.style.display='none';

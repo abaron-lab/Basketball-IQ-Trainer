@@ -237,7 +237,13 @@ window.initFX=function(M){
       // Tiefentextur (halber Speicherverkehr gegenüber HalfFloat, auf dem Handy der teuerste Teil), NEU_FX schreibt direkt auf den Bildschirm.
       const t=new T3.WebGLRenderTarget(W,H,{type:T3.UnsignedByteType,encoding:T3.sRGBEncoding,samples:4,stencilBuffer:true,generateMipmaps:false});
       const np=new M.ShaderPass(NEU_FX);np.renderToScreen=true;let pr=1;
-      const C={render(){renderer.setRenderTarget(t);renderer.render(scene,cam);np.render(renderer,null,t);},setPixelRatio(v){pr=v;},setSize(w,h){t.setSize(Math.floor(w*pr),Math.floor(h*pr));}};
+      // three.js löst sonst auch Tiefe und Schablone auf und behält das 4-fach-Bild. Beides braucht danach niemand; auf dem Handy muss es
+      // dafür jedes Mal aus dem schnellen Kachelspeicher in den Hauptspeicher.
+      const gx=renderer.getContext(),own=()=>renderer.properties.get(t); // nach jeder Größenänderung neu
+      FX.rt=t;FX.keep=false; // für den Leistungstest
+      const drop=()=>{if(FX.keep)return;const fb=own().__webglMultisampledFramebuffer;if(!fb)return;renderer.state.bindFramebuffer(gx.READ_FRAMEBUFFER,fb);
+        gx.invalidateFramebuffer(gx.READ_FRAMEBUFFER,[gx.COLOR_ATTACHMENT0,gx.DEPTH_STENCIL_ATTACHMENT]);renderer.state.bindFramebuffer(gx.READ_FRAMEBUFFER,null);};
+      const C={render(){own().__ignoreDepthValues=!FX.keep;renderer.setRenderTarget(t);renderer.render(scene,cam);drop();np.render(renderer,null,t);},setPixelRatio(v){pr=v;},setSize(w,h){t.setSize(Math.floor(w*pr),Math.floor(h*pr));}};
       Object.assign(FX,{C,comic:np,on:true,bokeh:false});fxSize();
       const gl=renderer.getContext();renderer.setRenderTarget(t);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;renderer.setRenderTarget(null);
       if(!ok)throw new Error('Framebuffer');C.render();warmGL();return;}
@@ -359,7 +365,7 @@ function covered(now,raw){
   if(raw<.25){COVER.n++;COVER.s+=raw;if(COVER.n>=40){COVER.beat=COVER.s/COVER.n;COVER.capped=COVER.beat>.028;COVER.n=COVER.s=0;}}
   return true;
 }
-// Neuer Look: jede Stufe erst ausprobieren. Bringt sie weniger als 10 % (dann bremst etwas anderes, z. B. iOS im Stromsparmodus),
+// Neuer Look: jede Stufe erst ausprobieren. Bringt sie zu wenig (dann bremst etwas anderes, z. B. iOS im Stromsparmodus),
 // kommt sie zurück: Früher sank die Auflösung bis 1, das Bild war matschig und trotzdem nicht flüssiger. Nie unter 1,5.
 // Verglichen wird nur Spiel mit Spiel und Wurfkamera mit Wurfkamera.
 const TRY={i:0,n:0,s:0,late:0,skip:0,key:null,base:0,undo:null,log:[]};
@@ -373,7 +379,8 @@ function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.und
   if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
   if(T.skip>0){T.skip--;return;}
   T.n++;T.s+=raw;if(raw>.025)T.late++;if(T.n<45)return;const a=T.s/T.n,late=T.late;T.n=T.s=T.late=0;
-  if(T.undo){const gain=1-a/T.base,ok=gain>=.1;T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();T.undo=null;T.skip=20;return;}
+  if(T.undo){const gain=1-a/T.base,ok=gain>=(T.i>1?.04:.1); // Schatten und Nebenfiguren sieht man kaum, da reicht weniger Gewinn
+    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();T.undo=null;T.skip=20;return;}
   if(a<.021&&late<7)return;
   while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
 function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
