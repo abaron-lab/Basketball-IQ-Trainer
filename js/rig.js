@@ -447,10 +447,21 @@ function shadowBody(lod,skeleton){
   GLB.caster.names.forEach((k,j)=>{o.morphTargetInfluences[j]=src.morphTargetInfluences[src.morphTargetDictionary[k]]||0;});
   src.parent.add(o);return o;
 }
+// Clips mischen: Nachbarbilder und ähnliche Haltungen liegen nah beieinander, da genügt geradliniges Mischen mit anschließendem
+// Normieren (unter etwa 23° Unterschied weniger als 0,02° Abweichung). Die genaue Rechnung mit Winkelfunktionen bleibt für große Winkel.
+{const Q=T3.Quaternion,exact=Q.slerpFlat;
+  Q.slerpFlat=function(d,i,a,j,b,k,t){
+    const x=a[j],y=a[j+1],z=a[j+2],w=a[j+3],X=b[k],Y=b[k+1],Z=b[k+2],W=b[k+3];
+    if(t>0&&t<1){const c=x*X+y*Y+z*Z+w*W;if(c<.98&&c>-.98){exact.call(Q,d,i,a,j,b,k,t);return;}
+      const u=c<0?-t:t,v=1-t,p=v*x+u*X,q=v*y+u*Y,r=v*z+u*Z,s=v*w+u*W,n=1/Math.sqrt(p*p+q*q+r*r+s*s);d[i]=p*n;d[i+1]=q*n;d[i+2]=r*n;d[i+3]=s*n;return;}
+    if(t<=0){d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;}else{d[i]=X;d[i+1]=Y;d[i+2]=Z;d[i+3]=W;}};}
 // Gelenkmatrizen nur neu rechnen, wenn sich etwas geändert hat. three.js rechnet bei jedem getWorldPosition die ganze Kette bis zur
 // Halle neu, und poseGLB fragt pro Bild und Figur Dutzende Male (Bein- und Arm-IK, Hals, Handgelenke). Auf dem iPhone 16 kostete
 // das gut 10 der 16 ms eines Bildes. Jeder Knoten merkt sich seine letzten Werte und einen Zählerstand der Weltmatrix.
-const QUICK={pose:false};
+// Während poseGLB zählt QUICK.e jede Änderung an einem Gelenk. Hat ein Knoten den aktuellen Stand schon, stimmt auch die ganze Kette
+// über ihm, und die Abfrage kostet nichts (vorher rund 700 Prüfungen je Figur und Bild). Wer in dieser Zeit etwas anderes als die
+// Drehung eines Knochens ändert (Wurzel, Position), ruft danach updateMatrixWorld auf, das zählt nur weiter.
+const QUICK={pose:false,e:0};
 function quickSync(o){
   const f=o._quick,P=o.parent,p=o.position,q=o.quaternion,s=o.scale,c=f.c;let fresh=false;
   if(c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z){
@@ -461,15 +472,17 @@ function quickSync(o){
   else if(P){const e=P.matrixWorld.elements,m=f.m??=new Float64Array(16).fill(NaN);for(let i=0;i<16;i++)if(m[i]!==e[i]){m[i]=e[i];fresh=true;}}
   if(fresh){if(P)o.matrixWorld.multiplyMatrices(P.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix);f.ver++;}
   o.matrixWorldNeedsUpdate=false;return fresh;}
-function quickWorld(up,down){if(up&&this.parent)this.parent.updateWorldMatrix(true,false);quickSync(this);
+function quickWorld(up,down){
+  if(QUICK.pose&&!down){const f=this._quick;if(f.at===QUICK.e)return;if(up&&this.parent?._quick)this.parent.updateWorldMatrix(true,false);quickSync(this);if(up)f.at=QUICK.e;return;}
+  if(up&&this.parent)this.parent.updateWorldMatrix(true,false);quickSync(this);
   if(down)for(const c of this.children)c.updateWorldMatrix(false,true);}
-function quickAll(force){const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
-  // Während poseGLB nur das Skelett: Finger und Netze braucht erst das Zeichnen (getWorldPosition rechnet bei Bedarf nach)
-  if(QUICK.pose?c.isMesh||c._quick?.hand:c._quick&&!c.visible)continue;c.updateMatrixWorld(fresh||force);}}
+function quickAll(force){if(QUICK.pose){QUICK.e++;return;}
+  const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
+  if(c._quick&&!c.visible)continue;c.updateMatrixWorld(fresh||force);}}
 function quickBones(root){root.traverse(o=>{if(o.isMesh)return;
-  o._quick={hand:/^DEF-(f_|thumb)/.test(o.name),c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
+  o._quick={at:-1,c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
   // Die Euler-Winkel der Knochen liest niemand, sie nach jeder Drehung nachzuführen kostet nur Zeit
-  if(o.isBone)o.quaternion._onChange(()=>{});});}
+  if(o.isBone)o.quaternion._onChange(()=>{QUICK.e++;});});}
 function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
 // Die Figuren sind je Achse leicht verschieden gestreckt (root.scale). getWorldQuaternion liefert dann Drehungen, deren Länge nicht
@@ -874,7 +887,7 @@ function poseGLB(p,dt){
   r.mx.far=!!c.far;r.mx.update(0);
   r.clipQ??=new Float64Array(bones.length*4);
   for(let i=0;i<bones.length;i++)bones[i].quaternion.toArray(r.clipQ,i*4);
-  calmNeck(r);
+  r.root.updateMatrixWorld(true);calmNeck(r);
   // seitlich laufen: Hüfte dreht in Laufrichtung, Wirbelsäule dreht zurück, damit die Brust zum Ball zeigt
   c.hyw=lerp(c.hyw||0,yawT,1-Math.exp(-dt*10));
   if(Math.abs(c.hyw)>.01){r.root.updateMatrixWorld(true);rotWorldN(r.B.hips,_q1.setFromAxisAngle(UPV,c.hyw));

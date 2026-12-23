@@ -116,11 +116,13 @@ function posePlayer(p,i,dt){
   if(free&&(CULL.on&&!guide&&offView(p)||HALF.on&&!h&&(i+HALF.n)%2)){
     if(h){h.dt+=dt;h.travel+=p.travel||0;}else p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
   poseNow(p,dt);}
-function poseNow(p,dt){const h=p.held;
-  if(h){dt=Math.min(.1,dt+h.dt);p.travel=(p.travel||0)+h.travel;p.startX=h.x;p.startZ=h.z;p.held=null;}
-  poseP(p,dt);}
+function poseNow(p,dt,own=p.travel||0){const h=p.held;if(!h){poseP(p,dt);return;}
+  // Der nachgeholte Weg gilt nur für diese Haltung, danach steht wieder der Weg des letzten Bildes in p
+  // (höchstens 0,1 s; war die Figur länger nicht im Bild, zählt der Weg nur anteilig, sonst liefe sie scheinbar viel zu schnell).
+  const {travel,startX,startZ}=p,all=dt+h.dt,k=Math.min(1,.1/all);p.travel=(own+h.travel)*k;p.startX=p.x-(p.x-h.x)*k;p.startZ=p.z-(p.z-h.z)*k;p.held=null;
+  poseP(p,all*k);Object.assign(p,{travel,startX,startZ});}
 function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=CULL.hide||offView(p);p.rig.body.visible=!off;
-  if(!off&&p.held&&p.held.dt>.04&&!guide){p.travel=0;poseNow(p,0);}}}
+  if(!off&&p.held&&p.held.dt>.04&&!guide)poseNow(p,0,0);}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -411,12 +413,12 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decid
   if(pr>1.25&&(a>.024||L>=4)){PR_CAP=Math.max(1.25,pr-.25);computeFit();return;}
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
-// Fester Takt: Schafft das Gerät trotz aller Stufen keine 60 Bilder, schwankt es zwischen 30 und 50, und das sieht unruhiger aus als
-// gleichmäßige 30. Dann jedes zweite Bild auslassen; dafür sind Nebenfiguren und Schatten wieder in jedem Bild neu. ?takt=frei schaltet das ab.
-const LOCK={on:false,n:0,late:0,name:'Fester Takt 30',free:/[?&]takt=frei\b/.test(location.search)};
+// Fester Takt: Bleibt das Gerät trotz aller Stufen unter etwa 37 Bildern, schwankt es sichtbar, und das sieht unruhiger aus als
+// gleichmäßige 30. Darüber nicht: Das iPhone SE 2 läuft mit rund 50 Bildern und wenig Schwankung, da wären 30 ein Rückschritt. Dann jedes zweite Bild auslassen; dafür sind Nebenfiguren und Schatten wieder in jedem Bild neu. ?takt=frei schaltet das ab.
+const LOCK={on:false,n:0,s:0,name:'Fester Takt',free:/[?&]takt=frei\b/.test(location.search)};
 function lockOn(){if(LOCK.free)return;LOCK.on=true;SHADOW.every=1;HALF.on=false;}
 function lockWatch(raw){if(LOCK.on||LOCK.free||TRY.undo||TRY.i<TRY_STEPS.length)return;
-  LOCK.n++;if(raw>.025)LOCK.late++;if(LOCK.n<120)return;const slow=LOCK.late>LOCK.n*.2;LOCK.n=LOCK.late=0;
+  LOCK.n++;LOCK.s+=raw;if(LOCK.n<150)return;const slow=LOCK.s/LOCK.n>.027;LOCK.n=LOCK.s=0;
   if(slow){lockOn();TRY.log.push(LOCK.name);trySave(LOCK.name);}}
 window.__perf=()=>({tried:TRY.log,hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){
