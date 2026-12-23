@@ -429,7 +429,9 @@ function frame(now){
   if(LOCK.on&&!COVER.on&&now-last<28){requestAnimationFrame(frame);return;}
   COVER.f++;CULL.on=NEU;const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
   if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
-  try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
+  try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();
+    if((COVER.on||/decide|feedback/.test(G.phase))&&!guide&&COVER.f%3===0)stockRigs(); // Figuren der nächsten Runde vorbereiten
+  }catch(e){console.error(e);}
   COVER.cpu=performance.now()-began;requestAnimationFrame(frame);}
 if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);

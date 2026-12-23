@@ -312,8 +312,24 @@ function preparePlayer(src){
     GLB.far.set(near.geometry,o.geometry);o.removeFromParent();
   }
 }
+// Grundgerüst einer Figur: Körper, Gelenke und alle Clips, unabhängig vom Aussehen. Zehn davon in einem Bild ließen das Spiel beim
+// Rundenstart hängen (auf dem iPhone 0,2 bis 0,4 s). Deshalb baut stockRigs sie vorher, eine je Bild, solange die Szene stillsteht.
+const RIG_POOL=[];
+function rigBase(){
+  const body=GLB.clone(GLB.src),bodyMx=new T3.AnimationMixer(body),handMx=new T3.AnimationMixer(body),A={},hands={};
+  // Finger laufen in einem eigenen Mixer: Mehr als die Hälfte der Spuren bewegt nur sie, und aus der Ferne sieht man sie nicht.
+  // mx.far schaltet sie ab (die Finger behalten ihre letzte Haltung).
+  const start=(m,clip)=>{const a=m.clipAction(clip);a.play();a.timeScale=0;a.setEffectiveWeight(0);return a;};
+  GLB.split??=Object.fromEntries(Object.entries(GLB.clips).map(([k,c])=>{const f=t=>/DEF-(f_|thumb)/.test(t.name);
+    return[k,[false,true].map(h=>new T3.AnimationClip(c.name+(h?'-hand':''),c.duration,c.tracks.filter(t=>f(t)===h)))];}));
+  for(const k in GLB.split){A[k]=start(bodyMx,GLB.split[k][0]);if(GLB.split[k][1].tracks.length)hands[k]=start(handMx,GLB.split[k][1]);}
+  const mx={far:false,posed:false,update(d){bodyMx.update(d);if(this.far&&this.posed)return;this.posed=true;
+    for(const k in hands){const h=hands[k],a=A[k];h.time=a.time;h.setEffectiveWeight(a.getEffectiveWeight());}handMx.update(d);}};
+  return{body,A,mx};
+}
+function stockRigs(){if(GLB.ok&&RIG_POOL.length<10)RIG_POOL.push(rigBase());}
 function makeGLBRig(team,num,look){
-  const L=look||randLook(),c=TEAM[team],root=new T3.Group(),body=GLB.clone(GLB.src);
+  const L=look||randLook(),c=TEAM[team],root=new T3.Group(),{body,A,mx}=RIG_POOL.pop()||rigBase();
   root.add(body);
   const B={},lod=[],omit=[],sway=[],hair='Near_Hair'+L.hair;
   const dye=(k,color)=>playerMaterial(k,color,'');
@@ -400,15 +416,6 @@ function makeGLBRig(team,num,look){
   if(!hairstyle.boundingBox)hairstyle.computeBoundingBox();
   crown.position.copy(head.worldToLocal(_v1.set(0,GLB.s*hairstyle.boundingBox.max.y,0)));
   head.add(crown);
-  // Finger laufen in einem eigenen Mixer: Mehr als die Hälfte der Spuren bewegt nur sie, und aus der Ferne sieht man sie nicht.
-  // mx.far schaltet sie ab (die Finger behalten ihre letzte Haltung).
-  const bodyMx=new T3.AnimationMixer(body),handMx=new T3.AnimationMixer(body),A={},hands={};
-  const start=(m,clip)=>{const a=m.clipAction(clip);a.play();a.timeScale=0;a.setEffectiveWeight(0);return a;};
-  GLB.split??=Object.fromEntries(Object.entries(GLB.clips).map(([k,c])=>{const f=t=>/DEF-(f_|thumb)/.test(t.name);
-    return[k,[false,true].map(h=>new T3.AnimationClip(c.name+(h?'-hand':''),c.duration,c.tracks.filter(t=>f(t)===h)))];}));
-  for(const k in GLB.split){A[k]=start(bodyMx,GLB.split[k][0]);if(GLB.split[k][1].tracks.length)hands[k]=start(handMx,GLB.split[k][1]);}
-  const mx={far:false,posed:false,update(d){bodyMx.update(d);if(this.far&&this.posed)return;this.posed=true;
-    for(const k in hands){const h=hands[k],a=A[k];h.time=a.time;h.setEffectiveWeight(a.getEffectiveWeight());}handMx.update(d);}};
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
   const r={glb:true,caster,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
