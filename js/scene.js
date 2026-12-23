@@ -16,7 +16,7 @@ const MOBILE=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch(e){r
 const renderer=new T3.WebGLRenderer({canvas:cv,antialias:!LITE&&!(NEU&&window.WebGL2RenderingContext&&!/[?&]fx=0\b/.test(location.search)),powerPreference:'high-performance'});
 // Pixel-Budget: Große Retina-Fenster (z. B. 2230×1220 bei DPR 2 = 10,9 Mio. Pixel) schafft die GPU mit Bildeffekten nicht in
 // 16 ms, die Wurfkamera ruckelte. Höchstens PX_MAX echte Pixel; PR_CAP ist die Obergrenze (perfAdapt senkt sie). fitPR() in computeFit().
-let PR_CAP=LITE?1:Math.min(MOBILE?1.5:2,window.devicePixelRatio||1);const PX_MAX=4.2e6;
+let PR_CAP=LITE?1:Math.min(MOBILE&&!NEU?1.5:2,window.devicePixelRatio||1);const PX_MAX=4.2e6;
 renderer.setPixelRatio(PR_CAP);
 function fitPR(){const pr=Math.max(1,Math.min(PR_CAP,Math.sqrt(PX_MAX/Math.max(1,W*H))));if(Math.abs(pr-renderer.getPixelRatio())>.01)renderer.setPixelRatio(pr);}
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFSoftShadowMap;

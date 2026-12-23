@@ -299,12 +299,11 @@ function reduceHall(){
   if(hallDetail>0)hallDetail--;
   gloss.value=hallDetail?.045:0;
 }
-function perfCheck(dt){if(perfDone)return;
+function perfCheck(dt){if(perfDone||NEU)return; // neuer Look: nur perfTry
   // Lange Bilder (App gewechselt, Laden von player.glb und Shadern) nicht als langsames Gerät werten
   if(dt>.25||document.hidden||GLB.want&&!GLB.ok&&clock<8)return;perfN++;if(perfN<30)return;perfSum+=dt;if(perfN>=120){perfDone=true;const a=perfSum/90;
   if(a>.03)reduceHall();
-  if(NEU){if(a>.03){PR_CAP=a>.045?1:1.25;if(a>.045){sun.castShadow=false;warmGL();}computeFit();}}
-  else if(a>.03&&FX.on&&!FX.force){FX.on=false;if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
+  if(a>.03&&FX.on&&!FX.force){FX.on=false;if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
   else if(a>.045){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}}
 // Laufend nachregeln: Ist das Spiel (nicht das Menü) über ~30 Bilder zu langsam, eine Stufe herunter, dann wieder messen.
 // Reihenfolge: Tiefenunschärfe → Auflösung (bis 1,25) → Bildeffekte → Schatten und Auflösung 1. Nie wieder hoch (kein Flackern).
@@ -326,26 +325,40 @@ function covered(now,raw){
   if(raw<.25){COVER.n++;COVER.s+=raw;if(COVER.n>=40){COVER.beat=COVER.s/COVER.n;COVER.capped=COVER.beat>.028;COVER.n=COVER.s=0;}}
   return true;
 }
+// Neuer Look: jede Stufe erst ausprobieren. Bringt sie weniger als 10 % (dann bremst etwas anderes, z. B. iOS im Stromsparmodus),
+// kommt sie zurück: Früher sank die Auflösung bis 1, das Bild war matschig und trotzdem nicht flüssiger. Nie unter 1,5.
+// Verglichen wird nur Spiel mit Spiel und Wurfkamera mit Wurfkamera.
+const TRY={i:0,n:0,s:0,late:0,skip:0,key:null,base:0,undo:null,log:[]};
+const TRY_STEPS=[
+  ['Auflösung 1,5',()=>{const o=PR_CAP;if(renderer.getPixelRatio()<=1.5)return null;PR_CAP=1.5;computeFit();return()=>{PR_CAP=o;computeFit();};}],
+  ['Schatten aus',()=>{if(!sun.castShadow)return null;sun.castShadow=false;warmGL();return()=>{sun.castShadow=true;warmGL();};}]];
+function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.undo)return;
+  if(T.undo&&key!==T.key)return;
+  if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
+  if(T.skip>0){T.skip--;return;}
+  T.n++;T.s+=raw;if(raw>.025)T.late++;if(T.n<45)return;const a=T.s/T.n,late=T.late;T.n=T.s=T.late=0;
+  if(T.undo){const gain=1-a/T.base,ok=gain>=.1;T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();T.undo=null;T.skip=20;return;}
+  if(a<.021&&late<7)return;
+  while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
 function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
+  if(NEU){perfTry(raw);return;}
   adN++;adS+=raw;if(raw>.025)adL++;if(adN<30)return;const a=adS/adN,L=adL;adN=0;adS=0;adL=0;const pr=renderer.getPixelRatio();
   if(a<.022&&L<4)return;
   if(hallDetail)reduceHall();
   if(FX.on&&FX.bokeh&&camMode){FX.bokeh=false;return;}
   if(pr>1.25&&(a>.024||L>=4)){PR_CAP=Math.max(1.25,pr-.25);computeFit();return;}
-  // Neuer Look: Der eine Bildschritt kostet wenig und trägt die Kantenglättung, deshalb zuerst die Auflösung
-  if(NEU){if(pr>1){PR_CAP=1;computeFit();}else if(a>.028&&sun.castShadow){sun.castShadow=false;warmGL();}return;}
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
-window.__perf=()=>({hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
+window.__perf=()=>({tried:TRY.log,hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){
   if(!BOOT.open){
     if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
     openMenu();last=now;
   }
-  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
+  const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
   if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
-  try{update(dt,raw);if(!hidden&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
-  COVER.cpu=performance.now()-now;requestAnimationFrame(frame);}
+  try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
+  COVER.cpu=performance.now()-began;requestAnimationFrame(frame);}
 if(!LITE&&!COMIC&&!NEU){
   const pm=new T3.PMREMGenerator(renderer);
   // Ein festes Studio-Lichtfeld gilt für beide Hallen und enthält keine Spieler oder Schilder.

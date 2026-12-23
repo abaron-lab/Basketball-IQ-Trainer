@@ -278,6 +278,25 @@ function tidyKit(geo,jersey,rounds){
     else if(y>.95){const k=1-.13*smooth(clamp((y-.95)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
   geo.setAttribute('normal',new T3.BufferAttribute(nn,3));
 }
+// Der Trikotrand unter der Achsel hing fast zur Hälfte am Oberarm: Beim Korbleger zog der Arm dort eine Ecke hoch, beim Sinken
+// drückte er sie als Zacke nach außen. Unterhalb der Schulter gehört der Stoff an den Brustkorb.
+const ARMPIT={y0:1.43,y1:1.53,keep:.12,in:.115};
+function freeArmpit(mesh){
+  const g=mesh.geometry,P=g.attributes.position,J=g.attributes.skinIndex,W=g.attributes.skinWeight,names=mesh.skeleton.bones.map(b=>b.name);
+  const chest=names.findIndex(n=>/spine003$/.test(n)),ax=['X','Y','Z','W'];if(chest<0)return;
+  for(let i=0;i<P.count;i++){
+    // Der Schnitt ist dort für seitlich abstehende Arme gemacht: Rand näher an den Brustkorb holen, nach oben und unten auslaufend
+    const x=P.getX(i),y=P.getY(i),pull=ARMPIT.in*smooth(clamp((y-1.24)/.13,0,1))*smooth(clamp((1.5-y)/.09,0,1))*smooth(clamp((Math.abs(x)-.13)/.07,0,1));
+    P.setX(i,x*(1-pull));
+    const k=lerp(ARMPIT.keep,1,smooth(clamp((P.getY(i)-ARMPIT.y0)/(ARMPIT.y1-ARMPIT.y0),0,1)));if(k>=1)continue;
+    let moved=0,at=-1,arm=-1;
+    ax.forEach((c,n)=>{const b=J['get'+c](i),w=W['get'+c](i);if(b===chest&&w>0)at=n;
+      if(w>0&&/upper_arm|forearm/.test(names[b])){moved+=w*(1-k);W['set'+c](i,w*k);arm=n;}});
+    if(!moved)continue;
+    if(at>=0)W['set'+ax[at]](i,W['get'+ax[at]](i)+moved);else{J['set'+ax[arm]](i,chest);W['set'+ax[arm]](i,W['get'+ax[arm]](i)+moved);}
+  }
+  W.needsUpdate=J.needsUpdate=true;
+}
 function preparePlayer(src){
   // LOD shares the near mesh's skeleton and materials. Keep just one object per draw.
   const meshes=[];
@@ -286,7 +305,7 @@ function preparePlayer(src){
     const shoe=src.getObjectByName(tier+'_shoe'),sock=src.getObjectByName(tier+'_sock');
     shoe.geometry=joinFootwear(shoe.geometry,sock.geometry);sock.removeFromParent();
   }
-  if(NEU)for(const [tier,k] of [['Near',5],['Far',2]])for(const part of ['jersey','shorts'])tidyKit(src.getObjectByName(tier+'_'+part).geometry,part==='jersey',k);
+  if(NEU)for(const [tier,k] of [['Near',5],['Far',2]])for(const part of ['jersey','shorts']){const m=src.getObjectByName(tier+'_'+part);tidyKit(m.geometry,part==='jersey',k);if(part==='jersey')freeArmpit(m);}
   GLB.far=new Map();
   for(const o of meshes.filter(o=>o.name.startsWith('Far_')&&o.parent)){
     const near=src.getObjectByName(o.name.replace('Far_','Near_'));
@@ -399,9 +418,11 @@ function makeGLBRig(team,num,look){
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
   return r;
 }
-function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));bone.updateMatrixWorld(true);}
+function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
-function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3);bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq));}
+// Die Figuren sind je Achse leicht verschieden gestreckt (root.scale). getWorldQuaternion liefert dann Drehungen, deren Länge nicht
+// genau 1 ist. Ohne normalize() bricht slerp ab und nimmt die volle Drehung statt des Anteils: Der Arm zuckt.
+function rotWorldN(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();}
 const ikUpper=new T3.Quaternion(),ikLower=new T3.Quaternion(),ikRotation=new T3.Quaternion();
 const ikNormal=new T3.Vector3(),ikPole=new T3.Vector3();
 function ik2(a,T,pole,w){
@@ -496,7 +517,7 @@ function footIK(p,r,c,dt,s,busy){
     L.up.getWorldPosition(_fH);L.lo.getWorldPosition(_fK);
     const pole=_fPole.subVectors(_fK,_fH.add(_fA).multiplyScalar(.5)).normalize().multiplyScalar(.6).add(_fK);
     ik2(L,T,pole,1);
-    L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));L.hand.updateMatrixWorld(true);}
+    L.hand.quaternion.copy(L.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();L.hand.updateMatrixWorld(true);}
 }
 // Neuer Look: Die Mocap-Daten des Sprungwurfs enthalten keine Handgelenke. Bis zum Abwurf die Finger hinter dem Ball
 // aufrichten, danach die Hand nach vorn abklappen und halten, bis der Arm sinkt. Winkel der Finger gegen die Senkrechte
@@ -523,24 +544,24 @@ function shotGrip(r,t,a){
   const normal=_fH.set(Math.cos(a),0,-Math.sin(a)).cross(finger).normalize();
   const target=r.ballN.getWorldPosition(_fP).addScaledVector(normal,-BALL_RADIUS-.014).sub(finger);
   arm.lo.getWorldPosition(_fPole);
-  const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));
+  const w=smooth(clamp((t-.12)/.05,0,1))*smooth(clamp((.29-t)/.05,0,1));if(w<.002)return;
   ik2(arm,target,_fPole,w);
-  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();
   hand.updateMatrixWorld(true);
 }
 // Neuer Look: Im Wurfclip kippt der Ellbogen nach dem Abwurf nach oben weg und springt dann zurück. Von der Lage beim
 // Abwurf gleichmäßig zur gestreckten Haltung führen (r.elbow: Versatz zur Schulter, vorn/oben/seitlich); die Hand bleibt, wo sie ist.
 const ELBOW_UP=[.13,.25,0];
 function shotElbow(r,t,a){
-  if(t<.15||t>=.38)return;
+  if(t<.15||t>=.5)return;
   const arm=r.arms[0],hand=arm.hand,sn=Math.sin(a),cs=Math.cos(a);
   const S=arm.up.getWorldPosition(_fH),E=arm.lo.getWorldPosition(_fPole).sub(S);
   if(t<=.24){r.elbow=[E.x*sn+E.z*cs,E.y,E.x*cs-E.z*sn];return;}
   if(!r.elbow)return;
-  const u=smooth((t-.24)/.1),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
+  const u=smooth(clamp((t-.24)/.17,0,1)),[f,y,q]=r.elbow.map((v,i)=>lerp(v,ELBOW_UP[i],u));
   hand.getWorldQuaternion(_fQ);
-  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.38-t)/.05,0,1)));
-  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ));
+  ik2(arm,hand.getWorldPosition(_fP),_fPole.set(S.x+f*sn+q*cs,S.y+y,S.z+f*cs-q*sn),smooth(clamp((.5-t)/.09,0,1)));
+  hand.quaternion.copy(arm.lo.getWorldQuaternion(_fQ2).normalize().invert().multiply(_fQ)).normalize();
   hand.updateMatrixWorld(true);
 }
 // Sprunghöhe der Aktionen (wie poseP)
@@ -764,7 +785,7 @@ function poseGLB(p,dt){
   if(cl)c.at=clamp(A.t/A.d,0,1);
   // Block und Ballannahme behalten ihr kurzes Fenster für Landung und Fußwechsel.
   const contact=/block|catch/.test(c.ac);
-  c.aw=cl?Math.min(1,(c.aw||0)+dt/(contact?.06:.09)):Math.max(0,(c.aw||0)-dt/(contact?.15:.18));
+  c.aw=cl?Math.min(1,(c.aw||0)+dt/(contact?.06:NEU&&cl==='shot'?.14:.09)):Math.max(0,(c.aw||0)-dt/(contact?.15:.18));
   const actionWeight=contact?c.aw:smooth(c.aw),up=c.ac&&/U$/.test(c.ac);
   const leaving=c.outgoing;
   const prior=leaving?leaving.weight*(1-actionWeight):0;
@@ -933,11 +954,11 @@ function poseGLB(p,dt){
     A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):!cl&&c.aw>0?c.lower||0:0;
   // Nach dem Abwurf übernimmt der Nachschwung weich vom Pass-Clip
   c.follow=NEU?lerp(c.follow||0,A?.k==='pass'&&!ball.pass&&ball.owner!==p&&A.t>PASS_SET?.85:0,1-Math.exp(-dt*14)):0;
-  for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
+  for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i,dk='dn'+i;if(t)c[dk]=0; // dk: weiches Anlaufen beim Herunternehmen
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
     // Arme vor dem Körper herunternehmen, nicht im Bogen über die Seite
-    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?.46:.17),q=1-Math.exp(-dt*9);for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
+    else if(NEU&&c[tk]&&c[wk]>.02){const g=loc(sd*.24,.9,c[tk][1]>1.25+jy?(A?.k==='shoot'?.62:.46):.17),q=1-Math.exp(-dt*9*smooth(c[dk]=Math.min(1,(c[dk]||0)+dt/(A?.k==='shoot'?.11:.05))));for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],g[j],q);}
     if(layupClip){
       const blend=smooth(clamp(A.t/.14,0,1));
       if(blend<1)[ar.up,ar.lo,ar.hand].forEach((bone,j)=>
@@ -946,7 +967,7 @@ function poseGLB(p,dt){
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
     if(lower)c[wk]=Math.max(c[wk],lower);
-    const iw=passIK?c[wk]:c[wk]*Math.max(lower,c.follow,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    const iw=passIK?c[wk]:c[wk]*Math.max(lower,c.follow,1-(NEU?smooth(c.aw||0):c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}
