@@ -62,6 +62,28 @@ function addFace(M,head,km,em,bm,ze,zb,zn){
 // Zöpfe schwingen: hängen nach unten (unabhängig von der Kopfhaltung), fliegen beim Laufen nach hinten,
 // wippen im Schrittrhythmus und schwingen bei Drehungen zur Seite (gedämpfte Feder).
 const _sq=new T3.Quaternion(),_se=new T3.Euler();
+// Stoff: Der Saum läuft dem Körper an einer Feder hinterher (Hüfte bzw. Knie), Luftwiderstand zieht ihn beim Laufen nach
+// hinten, beim Fallen hebt er sich. Feste Teilschritte, damit das Ergebnis nicht an der Bildrate hängt.
+const CLOTH_K={k:230,c:14,air:2.2,max:.045};
+const _cl=new T3.Vector3(),_cm=new T3.Matrix3();
+function clothSway(p,dt){const r=p.rig,U=r.cloth,c=r.cur;if(!U||!r.root.visible)return;
+  if(!(dt>0))return;
+  const S=c.cloth??=[r.B.hips,r.B.shinL,r.B.shinR].map(b=>({b,o:new T3.Vector3(),v:new T3.Vector3(),a:null,va:new T3.Vector3()}));
+  _cm.setFromMatrix4(r.faceMesh?r.faceMesh.matrixWorld:r.body.matrixWorld).invert();
+  S.forEach((q,i)=>{const at=q.b.getWorldPosition(_cl);
+    if(!q.a||q.a.distanceTo(at)>.6){(q.a??=new T3.Vector3()).copy(at);q.o.set(0,0,0);q.v.set(0,0,0);q.va.set(0,0,0);q.fresh=true;}
+    // Tempo des Körpers in diesem Bild; der Unterschied zum letzten Bild schiebt den Saum in die Gegenrichtung
+    const vx=(at.x-q.a.x)/dt,vy=(at.y-q.a.y)/dt,vz=(at.z-q.a.z)/dt;q.a.copy(at);
+    if(q.fresh){q.va.set(vx,vy,vz);q.fresh=false;}
+    const n=Math.max(1,Math.ceil(dt*120)),h=dt/n,ax=(vx-q.va.x)/dt,ay=(vy-q.va.y)/dt,az=(vz-q.va.z)/dt;q.va.set(vx,vy,vz);
+    const lim=v=>clamp(v,-22,22),w=i?.5:1,K=CLOTH_K;
+    for(let j=0;j<n;j++){
+      q.v.x+=(-lim(ax)*w-K.air*vx*w-K.k*q.o.x-K.c*q.v.x)*h;q.v.y+=(-lim(ay)*w-K.air*vy*w-K.k*q.o.y-K.c*q.v.y)*h;q.v.z+=(-lim(az)*w-K.air*vz*w-K.k*q.o.z-K.c*q.v.z)*h;
+      q.o.addScaledVector(q.v,h);}
+    const l=q.o.length(),soft=l>1e-5?CLOTH_K.max*Math.tanh(l/CLOTH_K.max)/l:1;
+    const T=i===0?U.jersey.swayA.value:i===1?U.shorts.swayA.value:U.shorts.swayB.value;
+    T.copy(q.o).multiplyScalar(soft).applyMatrix3(_cm);});
+}
 function swayHair(p,dt){const r=p.rig,H=r.sway;if(!H||!H.length||!r.root.visible)return;const c=r.cur;
   const a=r.root.rotation.y,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a),s=p.spd||0;
   const vf=(p.vx||0)*fx+(p.vz||0)*fz,vl=(p.vx||0)*lx+(p.vz||0)*lz,da=wrapA(a-(c.sa0===undefined?a:c.sa0))/Math.max(dt,1e-3);c.sa0=a;
@@ -176,25 +198,37 @@ const _v1=new T3.Vector3(),_v2=new T3.Vector3(),_v3=new T3.Vector3(),_v4=new T3.
   _q1=new T3.Quaternion(),_q2=new T3.Quaternion(),_q3=new T3.Quaternion(),UPV=new T3.Vector3(0,1,0);
 // Rest UVs carry the print. Vertex colors store binding/soles (red), AO (green) and side panels (blue).
 const NUMP={width:.17,front:.25,back:.75,height:.66};
+// Neuer Look: Nummer gerade von vorn bzw. hinten auf den Stoff projiziert (Lage in der Ruhepose), so bleiben die Ziffern
+// auch gebückt und in der Fernstufe gerade; die UV-Felder waren leicht verzogen.
+const NUM_UV=NEU?'vec2(mix(.250+.857*kitPos.x,.747-.857*kitPos.x,back),mix(1.884*kitPos.y-1.830,1.841*kitPos.y-1.771,back))':'kitUV';
 const SIDE_PANEL='1.-smoothstep(.34,.41,vColor.b)';
 const playerMats=new Map();
-function playerMaterial(key,base,shade,uniforms={},map=null){
+// Stoff (neuer Look): Trikotsaum und Hosenbeine hängen an Federn (clothSway) und werden im Vertex-Shader verschoben. Nur
+// nach außen, also dort, wo der Stoff vom Körper weg schwingt; auf der anderen Seite liegt er an. So sticht nie ein Bein durch.
+// Außen folgt aus der Lage um Rumpf bzw. Bein: Die Normalen wechseln am Saum von Punkt zu Punkt und fransten ihn aus.
+const CLOTH={jersey:'smoothstep(1.16,.94,position.y)',shorts:'smoothstep(.90,.56,position.y)'};
+const clothVertex=part=>`#include <skinning_vertex>
+  {vec3 cs=${part==='jersey'?'swayA':'position.x>0.?swayA:swayB'};float cw=${CLOTH[part]},cl=length(cs);
+  if(cl>1e-4&&cw>0.){vec3 cn=normalize((skinMatrix*vec4(${part==='jersey'?'position.x*.7':'position.x-sign(position.x)*.1'},0.,position.z,0.)).xyz);transformed+=cw*(cs*smoothstep(-.2,.7,dot(cn,cs/cl))+cn*max(0.,dot(cs,swayUp))*.5);}}`;
+function playerMaterial(key,base,shade,uniforms={},map=null,cloth=''){
   if(playerMats.has(key))return playerMats.get(key);
   const m=new T3.MeshStandardMaterial({color:base,roughness:.8,vertexColors:true,map});
-  m.name=key;m.customProgramCacheKey=()=>shade;
+  m.name=key;m.customProgramCacheKey=()=>shade+cloth;
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,uniforms);
-    sh.vertexShader='varying vec2 kitUV;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;');
-    sh.fragmentShader='varying vec2 kitUV; uniform vec3 numberInk, accent, kitBinding, sideInk, sole; uniform vec2 cell, gaze; uniform vec3 headC; uniform float mood, lid; uniform sampler2D digits;\n'+sh.fragmentShader
+    sh.vertexShader='varying vec2 kitUV;varying vec3 kitPos;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;kitPos=position;');
+    if(cloth)sh.vertexShader='uniform vec3 swayA,swayB,swayUp;\n'+sh.vertexShader.replace('#include <skinning_vertex>',clothVertex(cloth));
+    sh.fragmentShader='varying vec2 kitUV; varying vec3 kitPos; uniform vec3 numberInk, accent, kitBinding, sideInk, sole; uniform vec2 cell, gaze; uniform vec3 headC; uniform float mood, lid; uniform sampler2D digits;\n'+sh.fragmentShader
       .replace('#include <map_fragment>','').replace('#include <color_fragment>',shade+'\ndiffuseColor.rgb*=vColor.g;');
   };
-  playerMats.set(key,m);return m;
+  m.userData.uniforms=uniforms;playerMats.set(key,m);return m;
 }
-function jerseyNum(team,num){
+function jerseyNum(team,num,own='',sway={}){
   const c=TEAM[team];
-  return playerMaterial('jersey'+team+num,c.jersey,`
+  return playerMaterial('jersey'+team+num+own,c.jersey,`
     float back=step(.5,kitUV.x);
-    vec2 printUV=vec2((kitUV.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(kitUV.y-${NUMP.height})/.37)+.5;
+    vec2 printAt=${NUM_UV};
+    vec2 printUV=vec2((printAt.x-mix(${NUMP.front},${NUMP.back},back))/${NUMP.width},(printAt.y-${NUMP.height})/.37)+.5;
     float edgeTrim=1.-${NEU?'smoothstep(.27,.33,vColor.r)':'smoothstep(.26,.86,vColor.r)'};
     diffuseColor.rgb=mix(diffuseColor.rgb,kitBinding,edgeTrim);
     diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,(${SIDE_PANEL})*(1.-edgeTrim));
@@ -202,7 +236,7 @@ function jerseyNum(team,num){
     float coverage=texture2D(digits,clamp(printUV,.004,.996)).a;
     if(all(greaterThan(printUV,vec2(.01)))&&all(lessThan(printUV,vec2(.99)))){
       diffuseColor.rgb=mix(diffuseColor.rgb,numberInk,smoothstep(.08,.72,coverage));
-    }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},numberInk:{value:new T3.Color(c.number)},digits:{value:numMat(team,num).map}});
+    }`,{sideInk:{value:new T3.Color(c.jerseyStripe)},kitBinding:{value:new T3.Color(c.collar)},numberInk:{value:new T3.Color(c.number)},digits:{value:numMat(team,num).map},...sway},null,NEU?'jersey':'');
 }
 // Sock and shoe share one draw. Both have the same bind space and vertex layout.
 function joinFootwear(shoe,sock){
@@ -217,6 +251,26 @@ function joinFootwear(shoe,sock){
   const idx=Array.from(shoe.index.array).concat(Array.from(sock.index.array,i=>i+offset));
   g.setIndex(idx);return g;
 }
+// Kleidung für den neuen Look einmal beim Laden glätten: ruhigere Normalen geben glatte statt gezackter Schattenkanten,
+// am Trikotsaum entfallen eingebackene Schattenflecken, und der Hosenbund liegt sicher unter dem Trikot (stach sonst durch).
+function tidyKit(geo,jersey,rounds){
+  const P=geo.attributes.position,N=geo.attributes.normal,C=geo.attributes.color,I=geo.index,n=P.count;
+  const ids=new Map(),id=new Uint32Array(n),nb=[],q=new Float32Array(n*3);
+  // Doppelte Punkte an Farb- und UV-Nähten zusammenfassen, aber Stoff außen und Futter innen getrennt lassen
+  for(let i=0;i<n;i++){const k=[P.getX(i),P.getY(i),P.getZ(i)].map(v=>Math.round(v*5e3)).join()+(N.getX(i)*P.getX(i)+N.getZ(i)*P.getZ(i)>0);
+    if(!ids.has(k)){ids.set(k,nb.length);nb.push(new Set());}const j=id[i]=ids.get(k);q[j*3]+=N.getX(i);q[j*3+1]+=N.getY(i);q[j*3+2]+=N.getZ(i);}
+  for(let t=0;t<I.count;t+=3)for(let e=0;e<3;e++){const a=id[I.getX(t+e)],b=id[I.getX(t+(e+1)%3)];if(a!==b){nb[a].add(b);nb[b].add(a);}}
+  const unit=()=>{for(let i=0;i<nb.length;i++){const l=Math.hypot(q[i*3],q[i*3+1],q[i*3+2])||1;q[i*3]/=l;q[i*3+1]/=l;q[i*3+2]/=l;}};
+  unit();
+  for(let k=0;k<rounds;k++){const o=q.slice();
+    nb.forEach((s,i)=>{for(const j of s){const d=o[i*3]*o[j*3]+o[i*3+1]*o[j*3+1]+o[i*3+2]*o[j*3+2];if(d<.3)continue;
+      for(let c=0;c<3;c++)q[i*3+c]+=o[j*3+c]*.6;}});unit();}
+  const nn=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)nn[i*3+c]=q[id[i]*3+c];
+  for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),out=nn[i*3]*x+nn[i*3+2]*z>0;
+    if(jersey){if(y<1.1&&out){C.setY(i,Math.max(C.getY(i),.6));const k=1+.03*smooth(clamp((1.04-y)/.1,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
+    else if(y>.9){const k=1-.13*smooth(clamp((y-.9)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
+  geo.setAttribute('normal',new T3.BufferAttribute(nn,3));
+}
 function preparePlayer(src){
   // LOD shares the near mesh's skeleton and materials. Keep just one object per draw.
   const meshes=[];
@@ -225,6 +279,7 @@ function preparePlayer(src){
     const shoe=src.getObjectByName(tier+'_shoe'),sock=src.getObjectByName(tier+'_sock');
     shoe.geometry=joinFootwear(shoe.geometry,sock.geometry);sock.removeFromParent();
   }
+  if(NEU)for(const [tier,k] of [['Near',5],['Far',2]])for(const part of ['jersey','shorts'])tidyKit(src.getObjectByName(tier+'_'+part).geometry,part==='jersey',k);
   GLB.far=new Map();
   for(const o of meshes.filter(o=>o.name.startsWith('Far_')&&o.parent)){
     const near=src.getObjectByName(o.name.replace('Far_','Near_'));
@@ -237,12 +292,14 @@ function makeGLBRig(team,num,look){
   const B={},lod=[],omit=[],sway=[],hair='Near_Hair'+L.hair;
   const dye=(k,color)=>playerMaterial(k,color,'');
   const ink=new T3.Color(c.trim);
+  // Stoff-Uniforms je Figur; die Karte hat eine eigene Figur mit gleicher Nummer
+  const swayU=()=>({swayA:{value:new T3.Vector3()},swayB:{value:new T3.Vector3()},swayUp:{value:new T3.Vector3(0,1,0)}}),kit=NEU?(L.card?'k':''):'';
   const materials={
-    jersey:jerseyNum(team,num),
-    shorts:playerMaterial('shorts'+team,c.shorts,`
+    jersey:jerseyNum(team,num,kit,swayU()),
+    shorts:playerMaterial('shorts'+team+(NEU?num+kit:''),c.shorts,`
       diffuseColor.rgb=mix(diffuseColor.rgb,sideInk,${SIDE_PANEL});
       diffuseColor.rgb=mix(accent,diffuseColor.rgb,${NEU?'smoothstep(.42,.48,vColor.r)':'smoothstep(.32,.89,vColor.r)'});`,
-      {sideInk:{value:new T3.Color(c.shortsStripe)},accent:{value:ink}}),
+      {sideInk:{value:new T3.Color(c.shortsStripe)},accent:{value:ink},...swayU()},null,NEU?'shorts':''),
     skin:dye('skin'+L.skin,SKINC[L.skin]),
     shoe:playerMaterial('shoes'+team,c.shoe,`if(kitUV.x>.5){diffuseColor.rgb=mix(accent,vec3(.97),smoothstep(.58,.93,vColor.r));}
       else{diffuseColor.rgb=mix(sole,diffuseColor.rgb,smoothstep(.22,.85,vColor.r));}`,{accent:{value:ink},sole:{value:new T3.Color(c.sole)}}),
@@ -320,7 +377,7 @@ function makeGLBRig(team,num,look){
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh};
+  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
   if(NEU)r.fingers=[-1,1].map(s=>Object.keys(B).filter(n=>/^(f_|thumb)/.test(n)&&n.endsWith(s>0?'L':'R')).map(n=>({b:B[n],q:B[n].quaternion.clone(),n})));
   // Bezug für calmWrists: Hand zu Unterarm in der Bindepose, Drehachse ist der Unterarm selbst
   if(NEU)for(const a of r.arms){const i=skeleton.bones.indexOf(a.lo),j=skeleton.bones.indexOf(a.hand);
@@ -571,6 +628,16 @@ function faceLife(p,r,c,A,dt){const e=r.eyes;
   if(s!==undefined){const cheer=A?.k==='cheer'&&A.t>=(A.dl||0),want=cheer?2.2:c.sad>.2?0:A&&/shoot|layup|block/.test(A.k)?.08:.3;
     m.morphTargetInfluences[s]=lerp(m.morphTargetInfluences[s],want,1-Math.exp(-dt*7));}
 }
+// Spielarten (neuer Look): Jede Figur dribbelt ein wenig anders, und Nachschwung beim Pass und Fanghöhe wechseln von Mal zu
+// Mal. Über moodRoll statt Math.random, damit Wiederholungen gleich bleiben. Abwurf (PASS_SET) und Ballkontakt ändern sich nicht.
+const DRIB_KIND=[{bow:.02,arm:[0,0,0],beat:.012,tall:1.07},{bow:.10,arm:[.03,.10,.10],beat:.020,tall:.92},{bow:.05,arm:[.10,.03,.02],beat:.028,tall:1}];
+const dribKind=p=>p.dribKind??=DRIB_KIND[Math.floor(moodRoll(p,11)*3)%3];
+// Nachschwung nach dem Abspiel: Ziel der Pass- und der anderen Hand (seitlich, Höhe, nach vorn), dazu Oberkörper vor
+const PASS_KIND=[{a:[.17,1.24,.62],b:[.17,1.24,.62],bow:.07},{a:[.08,1.34,.66],b:[.26,1.06,.26],bow:.11},{a:[.20,1.42,.58],b:[.20,1.42,.58],bow:.03},{a:[.11,1.10,.62],b:[.21,1.02,.44],bow:.14}];
+const CATCH_KIND=[{y:0,x:0,bow:.02},{y:.13,x:.05,bow:-.02},{y:-.13,x:-.04,bow:.10},{y:.04,x:-.10,bow:.05},{y:-.05,x:.10,bow:.05}];
+// n-te Aktion dieser Art in der Runde; nie zweimal hintereinander dieselbe Fassung
+function nextKind(p,key,list){const o=p.kinds??={},q=o[key]??={n:0,i:-1};let i=Math.floor(moodRoll(p,(key==='pass'?200:300)+q.n++)*list.length)%list.length;
+  if(i===q.i)i=(i+1)%list.length;q.i=i;return list[i];}
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
   const viewZ=-_v1.set(p.x,.8,-p.z).applyMatrix4(cam.matrixWorldInverse).z;
@@ -736,9 +803,13 @@ function poseGLB(p,dt){
   // Die Schultern drehen gegen den Schritt, der Blick bleibt vorn.
   if(NEU){
     const carry=ball.owner===p&&!ball.hold,go=busy||watch||A&&A.k!=='pass'||c.bk>.5?0:carry?.11+.13*smooth(clamp(s/5,0,1)):c.runs?.12*smooth(clamp((s-1.5)/4,0,1)):0;
-    c.bow=lerp(c.bow||0,go,1-Math.exp(-dt*7));
+    // Dribbeln im Stand und im Gehen: Haltung je Figur, der Oberkörper federt mit dem Ball (nah am Gegner tiefer)
+    const calm=carry&&!busy&&!watch?1-smooth(clamp((s-1.2)/2,0,1)):0,kind=calm>0?dribKind(p):null;
+    const gave=A?.k==='pass'&&!ball.pass&&A.t>PASS_SET?(A.kind??=nextKind(p,'pass',PASS_KIND)).bow*smooth(clamp((A.t-PASS_SET)/.12,0,1)):0;
+    const took=A?.k==='catch'&&p.catchKind?p.catchKind.bow*Math.sin(Math.PI*clamp(A.t/A.d,0,1)):0;
+    c.bow=lerp(c.bow||0,go+(kind?calm*(kind.bow+.07*(c.guard||0)+kind.beat*Math.cos((p.drib||0)*2)):0)+gave+took,1-Math.exp(-dt*(kind||gave||took?14:7)));
     c.twist=lerp(c.twist||0,(carry||c.runs)&&!busy&&!watch?.16*clamp(s/4,0,1):0,1-Math.exp(-dt*7));
-    if(c.bow>.005||c.twist>.005){r.root.updateMatrixWorld(true);
+    if(Math.abs(c.bow)>.005||c.twist>.005){r.root.updateMatrixWorld(true);
       const side=new T3.Vector3(lx,0,-lz),tw=c.twist*c.gait;
       rotWorldN(r.B.spine001,_q1.setFromAxisAngle(side,c.bow*.45));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(side,c.bow*.3));
       rotWorldN(r.B.spine003,_q1.setFromAxisAngle(side,c.bow*.25));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,tw));
@@ -797,12 +868,17 @@ function poseGLB(p,dt){
         loc(sd*.32,1.05,.14);
     }
   }
+  else if(NEU&&A?.k==='pass'&&ball.owner!==p){ // Nachschwung: Die Hände zeigen dem Ball hinterher
+    const K=A.kind??=nextKind(p,'pass',PASS_KIND),m=p.dside>0?1:-1;
+    for(const sd of[-1,1]){const q=sd===m?K.a:K.b;T[sd>0?1:0]=loc(sd*q[0],q[1]+(A.overhead?.22:0),q[2]);}
+  }
   else if(A&&A.k==='pass'&&ball.owner!==p){T[0]=loc(-.16,1.3,.62);T[1]=loc(.16,1.3,.62);}
   else if(ball.pass?.receiver===p||ball.fl?.pass?.receiver===p){
     const pass=ball.pass||ball.fl.pass,f=ball.fl;
     // Lange Pässe kommen von oben: Hände höher, sonst fliegt der Ball erst ins Gesicht
     const y=pass.bounce?1.05:1.22+(f?clamp((f.h-.4)*.2,0,.34)*smooth(clamp((f.t/f.d-.45)/.35,0,1)):0);
-    track=true;T[0]=loc(-.15,y,.43);T[1]=pass.tip?loc(.35,1.42,.58):loc(.15,y,.43);
+    const K=NEU&&!pass.tip&&!pass.bounce?(pass.kind??=p.catchKind=nextKind(p,'catch',CATCH_KIND)):CATCH_KIND[0];
+    track=true;T[0]=loc(-.15+K.x,y+K.y,.43);T[1]=pass.tip?loc(.35,1.42,.58):loc(.15+K.x,y+K.y,.43);
   }
   else if(A&&A.k==='catch'){if(ball.owner===p){track=true;T[0]=onBall(-1);T[1]=onBall(1);}
     else{T[0]=loc(-.15,1.22,.45);T[1]=loc(.15,1.22,.45);}}
@@ -819,6 +895,8 @@ function poseGLB(p,dt){
     const swing=pace*step+(1-pace)*.24*Math.sin((p.drib||0)*2);
     T[1-i]=loc(-sb*(.20+.18*c.guard),.89+.14*c.guard+.06*swing,
       .10+.15*c.guard+.17*swing*(1-.65*c.guard));
+    if(NEU){const q=dribKind(p).arm,n=(1-pace)*(1-.6*c.guard),g=loc(-sb*q[0],0,q[2]);
+      T[1-i][0]+=(g[0]-p.x)*n;T[1-i][1]+=q[1]*n;T[1-i][2]+=(g[2]-p.z)*n;}
     // Neuer Look: Der freie Arm schwingt im Lauf angewinkelt mit, statt herunterzuhängen.
     if(NEU){const pump=smooth(clamp((s-.8)/1.6,0,1))*(1-.75*c.guard),g=armSwing(-sb);
       for(let j=0;j<3;j++)T[1-i][j]=lerp(T[1-i][j],g[j],pump);}
@@ -844,6 +922,8 @@ function poseGLB(p,dt){
   // ausgeblendet ist (c.aw): Sonst springt der Arm in einem Bild zurück in die letzte Clip-Pose.
   const lower=c.lower=!NEU||ball.owner===p?0:A?.k==='shoot'?smooth(clamp((A.t-.5)/.14,0,1)):
     A?.k==='layup'?smooth(clamp((A.t-.42)/.2,0,1)):!cl&&c.aw>0?c.lower||0:0;
+  // Nach dem Abwurf übernimmt der Nachschwung weich vom Pass-Clip
+  c.follow=NEU?lerp(c.follow||0,A?.k==='pass'&&!ball.pass&&ball.owner!==p&&A.t>PASS_SET?.85:0,1-Math.exp(-dt*14)):0;
   for(let i=0;i<2;i++){const ar=r.arms[i],sd=ar.s,t=T[i],wk='aw'+i,tk='at'+i;
     c[wk]=lerp(c[wk]||0,t?1:0,1-Math.exp(-dt*(t?14:6)));
     if(t){const kk=track?1:1-Math.exp(-dt*(swinging?34:16));if(!c[tk])c[tk]=t.slice();else for(let j=0;j<3;j++)c[tk][j]=lerp(c[tk][j],t[j],kk);}
@@ -857,7 +937,7 @@ function poseGLB(p,dt){
     }
     const passIK=A?.k==='pass'&&(A.side||A.bounce);
     if(lower)c[wk]=Math.max(c[wk],lower);
-    const iw=passIK?c[wk]:c[wk]*Math.max(lower,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
+    const iw=passIK?c[wk]:c[wk]*Math.max(lower,c.follow,1-(c.aw||0));if(!c[tk]||iw<.002)continue;
     const loose=ball.owner===p&&!ball.hold&&!A&&sd===-sb?1-(c.guard??0):0;
     const tt=c[tk],pl=swinging?loc(sd*.3,.25,-.7):loc(sd*(.7-.41*loose),.6,-.35);
     ik2(ar,_fP.set(tt[0],tt[1],-tt[2]),_fPole.set(pl[0],pl[1]+jy,-pl[2]),iw);}

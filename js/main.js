@@ -115,7 +115,7 @@ function advanceSimulation(rdt,raw){
   updMarkFollow();
   players.forEach(p=>faceP(p,dt));
   const ballDt=G.phase==='feedback'||G.phase==='feedbackDemo'||G.phase==='summary'?0:dt;
-  if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=ballDt*7.5;
+  if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=ballDt*7.5/Math.sqrt(dribTall(ball.owner));
   updBall(ballDt);
   players.forEach(p=>poseP(p,dt));
   updNet(dt,sc.finishPlan?G.t:gclock);
