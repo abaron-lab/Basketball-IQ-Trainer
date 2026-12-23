@@ -208,7 +208,7 @@ async def run(a):
             if a.keyboard_quiz:
                 assert await pg.evaluate('!!window.__G.quiz'), ('Rückfrage fehlt', sc)
             if await pg.evaluate('!!window.__G.quiz'):  # falsche Wahl: erst die Frage beantworten
-                vt = await pg.evaluate('[window.__G.quiz.t, window.__snd.voice.file(window.__G.quiz.t)]')
+                vt = await pg.evaluate('(q => [q.v || q.t, window.__snd.voice.file(q.v || q.t)])(window.__G.quiz)')  # vorgelesen wird q.v, falls vorhanden
                 assert vt[1], f'Keine Sprachdatei für die Frage: {vt[0]}'
                 await pg.wait_for_function('id => spokenClips.includes(id)', arg=vt[1], polling=200, timeout=30000)
                 print('Sprache:', vt[1], '·', vt[0])
