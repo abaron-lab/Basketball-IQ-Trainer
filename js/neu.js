@@ -50,7 +50,7 @@ const NEU_NOISE=`
   float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nh(i),nh(i+vec2(1,0)),f.x),mix(nh(i+vec2(0,1)),nh(i+vec2(1,1)),f.x),f.y);}`;
 // Art: 'figur' (kräftige Schattenstufe), 'ding' (Korb, Ball), 'boden', sonst Halle (ruhiger, gemalt).
 function neuShader(sh,art){
-  const hall=!/figur|ding|boden/.test(art);
+  const hall=!/figur|haut|gesicht|ding|boden/.test(art);
   sh.vertexShader='varying vec3 nPos;varying vec3 nNor;\n'+sh.vertexShader
     .replace('#include <project_vertex>','#include <project_vertex>\nnPos=(modelMatrix*vec4(transformed,1.)).xyz;nNor=normalize(mat3(modelMatrix)*normal);');
   let f=sh.fragmentShader;
@@ -62,10 +62,17 @@ function neuShader(sh,art){
     .replace('#include <lights_toon_fragment>','#include <lights_toon_fragment>\nmaterial.diffuseColor=vec3(1.);')
     .replace(/vec3 outgoingLight = [^;]+;/,`
       float lit=clamp(reflectedLight.directDiffuse.r,0.,1.);vec3 base=diffuseColor.rgb;vec3 outgoingLight;
-      ${art==='figur'||art==='ding'?`
+      ${/figur|haut|gesicht|ding/.test(art)?`
       lit=smoothstep(.40,.60,lit)*${kit?'smoothstep(.36,.46,nAO)':'1.'};
+      ${art==='gesicht'?`// Gesicht: Licht nach der Kopfform statt nach jeder Kante, sonst bleiben im Schatten helle Flecken an der Nase.
+      // Unter dem Kinn läuft das aus, sonst ist am Hals die Naht zum Körper zu sehen.
+      #if NUM_DIR_LIGHTS > 0
+      lit*=mix(1.,smoothstep(-.06,.10,dot((viewMatrix*vec4(normalize(nPos-headC),0.)).xyz,directionalLights[0].direction)),smoothstep(-.125,-.075,nPos.y-headC.y));
+      #endif
+`:''}
       float up=.5+.5*nNor.y;
-      vec3 dark=base*mix(vec3(.47,.40,.56),vec3(.60,.53,.65),up);
+      // Haut im Schatten heller und wärmer: Von vorn liegen Gesichter meist im Schatten, die Mimik soll lesbar bleiben
+      vec3 dark=base*${/haut|gesicht/.test(art)?'mix(vec3(.60,.47,.50),vec3(.74,.62,.63),up)':'mix(vec3(.47,.40,.56),vec3(.60,.53,.65),up)'};
       outgoingLight=mix(dark,base*mix(.95,1.03,up),lit);`:
       art==='boden'?`
       lit=smoothstep(.35,.65,lit);
@@ -95,17 +102,18 @@ function neuShader(sh,art){
       outgoingLight+=totalEmissiveRadiance;`);
   sh.fragmentShader=f;
 }
-const neuC=new Map();
+// Je Material-Objekt gemerkt, nicht je UUID: three.js bildet UUIDs aus Math.random, das Tests zurücksetzen.
+const neuC=new WeakMap();
 function neuMat(m,art){
   if(!m||!m.isMeshStandardMaterial)return m;
-  art=m.userData.neu||art;const key=m.uuid+art;if(neuC.has(key))return neuC.get(key);
+  art=m.userData.neu||art;const known=neuC.get(m)||{};if(known[art])return known[art];
   const t=new T3.MeshToonMaterial({map:m.map,emissiveMap:m.emissiveMap,alphaMap:m.alphaMap,transparent:m.transparent,alphaTest:m.alphaTest,side:m.side,depthWrite:m.depthWrite,vertexColors:m.vertexColors,fog:false});
   t.name=m.name;t.color=m.color;t.emissive=m.emissive;
   for(const k of['opacity','emissiveIntensity','visible'])Object.defineProperty(t,k,{get:()=>m[k],set:v=>{m[k]=v;},configurable:true});
   const own=m.onBeforeCompile,id=m.customProgramCacheKey!==T3.Material.prototype.customProgramCacheKey?m.customProgramCacheKey():'';
   t.onBeforeCompile=(sh,r)=>{own.call(m,sh,r);neuShader(sh,art);};
   t.customProgramCacheKey=()=>'neu:'+art+':'+id;
-  neuC.set(key,t);return t;
+  known[art]=t;neuC.set(m,known);return t;
 }
 function neuify(o,art='ding'){
   o.traverse(x=>{if(!x.material)return;const a=x.isSkinnedMesh?'figur':art;x.material=Array.isArray(x.material)?x.material.map(m=>neuMat(m,a)):neuMat(x.material,a);});
