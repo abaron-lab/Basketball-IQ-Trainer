@@ -36,7 +36,7 @@ const smp=n=>{const t=FX.rt,o=t?.samples;if(t){t.dispose();t.samples=n;}return()
     ['Ohne Glättung',()=>{const o=FX.on;FX.on=false;return()=>{FX.on=o;};}],
     ['Ohne Zuschauer',()=>{const g=typeof FANS!=='undefined'&&FANS.group,o=g&&g.visible;if(g)g.visible=false;return()=>{if(g)g.visible=o;};}],
     ['Nebenfiguren halb',()=>{const o=HALF.on;HALF.on=true;return()=>{HALF.on=o;};}],
-    ['Ohne Figuren',()=>{const l=players.map(p=>p.rig.root);l.forEach(o=>o.visible=false);return()=>l.forEach(o=>o.visible=true);}],
+    ['Ohne Figuren',()=>{CULL.hide=true;return()=>{CULL.hide=false;};}],
     ['Alle Notstufen',()=>{const u=res(1.5),o=[SHADOW.every,HALF.on];SHADOW.every=2;HALF.on=true;return()=>{u();SHADOW.every=o[0];HALF.on=o[1];};}],
     ['Glättung 2-fach',()=>smp(2)],
     ['Glättung nur FXAA',()=>smp(0)],

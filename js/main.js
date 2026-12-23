@@ -108,7 +108,7 @@ function tweenTo(next,phase){TWEEN.a=guide&&next&&G.phase===phase&&TWEEN.n>1?cla
 const HALF={on:false,n:0};
 // Wer nicht im Bild ist, wird weder gezeichnet noch berechnet (Wurfkamera: im Schnitt etwa ein Viertel der Figuren). Der Rand von 3 m
 // lässt Schatten von knapp außerhalb stehen. Nach einem Kameraschnitt holt draw() die Haltung nach, bevor gezeichnet wird.
-const CULL={on:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.Sphere(new T3.Vector3(),3)};
+const CULL={on:false,hide:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.Sphere(new T3.Vector3(),3)};
 function cullView(){cam.updateMatrixWorld();CULL.f.setFromProjectionMatrix(CULL.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));}
 function offView(p){CULL.s.center.set(p.x,1,-p.z);return !CULL.f.intersectsSphere(CULL.s);}
 function posePlayer(p,i,dt){
@@ -119,7 +119,7 @@ function posePlayer(p,i,dt){
 function poseNow(p,dt){const h=p.held;
   if(h){dt=Math.min(.1,dt+h.dt);p.travel=(p.travel||0)+h.travel;p.startX=h.x;p.startZ=h.z;p.held=null;}
   poseP(p,dt);}
-function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=offView(p);p.rig.body.visible=!off;
+function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=CULL.hide||offView(p);p.rig.body.visible=!off;
   if(!off&&p.held&&p.held.dt>.04&&!guide){p.travel=0;poseNow(p,0);}}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
@@ -393,8 +393,10 @@ function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.und
   if(T.skip>0){T.skip--;return;}
   T.n++;T.s+=raw;if(raw>.025)T.late++;if(T.n<45)return;const a=T.s/T.n,late=T.late;T.n=T.s=T.late=0;
   if(T.undo){const gain=1-a/T.base,ok=gain>=(T.i>1?.04:.1); // Schatten und Nebenfiguren sieht man kaum, da reicht weniger Gewinn
-    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();else trySave(T.name);T.undo=null;T.skip=20;return;}
+    T.log.push(`${T.name}: ${ok?'hilft':'hilft nicht'}`);if(!ok)T.undo();else if(T.name==='Alle Stufen')TRY_STEPS.forEach(q=>trySave(q[0]));else trySave(T.name);T.undo=null;T.skip=20;return;}
   if(a<.021&&late<7)return;
+  // Weit weg von flüssig (unter 30 Bilder): alle Stufen auf einmal. Einzeln dauerte es auf dem iPhone SE 2 über 20 Sekunden bei 21 Bildern.
+  if(a>.033&&T.i===0){const u=TRY_STEPS.map(q=>q[1]());T.i=TRY_STEPS.length;if(u.some(Boolean)){Object.assign(T,{name:'Alle Stufen',undo:()=>u.forEach(f=>f&&f()),base:a,skip:20});return;}}
   while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
 function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
   if(NEU){perfTry(raw);return;}
