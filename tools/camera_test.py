@@ -116,6 +116,7 @@ def main():
         route_assets(page, args.three)
         page.goto(f'{url}?halle=vergleich&fx=0&rig=alt')
         page.wait_for_function('clubHall', timeout=180000)
+        page.wait_for_selector('#loading.hidden', state='attached', timeout=180000)  # vorher stehen die Hallenteile noch nicht an ihrem Platz
         page.evaluate('makeRig = () => ({root: new T3.Group(), cur: {}})')
         result = page.evaluate(CHECK)
         print(result['poses'], 'Kamerapositionen geprüft')

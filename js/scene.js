@@ -6,9 +6,10 @@ const cv=$('c');
 const LITE=/[?&]lite\b/.test(location.search);
 const HALL_MODE=new URLSearchParams(location.search).get('halle');
 const HALL_COMPARE=HALL_MODE==='vergleich';
-// Standard: helle Sporthalle mit PBR. ?look=comic nutzt Toon-Licht und Tuschelinien.
+// Standard: gemalter Zwei-Ton-Look (NEU in js/neu.js). ?look=stil: frühere helle Sporthalle mit PBR.
+// ?look=comic nutzt Toon-Licht und Tuschelinien.
 // ?look=klassisch behält die klassische Darstellung.
-const LOOK=(new URLSearchParams(location.search).get('look')||'stil').toLowerCase(),COMIC=LOOK==='comic',SPORT=LOOK==='stil'||NEU,STIL=COMIC||SPORT;
+const LOOK=(new URLSearchParams(location.search).get('look')||'neu').toLowerCase(),COMIC=LOOK==='comic',SPORT=LOOK==='stil'||NEU,STIL=COMIC||SPORT;
 // Handy/Tablet: weniger Pixel (DPR höchstens 1,5), kleinere Schattenkarte, keine Tiefenunschärfe
 const MOBILE=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch(e){return false;}})();
 const renderer=new T3.WebGLRenderer({canvas:cv,antialias:!LITE,powerPreference:'high-performance'});
