@@ -32,9 +32,10 @@ if(/[?&]messen\b/.test(location.search)){
     ['Leer (nur Takt)',()=>{COVER.skip=true;return()=>{COVER.skip=false;};}],
     ['Alles an',()=>()=>{}],
     ['Auflösung 1',()=>res(1)],
-    ['Ohne Schatten',()=>{sun.castShadow=false;warmGL();return()=>{sun.castShadow=true;warmGL();};}],
+    ['Schatten steht',()=>{const o=SHADOW.every;SHADOW.every=1e9;SHADOW.n=1;return()=>{SHADOW.every=o;SHADOW.n=0;};}],
     ['Ohne Glättung',()=>{const o=FX.on;FX.on=false;return()=>{FX.on=o;};}],
     ['Ohne Zuschauer',()=>{const g=typeof FANS!=='undefined'&&FANS.group,o=g&&g.visible;if(g)g.visible=false;return()=>{if(g)g.visible=o;};}],
+    ['Nebenfiguren halb',()=>{const o=HALF.on;HALF.on=true;return()=>{HALF.on=o;};}],
     ['Mit Weichzeichner',blur],
     ['Alles an, noch mal',()=>()=>{}]];
   btn.onclick=async()=>{

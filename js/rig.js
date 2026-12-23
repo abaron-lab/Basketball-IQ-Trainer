@@ -69,7 +69,7 @@ const _cl=new T3.Vector3(),_cm=new T3.Matrix3();
 function clothSway(p,dt){const r=p.rig,U=r.cloth,c=r.cur;if(!U||!r.root.visible)return;
   if(!(dt>0))return;
   const S=c.cloth??=[r.B.hips,r.B.shinL,r.B.shinR].map(b=>({b,o:new T3.Vector3(),v:new T3.Vector3(),a:null,va:new T3.Vector3()}));
-  _cm.setFromMatrix4(r.faceMesh?r.faceMesh.matrixWorld:r.body.matrixWorld).invert();
+  {const m=r.faceMesh||r.body;m.updateWorldMatrix(true,false);_cm.setFromMatrix4(m.matrixWorld).invert();}
   S.forEach((q,i)=>{const at=q.b.getWorldPosition(_cl);
     if(!q.a||q.a.distanceTo(at)>.6){(q.a??=new T3.Vector3()).copy(at);q.o.set(0,0,0);q.v.set(0,0,0);q.va.set(0,0,0);q.fresh=true;}
     // Tempo des Körpers in diesem Bild; der Unterschied zum letzten Bild schiebt den Saum in die Gegenrichtung
@@ -399,8 +399,15 @@ function makeGLBRig(team,num,look){
   if(!hairstyle.boundingBox)hairstyle.computeBoundingBox();
   crown.position.copy(head.worldToLocal(_v1.set(0,GLB.s*hairstyle.boundingBox.max.y,0)));
   head.add(crown);
-  const mx=new T3.AnimationMixer(body),A={};
-  for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
+  // Finger laufen in einem eigenen Mixer: Mehr als die Hälfte der Spuren bewegt nur sie, und aus der Ferne sieht man sie nicht.
+  // mx.far schaltet sie ab (die Finger behalten ihre letzte Haltung).
+  const bodyMx=new T3.AnimationMixer(body),handMx=new T3.AnimationMixer(body),A={},hands={};
+  const start=(m,clip)=>{const a=m.clipAction(clip);a.play();a.timeScale=0;a.setEffectiveWeight(0);return a;};
+  GLB.split??=Object.fromEntries(Object.entries(GLB.clips).map(([k,c])=>{const f=t=>/DEF-(f_|thumb)/.test(t.name);
+    return[k,[false,true].map(h=>new T3.AnimationClip(c.name+(h?'-hand':''),c.duration,c.tracks.filter(t=>f(t)===h)))];}));
+  for(const k in GLB.split){A[k]=start(bodyMx,GLB.split[k][0]);if(GLB.split[k][1].tracks.length)hands[k]=start(handMx,GLB.split[k][1]);}
+  const mx={far:false,posed:false,update(d){bodyMx.update(d);if(this.far&&this.posed)return;this.posed=true;
+    for(const k in hands){const h=hands[k],a=A[k];h.time=a.time;h.setEffectiveWeight(a.getEffectiveWeight());}handMx.update(d);}};
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
   const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
@@ -416,8 +423,32 @@ function makeGLBRig(team,num,look){
   root.rotation.order='YXZ';
   const build=(num*7+L.skin*3)%5-2;
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
+  if(!window.__slowBones)quickBones(root);
   return r;
 }
+// Gelenkmatrizen nur neu rechnen, wenn sich etwas geändert hat. three.js rechnet bei jedem getWorldPosition die ganze Kette bis zur
+// Halle neu, und poseGLB fragt pro Bild und Figur Dutzende Male (Bein- und Arm-IK, Hals, Handgelenke). Auf dem iPhone 16 kostete
+// das gut 10 der 16 ms eines Bildes. Jeder Knoten merkt sich seine letzten Werte und einen Zählerstand der Weltmatrix.
+const QUICK={pose:false};
+function quickSync(o){
+  const f=o._quick,P=o.parent,p=o.position,q=o.quaternion,s=o.scale,c=f.c;let fresh=false;
+  if(c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z){
+    c[0]=p.x;c[1]=p.y;c[2]=p.z;c[3]=q._x;c[4]=q._y;c[5]=q._z;c[6]=q._w;c[7]=s.x;c[8]=s.y;c[9]=s.z;
+    o.matrix.compose(p,q,s);fresh=true;}
+  const g=P&&P._quick;
+  if(g){if(f.of!==g||f.seen!==g.ver){f.of=g;f.seen=g.ver;fresh=true;}}
+  else if(P){const e=P.matrixWorld.elements,m=f.m??=new Float64Array(16).fill(NaN);for(let i=0;i<16;i++)if(m[i]!==e[i]){m[i]=e[i];fresh=true;}}
+  if(fresh){if(P)o.matrixWorld.multiplyMatrices(P.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix);f.ver++;}
+  o.matrixWorldNeedsUpdate=false;return fresh;}
+function quickWorld(up,down){if(up&&this.parent)this.parent.updateWorldMatrix(true,false);quickSync(this);
+  if(down)for(const c of this.children)c.updateWorldMatrix(false,true);}
+function quickAll(force){const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
+  // Während poseGLB nur das Skelett: Finger und Netze braucht erst das Zeichnen (getWorldPosition rechnet bei Bedarf nach)
+  if(QUICK.pose&&(c.isMesh||c._quick?.hand))continue;c.updateMatrixWorld(fresh||force);}}
+function quickBones(root){root.traverse(o=>{if(o.isMesh)return;
+  o._quick={hand:/^DEF-(f_|thumb)/.test(o.name),c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
+  // Die Euler-Winkel der Knochen liest niemand, sie nach jeder Drehung nachzuführen kostet nur Zeit
+  if(o.isBone)o.quaternion._onChange(()=>{});});}
 function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
 // Die Figuren sind je Achse leicht verschieden gestreckt (root.scale). getWorldQuaternion liefert dann Drehungen, deren Länge nicht
@@ -753,7 +784,7 @@ function poseGLB(p,dt){
   for(const n in tw)tw[n]*=1-slideWeight;
   tw.slide=sideways>=0?slideWeight:0;
   tw.slideM=sideways<0?slideWeight:0;
-  for(const n in tw){c['w_'+n]=c['w_'+n]===undefined?tw[n]:lerp(c['w_'+n],tw[n],k);}
+  for(const n in tw){const w=c['w_'+n]===undefined?tw[n]:lerp(c['w_'+n],tw[n],k);c['w_'+n]=!tw[n]&&w<.004?0:w;} // sonst rechnet der Mixer ausgeklungene Clips ewig mit
   let sum=0;for(const n in tw)if(r.A[n])sum+=c['w_'+n];
   // Grundstellung und Hocke in Echtzeit, je Figur mit festem Versatz (p.ph wächst mit dem Tempo und ließ sie bis 8-mal zu schnell laufen)
   c.it=(c.it||0)+dt;c.off??=p.ph;c.dt2=cheer?(c.dt2||0)+dt:0;
@@ -810,14 +841,14 @@ function poseGLB(p,dt){
     if(weight)an.time=((active?c.at:leaving.at)||0)*an.getClip().duration;
   }
   for(const n of['dribbleU','dribbleMU']){const an=r.A[n];if(!an)continue;const w=(n==='dribbleMU')===(sb>0)?dU*keep*(1-fa)*(1-ua):0;
-    c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
+    c['w_'+n]=lerp(c['w_'+n]||0,Math.min(w,.9),k);if(!w&&c['w_'+n]<.004)c['w_'+n]=0;an.setEffectiveWeight(c['w_'+n]/(1-c['w_'+n]));an.time=db*an.getClip().duration/3;}
   // Der Mixer schreibt einen Knochen nur neu, wenn sich der gemischte Clip-Wert geändert hat. Halten Aktions-Clips
   // ein Schlüsselbild (Korbleger, Wurf, Pass), blieben sonst die Korrekturen danach (Hüftdrehung, Bein- und Arm-IK,
   // Hals, Kopf) stehen und addierten sich Bild für Bild. Deshalb vor dem Update die letzte Clip-Pose aller Knochen
   // zurückschreiben und danach neu sichern.
   const bones=r.skeleton.bones;
   if(r.clipQ)for(let i=0;i<bones.length;i++)bones[i].quaternion.fromArray(r.clipQ,i*4);
-  r.mx.update(0);
+  r.mx.far=!!c.far;r.mx.update(0);
   r.clipQ??=new Float64Array(bones.length*4);
   for(let i=0;i<bones.length;i++)bones[i].quaternion.toArray(r.clipQ,i*4);
   calmNeck(r);

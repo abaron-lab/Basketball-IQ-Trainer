@@ -278,7 +278,7 @@ function faceP(p,dt){
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
 }
 function poseP(p,dt){
-  if(p.rig.glb){poseGLB(p,dt);swayHair(p,dt);if(NEU)clothSway(p,dt);updBlobs(p);return;}
+  if(p.rig.glb){QUICK.pose=true;try{poseGLB(p,dt);swayHair(p,dt);if(NEU)clothSway(p,dt);updBlobs(p);}finally{QUICK.pose=false;}return;}
   const r=p.rig,k=1-Math.exp(-dt*14),c=r.cur;
 
   const run=clamp(p.spd/5.5,0,1),ph=p.ph,def=p.team==='def',A=p.act;

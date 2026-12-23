@@ -103,6 +103,15 @@ function update(rdt,raw=rdt){
   advanceSimulation(guide&&!guide.practice?rdt*.5:rdt,raw);
 }
 function tweenTo(next,phase){TWEEN.a=guide&&next&&G.phase===phase&&TWEEN.n>1?clamp(guide.budget/next,0,1):1;}
+// Notstufe für ältere Geräte (TRY_STEPS): Nebenfiguren nur jedes zweite Bild neu berechnen, abwechselnd. Wer gerade etwas tut, läuft
+// immer voll. Zeit und Weg des ausgelassenen Bildes holt die Figur nach, sonst passt der Schritt nicht zum Boden.
+const HALF={on:false,n:0};
+function posePlayer(p,i,dt){
+  const h=p.held;
+  if(HALF.on&&!h&&p.rig.glb&&(i+HALF.n)%2&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase)){
+    p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
+  if(h){dt+=h.dt;p.travel=(p.travel||0)+h.travel;p.startX=h.x;p.startZ=h.z;p.held=null;}
+  poseP(p,dt);}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -138,7 +147,7 @@ function advanceSimulation(rdt,raw){
   const ballDt=G.phase==='feedback'||G.phase==='feedbackDemo'||G.phase==='summary'?0:dt;
   if(ball.owner&&!ball.hold&&ball.owner.act?.k!=='catch')ball.owner.drib+=ballDt*7.5/Math.sqrt(dribTall(ball.owner));
   updBall(ballDt);
-  players.forEach(p=>poseP(p,dt));
+  HALF.n++;players.forEach((p,i)=>posePlayer(p,i,dt));
   updNet(dt,sc.finishPlan?G.t:gclock);
   finishBallContact();
   BL.x=ball.x;BL.y=ball.y;BL.z=ball.z;
@@ -296,6 +305,7 @@ const COMIC_FX={uniforms:{tDiffuse:{value:null},tDepth:{value:null},res:{value:n
     gl_FragColor=vec4(col,1.);}`};
 const _fp=new T3.Vector3();
 let shadowClock=-1;
+const SHADOW={every:1,n:0};
 function draw(rdt){
   if(!guide||guide.paused||TWEEN.a>=1||TWEEN.n<2||TWEEN.of!==players||!/approach|outcome/.test(G.phase)){render(rdt);return;}
   tweenPose(TWEEN.a);try{render(rdt);}finally{tweenPose(1);for(const p of players)p.rig.root.updateMatrixWorld(true);ballMesh.updateMatrixWorld(true);ring.updateMatrixWorld(true);}}
@@ -303,7 +313,7 @@ function render(rdt){
   if(SPORT&&G.phase==='decide')updRing();
   if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){
-    shadowClock=gclock;sun.shadow.needsUpdate=true;
+    shadowClock=gclock;if(SHADOW.n++%SHADOW.every===0||G.phase==='decide')sun.shadow.needsUpdate=true;
   }
   if(!FX.on){renderer.render(scene,cam);return;}
   if(NEU){const pr=renderer.getPixelRatio();FX.comic.uniforms.res.value.set(W*pr,H*pr);FX.C.render(rdt);return;}
@@ -355,7 +365,9 @@ function covered(now,raw){
 const TRY={i:0,n:0,s:0,late:0,skip:0,key:null,base:0,undo:null,log:[]};
 const TRY_STEPS=[
   ['Auflösung 1,5',()=>{const o=PR_CAP;if(renderer.getPixelRatio()<=1.5)return null;PR_CAP=1.5;computeFit();return()=>{PR_CAP=o;computeFit();};}],
-  ['Schatten aus',()=>{if(!sun.castShadow)return null;sun.castShadow=false;warmGL();return()=>{sun.castShadow=true;warmGL();};}]];
+  // Nicht abschalten: Dann übersetzt das Gerät alle Materialien neu und steht über eine Sekunde
+  ['Schatten jedes 2. Bild',()=>{if(SHADOW.every>1)return null;SHADOW.every=2;return()=>{SHADOW.every=1;};}],
+  ['Nebenfiguren jedes 2. Bild',()=>{if(HALF.on)return null;HALF.on=true;return()=>{HALF.on=false;};}]];
 function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.undo)return;
   if(T.undo&&key!==T.key)return;
   if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
