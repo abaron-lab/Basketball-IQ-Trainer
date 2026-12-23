@@ -278,7 +278,7 @@ function faceP(p,dt){
   r.root.position.set(p.x,0,-p.z);r.root.rotation.y=p.ang;
 }
 function poseP(p,dt){
-  if(p.rig.glb){poseGLB(p,dt);swayHair(p,dt);updBlobs(p);return;}
+  if(p.rig.glb){poseGLB(p,dt);swayHair(p,dt);if(NEU)clothSway(p,dt);updBlobs(p);return;}
   const r=p.rig,k=1-Math.exp(-dt*14),c=r.cur;
 
   const run=clamp(p.spd/5.5,0,1),ph=p.ph,def=p.team==='def',A=p.act;
@@ -569,6 +569,8 @@ function advancePass(f,dt){
     ball.spin-=Math.min(elapsed,t-floor.time)*f.spinRate*1.6;
   }
 }
+// Neuer Look: Nah am Gegner wird tiefer und dafür schneller gedribbelt, dazu ein kleiner Unterschied je Figur.
+const dribTall=o=>NEU&&o.rig.glb?dribKind(o).tall*(1-.2*(o.rig.cur.guard||0)):1;
 function updBall(dt){
   if(ball.pass)ball.pass.t+=dt;
   if(ball.fl?.motion){advanceShotFlight(ball.fl,dt);return;}
@@ -582,7 +584,7 @@ function updBall(dt){
     if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);
       if(o.bring){const b=o.bring;b.t+=dt;const u=smooth(clamp((b.t-b.wait)/b.d,0,1));if(u===1||sa||o.act?.k==='layup')o.bring=null;else ball.y=lerp(b.y,ball.y,u);}}
     else{const ahead=NEU?.3+.16*clamp((o.spd-2)/4,0,1):.3;ball.x=o.x+lx*o.dside*.36+fx*ahead;ball.z=o.z+lz*o.dside*.36+fz*ahead;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
-      ball.y=BALL_RADIUS+.84*4*phase*(1-phase);ball.spin+=dt*8;
+      ball.y=BALL_RADIUS+.84*dribTall(o)*4*phase*(1-phase);ball.spin+=dt*8;
       if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
       if(o.drop){
         const hand=o.drop;hand.t+=dt;
