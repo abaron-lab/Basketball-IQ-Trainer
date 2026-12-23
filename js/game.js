@@ -307,6 +307,21 @@ function approachPlan(sc,pose,f,px,py,box){
 function approachW(ap,t){return smooth(clamp((t-ap.ta)/Math.max(.01,ap.tb-ap.ta),0,1));}
 function applyFit(){const{px,py}=fit,f=fit.f*(fit.k||1);const Fw=2*Math.max(px,W-px),Fh=2*Math.max(py,H-py);
   cam.aspect=Fw/Fh;cam.fov=2*Math.atan(Fh/2/f)*180/Math.PI;cam.setViewOffset(Fw,Fh,Fw/2-px,Fh/2-py,W,H);cam.updateProjectionMatrix();}
+// Ausschnitt so wählen, dass alle Punkte [x,y,z] ins Bild passen: Blick auf ihre Mitte, Öffnung nach dem äußersten Punkt.
+const _sf=new T3.Vector3();
+function shotFrame(m,pos,pts,dt){
+  const at=V(...pos),yaw=[],pitch=[];
+  const c=V((pts[0][0]+pts[2][0])/2,1.5,(pts[0][2]+pts[2][2])/2).sub(at),y0=Math.atan2(c.x,c.z);
+  for(const p of pts){_sf.copy(V(...p)).sub(at);const a=Math.atan2(_sf.x,_sf.z)-y0;yaw.push(Math.atan2(Math.sin(a),Math.cos(a)));pitch.push(Math.atan2(_sf.y,Math.hypot(_sf.x,_sf.z)));}
+  const mid=a=>(Math.min(...a)+Math.max(...a))/2,half=a=>(Math.max(...a)-Math.min(...a))/2,asp=W/H;
+  const want=[y0+mid(yaw),mid(pitch),clamp(Math.max(half(pitch)+.09,Math.atan(Math.tan(half(yaw)+.1)/asp)),.36,.7)];
+  if(m.snap||!m.aim){m.aim=want;m.snap=false;}
+  else{const k=1-Math.exp(-dt*9);want[0]=m.aim[0]+Math.atan2(Math.sin(want[0]-m.aim[0]),Math.cos(want[0]-m.aim[0]));m.aim=m.aim.map((v,i)=>lerp(v,want[i],k));}
+  const[y,p,f]=m.aim;
+  cam.clearViewOffset();cam.aspect=asp;cam.fov=f*360/Math.PI;cam.updateProjectionMatrix();
+  camPos={p:pos.slice(),l:[pos[0]+Math.sin(y)*Math.cos(p),pos[1]+Math.sin(p),pos[2]-Math.cos(y)*Math.cos(p)]};
+  cam.position.copy(at);cam.lookAt(V(...camPos.l));
+}
 function updCam(dt,snap){
   if(!Hd||!G.sc)return;const sc=G.sc,cf=sc.camFix;
   // Feste Kamera mit Blick zurück (runCam): Läuft der eigene Spieler darunter durch, Schnitt auf eine Kamera hinter ihm.
@@ -336,22 +351,25 @@ function updCam(dt,snap){
       cam.updateProjectionMatrix();cam.position.copy(V(...pos));cam.lookAt(V(...camPos.l));
       return;
     }
-    // Hochformat: Blick folgt dem Ball (am Anfang ganz, zum Korb hin weniger), damit er schon beim Abwurf im Bild ist
-    const fl=ball.fl,u=fl&&fl.shot?clamp(fl.t/fl.d,0,1):1,w=m.track?(fl&&fl.shot?.85-.5*u:.35):.15;
-    const L=m.look,push=.12*smooth(clamp(m.t/2.4,0,1));
-    let tgt=[lerp(L[0],ball.x,w),m.track?lerp(L[1],ball.y,w):Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
-    // Hochformat nach dem Ringkontakt: Der Abpraller fliegt frei weg. Blick auf die Mitte zwischen Korb und Ball,
-    // die Kamera geht mit dem Abstand zurück, damit im schmalen Bild beide zu sehen bleiben.
-    // Weich überblenden (m.rb), sonst ruckt die Kamera beim ersten Ringkontakt los.
-    const rebound=m.track&&(fl?.motion?.hits>0||ball.free?.flight?.make===false);
-    m.rb=clamp((m.rb||0)+(rebound?dt:-dt)*4,0,1);
-    if(m.rb>0){
-      const sep=Math.hypot(ball.x,ball.z),k=1+clamp(sep*.3,0,1.4),b=smooth(m.rb);
-      const rt=[ball.x*.5,lerp(rimHeight(),ball.y,.5),ball.z*.5],rp=[pos[0]*k,pos[1]+(k-1)*.6,pos[2]*k];
-      for(let i=0;i<3;i++){tgt[i]=lerp(tgt[i],rt[i],b);pos[i]=lerp(pos[i],rp[i],b);}}
+    // Hochformat, Abwurf bzw. Korbleger: Werfer, Ball und Korb zusammen im Bild
+    const sh=ball.fl?.shot?ball.fl:null;
+    if(m.rel){
+      if(sh?sh.t/sh.d<REL_CUT&&!sh.motion?.hits:ball.owner===m.rel.S)return shotFrame(m,m.rel.pos,[[m.rel.S.x,.25,m.rel.S.z],[m.rel.S.x,2.3,m.rel.S.z],[0,rimHeight()+.5,0],[ball.x,ball.y+.3,ball.z]],dt);
+      m.rel=null;m.snap=true;m.t=0;}
+    if(m.lay){const S=m.lay.S;return shotFrame(m,m.lay.pos,[[S.x,(S.jy||0)+.5,S.z],[S.x,(S.jy||0)+1.9,S.z],[0,rimHeight()+.35,0],[ball.x,ball.y+.2,ball.z]],dt);}
+    // Hochformat am Ring: Ring und Ball bleiben zusammen im Bild. Springt der Ball ab, geht die Kamera weich zurück (m.rb).
+    if(m.track){
+      const miss=sh?.motion?.hits>0||ball.free?.flight?.make===false,sep=Math.hypot(ball.x,ball.z),R=rimHeight();
+      m.rb=lerp(m.rb||0,miss?clamp(sep*.3,0,1.4):0,m.snap?1:1-Math.exp(-dt*5));
+      const k=1+m.rb,[x,z]=inHall(m.pos[0]*k,m.pos[2]*k);
+      // Nach dem Treffer nicht bis zum Boden mitgehen, Netz und Ring bleiben groß
+      return shotFrame(m,[x,m.pos[1]+m.rb*.6,z],[[0,R-.6,0],[0,R+.55,0],[.25,R,.25],[-.25,R,-.25],[ball.x,miss?ball.y:Math.max(ball.y,R-.9),ball.z]],dt);}
+    // Querformat: fester Blick zwischen Werfer und Korb, der Ball zieht ihn leicht mit
+    const L=m.look,push=.12*smooth(clamp(m.t/2.4,0,1)),w=.15;
+    const tgt=[lerp(L[0],ball.x,w),Math.min(rimHeight()+.25,lerp(L[1],ball.y,w)),lerp(L[2],ball.z,w)],pos=[m.pos[0]*(1-push),m.pos[1],m.pos[2]*(1-push)];
     if(m.snap){camPos={p:pos.slice(),l:tgt.slice()};m.snap=false;
       cam.clearViewOffset();cam.aspect=W/H;cam.fov=W<H?60:46;cam.updateProjectionMatrix();}
-    const kp=1-Math.exp(-dt*(5+4*m.rb)),kl=1-Math.exp(-dt*(m.track?11+3*m.rb:8));for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
+    const kp=1-Math.exp(-dt*5),kl=1-Math.exp(-dt*8);for(let i=0;i<3;i++){camPos.p[i]=lerp(camPos.p[i],pos[i],kp);camPos.l[i]=lerp(camPos.l[i],tgt[i],kl);}
     cam.position.copy(V(...camPos.p));cam.lookAt(V(...camPos.l));return;}
   let hx=Hd.x,hz=Hd.z;const dl=Math.hypot(hx,hz)||1;let dx=-hx/dl,dz=-hz/dl;
   if(cf){hx=cf.x;hz=cf.z;dx=cf.dx;dz=cf.dz;}else if(dl<3.5){dx=sc.dir.x;dz=sc.dir.z;}
@@ -551,13 +569,14 @@ function jumpShot(ok,finish){
 }
 function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
   S.armsUp=1.3;ball.owner=S;ball.hold=true;act(S,'shoot',1.0);shooter=S;S.layupAttempt=false;
+  if(tallCam())rimCam(S,true); // Hochformat: schon das Ausholen zeigen
   later(.24*SHOT_K,()=>{
     // Bei anderer Bildrate fällt die Freigabe auf eine andere Handpose.
     if(plan){
       plan.release??={x:ball.x,y:ball.y,z:ball.z};
       Object.assign(ball,plan.release);
     }
-    const d=plan?(plan.distance??=Math.hypot(S.x,S.z)):Math.hypot(S.x,S.z);rimCam(S);
+    const d=plan?(plan.distance??=Math.hypot(S.x,S.z)):Math.hypot(S.x,S.z);if(!camMode?.track)rimCam(S);
     if(!cordNet){
       fly({x:0,y:rimHeight(),z:make?0:-.225},.75+d*.04,1.1+d*.13,()=>{
         if(make)score(()=>after?.(true),true);
@@ -570,7 +589,7 @@ function shootFrom(S,make,after,bank=!!cordNet&&make&&rand(0,1)<.32,plan=null){
 // dside > 0 = Ball links.
 function layShot(S,after,plan=null){
   const leap=S.leap;S.leap=null;
-  S.dside=(leap||S).x>0?-1:1;S.armsUp=1;act(S,'layup',.85,{leap:!!leap});shooter=S;S.layupAttempt=true;rimCam(leap||S);
+  S.dside=(leap||S).x>0?-1:1;S.armsUp=1;act(S,'layup',.85,{leap:!!leap});shooter=S;S.layupAttempt=true;rimCam(leap||S);if(camMode?.track)camMode.lay=layCam(S,leap||S);
   // Aus dem Lauf: im Sprung weiter Richtung Korb fliegen und nach der Landung einen Schritt auslaufen
   if(leap)goTo(S,[[LEAP_T,leap.x,leap.z],[LEAP_T+.4,leap.x+leap.ux*.35,leap.z+leap.uz*.35]],true);
   const make=plan?.make??true;
@@ -623,11 +642,38 @@ function pauseHallShot(){
   showKickSwitch();
   $('hallContinue').classList.remove('hidden');
 }
-function rimCam(S){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
+const tallCam=()=>W<=H*1.1;
+// Hochformat: Das Bild ist schmal, Werfer und Korb passen von der Seite nicht zusammen hinein. Deshalb zwei Einstellungen:
+// schräg hinter dem Werfer (Abwurf und Bogen, Korb dahinter), ab REL_CUT der Flugzeit am Ring. Korbleger: eine Einstellung (layCam).
+const REL_CUT=.74;
+// Wie stark Spieler (außer S) die Sicht von c auf die Ziele verdecken (Weltkoordinaten x/z).
+// late = Landepunkt des Werfers: Die anderen zählen dort, wo sie dann etwa stehen. Wer nah dran ist, läuft ihm nach.
+function camBlock(c,targets,S,late){let n=0;
+  const then=q=>{const e=q.path?.length?pathEnd(q):q,near=Math.hypot(q.x-S.x,q.z-S.z)<2.2&&Math.hypot(e.x-q.x,e.z-q.z)<.4;return near?{x:q.x+(late.x-S.x)*1.2,z:q.z+(late.z-S.z)*.9}:e;};
+  for(const[tx,tz]of targets){const dx=tx-c[0],dz=tz-c[1],l=Math.hypot(dx,dz)||1;
+    for(const q of players)if(q!==S){const e=late?then(q):q,x=e.x-c[0],z=e.z-c[1],a=(x*dx+z*dz)/l;if(a>-.4&&a<l-.2)n+=Math.max(0,.8-Math.abs(x*dz-z*dx)/l)*(a<1.5?2:1);}}
+  return n;}
+const inHall=(x,z)=>[clamp(x,-9.4,9.4),clamp(z,-27.6,4.8)];
+function relCam(S){const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;let best=null;
+  for(const[side,back]of[[.95,3.4],[-.95,3.4],[1.4,3.1],[-1.4,3.1]]){
+    const c=inHall(S.x+ux*back-uz*side,S.z+uz*back+ux*side),n=camBlock(c,[[S.x,S.z]],S);
+    if(!best||n<best.n-.05)best={n,c};}
+  return{S,pos:[best.c[0],1.75,best.c[1]],x:S.x,z:S.z};}
+function layCam(S,to){const dx=to.x-S.x,dz=to.z-S.z,a0=Math.hypot(dx,dz)>.3?Math.atan2(dx,dz):Math.atan2(-to.x,-to.z),mx=(S.x+to.x)/4,mz=(S.z+to.z)/4;let best=null;
+  for(const D of[5.3,4.2])for(const o of[90,-90,70,-70,50,-50,115,-115,135,-135,155,-155]){const a=a0+o*Math.PI/180,x=mx+Math.sin(a)*D,z=mz+Math.cos(a)*D;
+    if(z>-1.2)continue; // hinter oder neben dem Brett ist der Ring verdeckt
+    const n=camBlock([x,z],[[S.x,S.z],[to.x,to.z],[0,0]],S)+1.5*camBlock([x,z],[[to.x,to.z],[0,0]],S,to)+Math.abs(Math.abs(o)-90)*.004+(x*to.x<0?.15:0)+(D<5?.12:0);
+    if(!best||n<best.n)best={n,c:inHall(x,z)};}
+  const c=best?best.c:inHall((Math.sign(to.x)||1)*3.2,-3.4);
+  // Steht trotzdem jemand im Weg, etwas höher: über ihn hinweg sehen
+  return{S,pos:[c[0],1.7+.9*clamp(best?best.n:0,0,1),c[1]]};}
+function rimCam(S,release=false){if(stillCam||G.phase!=='outcome')return;const d=Math.hypot(S.x,S.z)||1,ux=S.x/d,uz=S.z/d;
   let px=uz,pz=-ux;if(pz>0||(Math.abs(pz)<.05&&px*(S.x||1)>0)){px=-px;pz=-pz;}
-  if(W>H*1.1){const qx=px-ux,qz=pz-uz,qn=Math.hypot(qx,qz)||1,Rw=6.3; // Querformat: seitlich an der Grundlinie, Werfer und Korb im Bild
+  if(!tallCam()){const qx=px-ux,qz=pz-uz,qn=Math.hypot(qx,qz)||1,Rw=6.3; // Querformat: seitlich an der Grundlinie, Werfer und Korb im Bild
     camMode={pos:[qx/qn*Rw,2.9,Math.min(-.6,qz/qn*Rw)],look:[S.x*.38,rimHeight()-1.05,S.z*.38],t:0,snap:true};}
-  else{const Rr=Math.max(d<2.5?3.6:2.8,Math.min(5,1.5+d*.5));camMode={pos:[px*Rr+ux*.9,2.3,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.55,rimHeight()-.25,uz*.55],t:0,snap:true,track:true};}document.body.classList.add('cinema');}
+  // Am Ring etwas über der Ringhöhe: So liegt hinter Ball und Netz das Feld und nicht die leere Hallendecke
+  else{const Rr=3.1;camMode={pos:[px*Rr+ux*.9,rimHeight()+.75,Math.min(-.6,pz*Rr+uz*.9)],look:[ux*.25,rimHeight()-.2,uz*.25],t:0,snap:true,track:true,rel:release?relCam(S):null};}
+  document.body.classList.add('cinema');}
 function endCam(){camMode=null;document.body.classList.remove('cinema');}
 const CATCH_SHOOT=.3; // Fang bis Wurfbeginn in Sekunden
 function passOk(Wp,finish){
