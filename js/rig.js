@@ -164,14 +164,16 @@ function makeRig(team,num,look){
 // GLB.s = Maßstab der Figur (Knoten „Rig“ im GLB, aus tools/blender_retarget.py MODEL_SCALE). Schrittlänge und Fußkontakte
 // der Clips wurden an der alten, unskalierten Figur gemessen und werden damit umgerechnet.
 const GLB={ok:false,s:1,want:!/[?&]rig=alt\b/.test(location.search)};
-window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
+window.initGLB=function(GLTFLoader,skClone,unpack=null,url=unpack&&PLAYER_PACK||PLAYER_GLB,first=true){
   if(!GLB.want||GLB.ok){bootDone('player');bootDone('hoop');return;}
   const loader=new GLTFLoader();
-  if(url===PLAYER_GLB)loadHoopKit(loader).finally(()=>bootDone('hoop'));
+  if(first)loadHoopKit(loader).finally(()=>bootDone('hoop'));
+  if(url===PLAYER_PACK)loader.setMeshoptDecoder(unpack);
+  const retry=u=>window.initGLB(GLTFLoader,skClone,null,u,false);
   loader.load(url,g=>{
     // Alter Offline-Cache (Service Worker vor v32) liefert noch die alte Figur: einmal am Cache vorbei neu laden
     if(!g.scene.getObjectByName('Near_jersey')){
-      if(url===PLAYER_GLB)window.initGLB(GLTFLoader,skClone,PLAYER_GLB+'?neu='+Date.now());
+      if(url===PLAYER_GLB)retry(PLAYER_GLB+'?neu='+Date.now());
       else{console.warn('player.glb veraltet, alte Figuren');bootDone('player');}
       return;}
     if(NEU_BIG!==1)g.scene.getObjectByName('Rig').scale.multiplyScalar(NEU_BIG);
@@ -181,7 +183,8 @@ window.initGLB=function(GLTFLoader,skClone,url=PLAYER_GLB){
     // Dribbeln im Gehen: nur der Oberkörper aus dem Dribbel-Clip, die Beine laufen mit (sonst schleifen die Füße)
     ['pass','passO','catch','dribble','dribbleM'].forEach(n=>{const c=GLB.clips[n];if(c)GLB.clips[n+'U']=new T3.AnimationClip(n+'U',c.duration,c.tracks.filter(t=>UPPER.test(t.name)));});
     if(G.phase==='menu')demo();if(CARD.on)cardRig();bootDone('player');
-  },e=>bootPart('player',e.loaded),e=>{console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
+  },e=>bootPart('player',e.loaded),e=>{if(url===PLAYER_PACK){console.warn('Gepackte Figur nicht lesbar, lade das Original',e);retry(PLAYER_GLB);return;}
+    console.warn('player.glb nicht geladen, alte Figuren',e);bootDone('player');});};
 const LOCO=[['idle',0],['walk',1.4],['jog',3.2],['sprint',5.8]],STRIDE={walk:1.4,jog:2.9,sprint:4.1,jogBack:1.75,runBack:1.85,sadWalk:1.1,backD:.8};
 // Neuer Look: Beine 6,6 % länger (tools/proportions.py), also auch die Schritte; sprint und slide aus tools/mocap_neu.py
 if(NEU){for(const k in STRIDE)STRIDE[k]*=1.066;STRIDE.sprint=3.21;}

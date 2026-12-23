@@ -4,7 +4,7 @@
 
 // Teile mit Gewicht (ungefähr Größe in kB). bootPart meldet den Fortschritt, bootDone das Ende, auch nach einem Fehler:
 // Fehlt etwas, geht es mit dem Ersatz weiter. BOOT_MAX (ms ab Ende der Skripte): Danach kommt das Menü auf jeden Fall, der Rest lädt im Hintergrund.
-const BOOT_KB={player:NEU?3300:1680,hoop:300,hall:1060,fx:200},BOOT_MAX=15000;
+const BOOT_KB={player:NEU?1450:1680,hoop:300,hall:1060,fx:200},BOOT_MAX=15000;
 const BOOT={open:false,part:{},parts:['player','hoop','fx'],shown:0,warm:0,calm:0,last:0,start:0};
 function bootBar(text){
   let sum=0,got=0;for(const k of BOOT.parts){sum+=BOOT_KB[k];got+=BOOT_KB[k]*(BOOT.part[k]||0);}

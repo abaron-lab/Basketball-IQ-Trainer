@@ -260,7 +260,7 @@ function stand(axis,from,to,startD,sign){ // axis 'z': Reihe läuft entlang x, h
     const m=new T3.Mesh(geo,seatMat);m.position.copy(pos);m.receiveShadow=true;arenaDecor.add(m);
     for(let s=from+.3;s<to-.3;s+=.62){if(Math.random()<.18)continue;const j=(Math.random()-.5)*.15;
       const x=axis==='z'?s+j:sign*(d+.45), z=axis==='z'?zz:s+j;
-      fans.push({x,y:h,z,row:i,section:Math.floor((s-from)/6)});}}
+      fans.push({x,y:h,z,row:i,stand:axis+sign+Math.floor((s-from)/12.1),section:Math.floor((s-from)/6)});}}
 }
 stand('z',-17,17,5.2,1);stand('z',-17,17,5.2,-1);
 stand('x',-31,4.8,10.4,-1);stand('x',-31,4.8,10.4,1);
@@ -276,15 +276,18 @@ function mergeGeo(list){let pos=[],nor=[],idx=[],off=0;
   list.forEach(([g,m])=>{const q=g.clone().applyMatrix4(m),p=q.attributes.position.array,n=q.attributes.normal.array;pos.push(...p);nor.push(...n);
     (q.index?Array.from(q.index.array):[...Array(p.length/3).keys()]).forEach(i=>idx.push(i+off));off+=p.length/3;});
   const o=new T3.BufferGeometry();o.setAttribute('position',new T3.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T3.Float32BufferAttribute(nor,3));o.setIndex(idx);return o;}
-const armGeo=(()=>{const c=new T3.CapsuleGeometry(.045,.3,3,6),M4=()=>new T3.Matrix4();
+const armGeo=(()=>{const c=new T3.CylinderGeometry(.03,.05,.39,3,1,true),M4=()=>new T3.Matrix4();
   return mergeGeo([-1,1].map(s=>[c,M4().makeTranslation(s*.13,0,0).multiply(M4().makeRotationZ(-s*.38)).multiply(M4().makeTranslation(0,.2,0))]));})();
 const fanMat=new T3.MeshStandardMaterial({roughness:.8});
 const fanHeadMat=new T3.MeshStandardMaterial({roughness:.7});
-const fanBodyGeo=new T3.CapsuleGeometry(.17,.28,3,8),fanHeadGeo=new T3.SphereGeometry(.11,8,6);
+// Bei rund 2.000 Zuschauern zählt jedes Dreieck: zusammen unter 100 je Figur
+const fanBodyGeo=new T3.LatheGeometry([[0,-.31],[.15,-.24],[.175,.10],[.08,.27],[0,.31]].map(([x,y])=>new T3.Vector2(x,y)),6),fanHeadGeo=new T3.SphereGeometry(.11,6,4);
 function makeCrowd(people,parent,random=Math.random){
-  const body=new T3.InstancedMesh(fanBodyGeo,fanMat,people.length);
-  const arms=new T3.InstancedMesh(armGeo,fanMat,people.length);
-  const head=new T3.InstancedMesh(fanHeadGeo,fanHeadMat,people.length);
+  // three.js r149 kennt die Ausdehnung von Instanzen nicht und zeichnet sie immer. Mit einer Hülle um alle Plätze lässt sich
+  // das Aussortieren einschalten: Gezeichnet wird nur, was im Bild ist.
+  const hull=new T3.Sphere().setFromPoints(people.map(f=>V(f.x,f.y+.7,f.z)));hull.radius+=1.2;
+  const mesh=(geo,mat)=>{const g=geo.clone();g.boundingSphere=hull;const m=new T3.InstancedMesh(g,mat,people.length);m.frustumCulled=true;return m;};
+  const body=mesh(fanBodyGeo,fanMat),arms=mesh(armGeo,fanMat),head=mesh(fanHeadGeo,fanHeadMat);
   const col=new T3.Color();
   people.forEach((f,i)=>{
     f.ph=random()*6;f.sp=1+random()*2;f.fan=random();f.ang=Math.atan2(f.x,f.z+8);
@@ -366,7 +369,8 @@ function makeBenches(){
   return update;
 }
 const updateBenches=makeBenches();
-const arenaCrowd=makeCrowd(fans,scene);
+// Tribünen in Abschnitten von etwa 12 m: Was hinter der Kamera liegt, wird nicht gezeichnet
+const arenaCrowds=[...new Set(fans.map(f=>f.stand))].map(k=>makeCrowd(fans.filter(f=>f.stand===k),scene));
 // Schilder im Publikum
 const signs=[];
 {const TX=[['SUPER!','#ffc83d','#1a1300'],['LOS!','#2f6fe4','#fff'],['IQ!','#ffffff','#1f5fe0'],['TOP!','#ff7a2f','#fff'],['DEFENSE','#e2453b','#fff'],['GO TEAM','#2ecc71','#fff'],['★★★','#1b2a55','#ffc83d']];
@@ -398,8 +402,10 @@ function updFans(t,ex){
   updateBenches(t);
   if(hallEvent&&hallEvent.winner!==HTEAM)ex*=.53;
   const wv=t-G.wave,w=wv>=0&&wv<3.4?-3.3+wv*2.2:Infinity;
-  if(!clubHallVisible||arenaCrowd.body.visible)updateCrowd(arenaCrowd,t,ex,w);
-  arenaCrowd.body.visible=arenaCrowd.arms.visible=arenaCrowd.head.visible=!clubHallVisible;
+  for(const c of arenaCrowds){
+    if(!clubHallVisible||c.body.visible)updateCrowd(c,t,ex,w);
+    c.body.visible=c.arms.visible=c.head.visible=!clubHallVisible;
+  }
   if(clubHallVisible&&clubCrowd)updateCrowd(clubCrowd,t,ex,w);
   signs.forEach(s=>{const up=ex>.25?.35:0;s.m.position.y=s.f.y+1.0+(s.f.b||0)+up+Math.sin(t*(2+ex*6)+s.ph)*(.03+ex*.08);s.m.rotation.z=Math.sin(t*1.7+s.ph)*(.05+ex*.2);});
 }

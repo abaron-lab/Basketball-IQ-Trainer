@@ -33,7 +33,7 @@ CROWD = """() => {
         people.filter((fan,index)=>fan.section<=2 && Math.sign(fan.x)===side && fan.row===row &&
             (clubHall.visible&&visible(body,index))===clubHallVisible).length===5)) &&
         people.some(fan=>fan.section>2) &&
-        [0,Math.floor(fans.length/2),fans.length-1].every(i=>visible(arenaCrowd.body,i)===!clubHallVisible);
+        arenaCrowds.length>=4 && arenaCrowds.reduce((n,c)=>n+c.people.length,0)===fans.length && arenaCrowds.every(c=>[0,c.people.length-1].every(i=>visible(c.body,i)===!clubHallVisible));
 }"""
 
 # Die Vereinshalle ist rundum geschlossen: Seitenwände statt Arena-Tribünen.

@@ -773,14 +773,17 @@
 <script src="js/teams.js"></script>
 <script src="js/coaching.js"></script>
 <script src="js/main.js"></script>
+<script src="js/measure.js"></script>
 <!-- three.js-Erweiterungen als ES-Module (gleiche Version 0.149.0); "three" zeigt per Importmap auf die globale THREE-Variable.
      Schlägt das Laden fehl (offline, file://), bleiben die alten Figuren. -->
 <script type="module">
 const root='https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/';
 const gltf=import(root+'loaders/GLTFLoader.js');
 initClubHall(gltf);
-Promise.all([gltf,import(root+'utils/SkeletonUtils.js')])
-  .then(([{GLTFLoader},{clone}])=>window.initGLB?.(GLTFLoader,clone))
+// Entpacker für die Spielfigur (WebAssembly). Fehlt er oder ist WebAssembly gesperrt, lädt js/rig.js die ungepackte Datei.
+const unpack=import(root+'libs/meshopt_decoder.module.js').then(async({MeshoptDecoder:d})=>d.supported?(await d.ready,d):null).catch(()=>null);
+Promise.all([gltf,import(root+'utils/SkeletonUtils.js'),unpack])
+  .then(([{GLTFLoader},{clone},decoder])=>window.initGLB?.(GLTFLoader,clone,decoder))
   .catch(e=>{console.warn('GLB-Module nicht geladen',e);window.bootDone?.('player');window.bootDone?.('hoop');});
 </script>
 <!-- Bildeffekte (Bloom, Tiefenunschärfe in der Wurfkamera); eigenes Modul, damit die Figuren auch ohne laden -->

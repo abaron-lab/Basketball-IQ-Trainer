@@ -5,6 +5,8 @@
 // Die früheren Darstellungen gibt es nur noch zum Vergleich: ?look=stil, ?look=comic, ?look=klassisch
 const NEU=!/[?&]look=(stil|comic|klassisch)\b/i.test(location.search);
 const PLAYER_GLB=NEU?'player_neu.glb':'player.glb';
+// Gepackte Fassung (tools/pack_player.mjs) für die Übertragung; ohne Entpacker oder bei einem Fehler lädt js/rig.js das Original
+const PLAYER_PACK=NEU?'player_neu.pack.glb':'';
 // Der Sprungwurf aus der Aufnahme braucht etwas mehr Zeit zum Hochgehen als der alte Clip (Faktor auf die Spielzeit)
 const SHOT_K=NEU?1.3:1;
 // Auf dem Handy eine Spur größere Figuren: Die Breite des Halbfelds bestimmt dort den Maßstab.
