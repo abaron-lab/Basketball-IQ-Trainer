@@ -185,7 +185,7 @@ function playerMaterial(key,base,shade,uniforms={},map=null){
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,uniforms);
     sh.vertexShader='varying vec2 kitUV;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkitUV=uv;');
-    sh.fragmentShader='varying vec2 kitUV; uniform vec3 numberInk, accent, kitBinding, sideInk, sole; uniform vec2 cell; uniform float mood; uniform sampler2D digits;\n'+sh.fragmentShader
+    sh.fragmentShader='varying vec2 kitUV; uniform vec3 numberInk, accent, kitBinding, sideInk, sole; uniform vec2 cell, gaze; uniform vec3 headC; uniform float mood, lid; uniform sampler2D digits;\n'+sh.fragmentShader
       .replace('#include <map_fragment>','').replace('#include <color_fragment>',shade+'\ndiffuseColor.rgb*=vColor.g;');
   };
   playerMats.set(key,m);return m;
@@ -249,7 +249,10 @@ function makeGLBRig(team,num,look){
     hair:playerMaterial('hair'+L.hairC+'_'+num%TIES.length,HAIRC[L.hairC],
       'diffuseColor.rgb=mix(diffuseColor.rgb,accent,smoothstep(.45,.55,kitUV.x));',{accent:{value:new T3.Color(TIES[num%TIES.length])}})
   };
-  let skeleton,expression;
+  // Neuer Look: Blick, Lidschlag und Kopfmitte je Figur (setzt faceLife). Die Karte hat eine eigene Figur mit gleicher Nummer.
+  const eyes={gaze:{value:new T3.Vector2()},lid:{value:0},headC:{value:new T3.Vector3()}},own=NEU?team+num+(L.card?'k':''):'';
+  if(NEU)materials.skin.userData.neu='haut';
+  let skeleton,expression,faceMesh;
   body.traverse(o=>{
     if(o.isBone){B[o.name.replace('DEF-','')]=o;return;}
     if(!o.isSkinnedMesh)return;
@@ -261,15 +264,18 @@ function makeGLBRig(team,num,look){
       // und die Höhe der Brauen ändern sich. Varianten zwischen Figuren teilen.
       const atlas=o.material.map;
       expression=mood=>{
-        const material=playerMaterial('face'+L.skin+':'+cell.x+cell.y+':'+mood,SKINC[L.skin],`
+        const material=playerMaterial('face'+L.skin+':'+cell.x+cell.y+':'+(NEU?own:mood),SKINC[L.skin],`
           ${NEU?`if(vColor.b<.25){ // Auge: Weiß, Iris, Pupille
-            float r=length((kitUV-.5)*2.);
-            vec2 q=(kitUV-.5)*2.;
+            vec2 eye=(kitUV-.5)*2.,q=eye-gaze;float r=length(q);
             vec3 iris=mix(vec3(.045,.020,.011),vec3(.145,.066,.030),smoothstep(-.25,.45,q.y));
             diffuseColor.rgb=mix(vec3(.66,.60,.54),iris,smoothstep(.63,.57,r));
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.006,.004),smoothstep(.07,.03,abs(r-.58))*.8);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),smoothstep(.29,.24,r));
-            totalEmissiveRadiance+=vec3(.85)*smoothstep(.13,.08,length(q-vec2(-.22,-.24)));
+            float shut=lid<.01?-2.:mix(-.46,.30,lid)-.22*eye.x*eye.x*lid; // Unterkante des Oberlids
+            totalEmissiveRadiance+=vec3(.85)*smoothstep(.11,.07,length(eye-gaze*.4-vec2(-.20,-.13)))*step(shut,eye.y);
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*.86,smoothstep(.05,-.02,eye.y-shut));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.010,.008),smoothstep(.10,.05,abs(eye.y-shut))*step(.01,lid));
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*.86,smoothstep(.02,.10,eye.y-shut)*smoothstep(.75,.95,lid));
           }else if(vColor.b<.75){diffuseColor.rgb=vec3(.018,.010,.008);}else{
             vec4 ink=texture2D(map,(clamp(kitUV,.002,.998)+cell)*.5);ink.a*=step(.0001,kitUV.x);
             diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*mix(vec3(1.),diffuseColor.rgb*1.6,.5),ink.a);
@@ -283,7 +289,8 @@ function makeGLBRig(team,num,look){
           if(kitUV.y>.33&&kitUV.y<.456)uvFace.y+=mood*.011;
           vec4 ink=texture2D(map,(uvFace+cell)*.5);
           diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb,ink.a);`}`,
-          {cell:{value:cell},mood:{value:mood}},atlas);
+          {cell:{value:cell},mood:{value:mood},...eyes},atlas);
+        if(NEU){material.userData.neu='gesicht';Object.assign(eyes,material.userData.eyes??={...eyes});faceMesh=o;}
         o.material=NEU?neuMat(material,'figur'):COMIC?toonMat(material):material;
         if(NEU&&o.morphTargetDictionary.smile!==undefined)o.morphTargetInfluences[o.morphTargetDictionary.smile]=.3+mood*.6;
       };
@@ -313,9 +320,16 @@ function makeGLBRig(team,num,look){
   for(const k in GLB.clips){const a=mx.clipAction(GLB.clips[k]);a.play();a.timeScale=0;a.setEffectiveWeight(0);A[k]=a;}
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown};
+  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh};
+  if(NEU)r.fingers=[-1,1].map(s=>Object.keys(B).filter(n=>/^(f_|thumb)/.test(n)&&n.endsWith(s>0?'L':'R')).map(n=>({b:B[n],q:B[n].quaternion.clone(),n})));
+  // Bezug für calmWrists: Hand zu Unterarm in der Bindepose, Drehachse ist der Unterarm selbst
+  if(NEU)for(const a of r.arms){const i=skeleton.bones.indexOf(a.lo),j=skeleton.bones.indexOf(a.hand);
+    a.rest=new T3.Quaternion().setFromRotationMatrix(new T3.Matrix4().multiplyMatrices(skeleton.boneInverses[i],skeleton.boneInverses[j].clone().invert())).invert();
+    a.axis=a.hand.position.clone().normalize();}
   // Bezug für calmNeck aus der Grundstellung (die Ruhepose des Mannequins steht anders als alle Clips)
   const nc=A.ready||A.idle;if(nc&&B.head&&B.spine003){nc.setEffectiveWeight(1);nc.time=0;mx.update(0);root.updateMatrixWorld(true);r.nref=neckRef(r).o;nc.setEffectiveWeight(0);}
+  // Angelegter Daumen aus dem Jubelclip: Im Clip flex steht der Daumen ab
+  if(NEU&&A.cheer){A.cheer.setEffectiveWeight(1);A.cheer.time=.5;mx.update(0);for(const h of r.fingers)for(const f of h)if(f.n.startsWith('thumb'))f.fist=f.b.quaternion.clone();A.cheer.setEffectiveWeight(0);}
   root.rotation.order='YXZ';
   const build=(num*7+L.skin*3)%5-2;
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
@@ -504,6 +518,58 @@ function leapLegs(p,r,A,lx,lz,fx,fz,sb,jy){
     // Fußspitze: am Knie locker, am Sprungbein gestreckt
     _fQ.premultiply(_fQ2.setFromAxisAngle(_fT.set(lx,0,-lz),drive?.25:.75));
     const q=L.lo.getWorldQuaternion(_fQ2).invert().multiply(_fQ);L.hand.quaternion.slerp(q,w);L.hand.updateMatrixWorld(true);}
+}
+// Neuer Look: Die Clips ballen die Hände zur Faust, sobald der Ball weg ist. Finger zur offenen Ruhehaltung hin mischen:
+// beim Dribbeln und Fangen weit offen, in der Abwehr offen, sonst locker. Jubel, Wurf und gehaltener Ball behalten den Clip.
+function openHands(p,r,c,A,sb,guarding,k){
+  const has=ball.owner===p,free=!A||A.k==='pass',coming=ball.pass?.receiver===p||ball.fl?.pass?.receiver===p||A?.k==='catch'&&!has;
+  for(let i=0;i<2;i++){const dribbling=has&&!ball.hold&&(i?1:-1)===sb;
+    const want=coming?.85:!free||has&&ball.hold?0:dribbling?.8:guarding?.7:.5,w=c['fo'+i]=lerp(c['fo'+i]||0,want,k);
+    if(w>.01)for(const f of r.fingers[i])f.b.quaternion.slerp(f.q,w);}
+}
+// Handgelenke: Das Skelett hat keine Drehknochen im Unterarm. Dreht ein Clip die Hand stark (flex: 155°), sitzt die ganze
+// Drehung im Handgelenk, und die Haut wringt sich dort zusammen. Deshalb übernimmt der Unterarm die Hälfte der Drehung um
+// seine eigene Achse; Lage und Richtung der Hand bleiben dabei gleich (Ballkontakt). Freie Hände (free = 1: Jubel, Laufen,
+// Abwehr) werden zusätzlich auf natürliche Winkel begrenzt.
+const WRIST={bend:.16,twist:1.2};
+function calmWrists(r,free){
+  for(const a of r.arms){if(!a.rest)continue;
+    const d=_q1.copy(a.hand.quaternion).multiply(a.rest),x=a.axis,dot=d.x*x.x+d.y*x.y+d.z*x.z;
+    let t=2*Math.atan2(dot,d.w);t=Math.atan2(Math.sin(t),Math.cos(t));
+    const sw=_q2.setFromAxisAngle(x,-t).multiply(d);if(sw.w<0)sw.set(-sw.x,-sw.y,-sw.z,-sw.w);
+    const bend=2*Math.acos(Math.min(1,sw.w)),soft=(v,m)=>v>m?m+(v-m)*.2:v;
+    if(free>0&&bend>WRIST.bend)sw.slerp(_q3.identity(),free*(1-soft(bend,WRIST.bend)/bend));
+    const tt=lerp(t,Math.sign(t)*soft(Math.abs(t),WRIST.twist),free);
+    // Anteil des Unterarms; gegen 180° läuft er auf null aus, damit er beim Vorzeichenwechsel nicht umspringt
+    const u=tt*.5*clamp((Math.PI-Math.abs(tt))/1,0,1);
+    a.lo.quaternion.multiply(_q3.setFromAxisAngle(x,u));
+    a.hand.quaternion.setFromAxisAngle(x,tt-u).multiply(sw).multiply(_q3.copy(a.rest).invert());
+  }
+}
+// Spielerkarte: offene Hände am Ball, Blick zum Betrachter, Lidschlag, leichtes Lächeln
+function cardFace(r,cam){const e=r.eyes;for(const h of r.fingers)for(const f of h)f.b.quaternion.copy(f.q);
+  r.root.updateMatrixWorld(true);r.headA.localToWorld(e.headC.value.set(0,.09,.01));
+  const v=r.headA.worldToLocal(_v1.copy(cam.position));v.y-=.09;const d=v.length()||1;e.gaze.value.set(clamp(v.x/d,-.3,.3),clamp(-v.y/d,-.16,.2));
+  const b=clock%3.7;e.lid.value=b<BLINK?Math.min(1,Math.sin(Math.PI*b/BLINK)*1.25):0;
+  const m=r.faceMesh,s=m?.morphTargetDictionary?.smile;if(s!==undefined)m.morphTargetInfluences[s]=.9;}
+// Neuer Look: Blick zum Ball (Ballführer: zum Korb), Lidschlag, Mundwinkel nach Stimmung. Je Figur anders getaktet.
+const BLINK=.17;
+function faceLife(p,r,c,A,dt){const e=r.eyes;
+  r.headA.updateWorldMatrix(true,false);r.headA.localToWorld(e.headC.value.set(0,.09,.01));
+  if(c.far){e.lid.value=0;return;} // sonst bleiben die Augen zu, wenn die Figur mitten im Blinzeln in die Ferne rückt
+  const own=ball.owner===p,v=own?_v1.set(0,rimHeight(),0):_v1.set(ball.x,ball.y,-ball.z);
+  r.headA.worldToLocal(v);v.y-=.09;const d=v.length()||1,q=1-Math.exp(-dt*14);
+  // Der Kopf dreht mit; die Augen übernehmen nur den Rest und bleiben in einem natürlichen Bereich
+  const back=v.z<0,gx=back?Math.sign(v.x)*.3:clamp(v.x/d,-.3,.3),gy=clamp(-v.y/d,-.16,.2);
+  e.gaze.value.x=lerp(e.gaze.value.x,gx,q);e.gaze.value.y=lerp(e.gaze.value.y,gy,q);
+  const n=c.it/3.4+c.off*7+p.num*.37,b=(n%1)*3.4,skip=((n|0)*7+p.num)%5===0;
+  // Beim Abbremsen in den Entscheidungsmoment nicht blinzeln: Das Standbild zeigt sonst geschlossene Augen
+  const still=G.phase==='approach'&&(G.stopElapsed!=null||G.sc&&G.t>G.sc.T-TAPE_STOP/2-BLINK);
+  const blink=!still&&!skip&&b<BLINK?Math.sin(Math.PI*b/BLINK):0,focus=A?.k==='shoot'||A?.k==='layup'?.2:c.sad*.3;
+  e.lid.value=Math.max(focus,Math.min(1,blink*1.25));
+  const m=r.faceMesh,s=m?.morphTargetDictionary?.smile;
+  if(s!==undefined){const cheer=A?.k==='cheer'&&A.t>=(A.dl||0),want=cheer?2.2:c.sad>.2?0:A&&/shoot|layup|block/.test(A.k)?.08:.3;
+    m.morphTargetInfluences[s]=lerp(m.morphTargetInfluences[s],want,1-Math.exp(-dt*7));}
 }
 function poseGLB(p,dt){
   const r=p.rig,c=r.cur,k=1-Math.exp(-dt*12),def=p.team==='def';
@@ -798,11 +864,17 @@ function poseGLB(p,dt){
   if(NEU&&cl==='shot')shotSnap(r,A.t,a);
   if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
   if(NEU&&cl==='shot')shotElbow(r,A.t,a);
+  if(NEU&&!c.far)openHands(p,r,c,A,sb,def&&!c.runs&&!watch,k);
+  // Mit Ball und beim Abspielen, Werfen, Fangen, Blocken bestimmt der Ball die Hand, sonst ist sie frei
+  if(NEU){const loose=ball.owner!==p&&ball.pass?.receiver!==p&&ball.fl?.receiver!==p&&!(A&&/shoot|layup|pass|catch|block/.test(A.k));
+    c.loose=lerp(c.loose??(loose?1:0),loose?1:0,k);calmWrists(r,c.loose);
+    if(c.w_flex>.01)for(const h of r.fingers)for(const f of h)if(f.fist)f.b.quaternion.slerp(f.fist,c.w_flex);}
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
   const sad=A&&A.k==='sad'?1:0;c.sad=lerp(c.sad||0,sad,k);
   if(c.sad>.01){const ax=new T3.Vector3(lx,0,-lz);rotWorld(r.B.spine003,_q1.setFromAxisAngle(ax,.24*c.sad).clone());rotWorld(r.B.head,_q1.setFromAxisAngle(ax,.38*c.sad).clone());}
+  if(NEU)faceLife(p,r,c,A,dt);
 }
 // Markierung des eigenen Spielers: kontrastreicher Navy-Außenring + leuchtend goldener Kern + Rollen-Akzent
 // (Blau im Angriff, Korallrot in der Abwehr), mit deutlichem Lock-on-Puls am Anlaufstart und im Entscheidungsmoment.

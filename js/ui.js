@@ -227,7 +227,7 @@ function cardInit(){if(CARD.r)return true;if(CARD.fail)return false;
     const k=new T3.DirectionalLight(0xfff2dd,1.5);k.position.set(1.6,3,3.2);sc.add(k);const rl=new T3.DirectionalLight(0x9cc0ff,1.3);rl.position.set(-2.2,2.2,-2.6);sc.add(rl);if(NEU){k.color.setHex(0xffffff);k.intensity=1;k.position.set(-2.4,2.6,2.2);rl.visible=false;}
     const cm=new T3.PerspectiveCamera(24,1,.1,30),b=new T3.Mesh(ballMesh.geometry,ballMesh.material);
     Object.assign(CARD,{r,scene:sc,cam:cm,ball:b});return true;}catch(e){CARD.fail=true;return false;}}
-function cardRig(){if(!cardInit())return;if(CARD.rig){CARD.scene.remove(CARD.rig.root);CARD.rig.skeleton?.dispose();}const rg=(GLB.ok?makeGLBRig:makeRig)('home',PROFILE.num,myLook());CARD.rig=rg;CARD.scene.add(rg.root);
+function cardRig(){if(!cardInit())return;if(CARD.rig){CARD.scene.remove(CARD.rig.root);CARD.rig.skeleton?.dispose();}const rg=(GLB.ok?makeGLBRig:makeRig)('home',PROFILE.num,{...myLook(),card:true});CARD.rig=rg;CARD.scene.add(rg.root);
   // ball.glb ist eine Einheitskugel und wird über scale auf BALL_RADIUS gebracht; Geometrie, Material und Größe jedes Mal übernehmen
   CARD.ball.geometry=ballMesh.geometry;CARD.ball.material=ballMesh.material;CARD.ball.scale.copy(ballMesh.scale);
   CARD.ball.position.set(0,rg.glb?1.03*NEU_BIG:1.19,rg.glb?.30*NEU_BIG:.34);rg.root.add(CARD.ball);if(rg.glb){rg.A.idle.setEffectiveWeight(1);return;}
@@ -239,7 +239,7 @@ function cardSize(){const h=CARD.host;if(!h||!CARD.r)return;const w=Math.max(60,
   const c=CARD.cam,t=Math.tan(c.fov*Math.PI/360);c.aspect=w/hh;const glb=CARD.rig?.glb,B=glb?NEU_BIG:1,d=Math.max((glb?(NEU?.97:.91)*B:1.12)/t,(glb?.53*B:.62)/(t*c.aspect)),y=glb?(NEU?.87:.82)*B:1.0;c.position.set(0,y+.02,d);c.lookAt(0,y,0);c.updateProjectionMatrix();}
 function cardFrame(){if(!CARD.on||!CARD.r||!CARD.rig)return;const rg=CARD.rig,ry=Math.sin(clock*.8)*.6;rg.root.rotation.y=ry;
   if(rg.glb){rg.A.idle.time=clock%rg.A.idle.getClip().duration;rg.mx.update(0);rg.root.updateMatrixWorld(true);const b=CARD.ball.getWorldPosition(new T3.Vector3());
-    for(const ar of rg.arms){const lat=new T3.Vector3(Math.cos(ry),0,-Math.sin(ry)).multiplyScalar(ar.s);ik2(ar,b.clone().addScaledVector(lat,.16),b.clone().addScaledVector(lat,.7).add(new T3.Vector3(0,-.6,0)),1);}}
+    for(const ar of rg.arms){const lat=new T3.Vector3(Math.cos(ry),0,-Math.sin(ry)).multiplyScalar(ar.s);ik2(ar,b.clone().addScaledVector(lat,NEU?.19:.16),b.clone().addScaledVector(lat,.7).add(new T3.Vector3(0,-.6,0)),1);}if(NEU)cardFace(rg,CARD.cam);}
   else rg.torso.rotation.x=.03+Math.sin(clock*2.2)*.015;
   CARD.r.render(CARD.scene,CARD.cam);}
 function renderCard(){const P=PROFILE,R=ratings(),L=lvlOf(P.xp),tier=TIERS[L.i];
