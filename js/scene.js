@@ -175,6 +175,9 @@ let clubHall=null,clubCrowd=null,clubHallVisible=false,clubHallPending=null;
 let venue=NEU&&store.get('pgt_venue')!=='arena'||HALL_MODE==='neu'||store.get('pgt_venue')==='club'?'club':'arena';
 let resolveClubLoader;
 const clubLoader=new Promise(resolve=>{resolveClubLoader=resolve;});
+// Sitzplätze der Vereinshalle für js/fans.js; hallReady löst auf, sobald die Halle da oder gescheitert ist
+let clubSeats=[],resolveHallReady;
+const hallReady=new Promise(resolve=>{resolveHallReady=resolve;});
 const fanVisible=f=>f.club?clubHallVisible:!clubHallVisible;
 
 function setClubHall(show){
@@ -209,7 +212,7 @@ function loadClubHall(){
     venueStatus(message);
     if(HALL_COMPARE)$('hallStatus').textContent=message;
     console.warn('vereinshalle.glb nicht geladen',error);
-  }).finally(()=>{clubHallPending=null;bootDone('hall');});
+  }).finally(()=>{clubHallPending=null;bootDone('hall');resolveHallReady();});
 }
 
 function installClubHall({scene:hall}){
@@ -230,6 +233,7 @@ function installClubHall({scene:hall}){
     // Die Unterkante des Kapselkörpers liegt 11 cm über ihrem Ursprung.
     seats.push({x:position.x,y:position.y-.11,z:-position.z,row:clubSeatRow,section:clubSeatBlock+1,club:true});
   });
+  clubSeats=seats;
   if(seats.length&&!NEU)clubCrowd=makeCrowd(seats,clubHall,mulberry(37));
   scene.add(toonify(clubHall));
   // Nicht mitten im Spielzug umschalten: Kommt die Halle zu spät, gilt sie ab dem nächsten Spiel.
