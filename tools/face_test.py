@@ -28,6 +28,13 @@ STILL = """()=>{ // Entscheidungsmoment: Augen offen, Finger der Dribbelhand off
   }
   return {shut,n,bad};}"""
 
+WRISTS = """()=>{ // Jubel: Handgelenk fast gerade, nie mehr als 60° gegen den Unterarm verdreht
+  const o={};for(const g of ['cheer','pump','clap','salute','victory','flex','threeUp','threeWide']){auditStart({mode:5,level:2,seed:116,play:'top',variant:'drive'});update(1/60);
+    const p=Hd;G.phase='outcome';ball.owner=null;ball.x=6;ball.z=-9;p.path=null;act(p,'cheer',4);p.act.gesture=g;let b=0,t=0;
+    for(let i=0;i<90;i++){poseP(p,1/30);if(i<20)continue;for(const a of p.rig.arms){const d=a.hand.quaternion.clone().multiply(a.rest),x=a.axis,k=2*Math.atan2(d.x*x.x+d.y*x.y+d.z*x.z,d.w),w=Math.atan2(Math.sin(k),Math.cos(k));
+      const sw=new T3.Quaternion().setFromAxisAngle(x,-k).multiply(d);b=Math.max(b,2*Math.acos(Math.min(1,Math.abs(sw.w)))*57.3);t=Math.max(t,Math.abs(w)*57.3);}}
+    o[g]=[Math.round(b),Math.round(t)];}return o;}"""
+
 ap = argparse.ArgumentParser(); ap.add_argument('--three', type=Path, required=True); a = ap.parse_args()
 with Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))) as srv, sync_playwright() as pw:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -37,5 +44,7 @@ with Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))) as 
     assert all(4 <= k <= 10 for k in b['n']) and b['together'] < 6 and b['longest'] < .2
     s = page.evaluate(STILL); print(s)
     assert not s['shut'] and not s['bad']
+    w = page.evaluate(WRISTS); print(w)
+    assert all(b < 30 and t < 60 for b, t in w.values())
     browser.close()
 print('Gesicht und Hände: in Ordnung')

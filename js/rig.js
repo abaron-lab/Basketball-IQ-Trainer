@@ -322,8 +322,14 @@ function makeGLBRig(team,num,look){
   toonify(root);
   const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh};
   if(NEU)r.fingers=[-1,1].map(s=>Object.keys(B).filter(n=>/^(f_|thumb)/.test(n)&&n.endsWith(s>0?'L':'R')).map(n=>({b:B[n],q:B[n].quaternion.clone(),n})));
+  // Bezug für calmWrists: Hand zu Unterarm in der Bindepose, Drehachse ist der Unterarm selbst
+  if(NEU)for(const a of r.arms){const i=skeleton.bones.indexOf(a.lo),j=skeleton.bones.indexOf(a.hand);
+    a.rest=new T3.Quaternion().setFromRotationMatrix(new T3.Matrix4().multiplyMatrices(skeleton.boneInverses[i],skeleton.boneInverses[j].clone().invert())).invert();
+    a.axis=a.hand.position.clone().normalize();}
   // Bezug für calmNeck aus der Grundstellung (die Ruhepose des Mannequins steht anders als alle Clips)
   const nc=A.ready||A.idle;if(nc&&B.head&&B.spine003){nc.setEffectiveWeight(1);nc.time=0;mx.update(0);root.updateMatrixWorld(true);r.nref=neckRef(r).o;nc.setEffectiveWeight(0);}
+  // Angelegter Daumen aus dem Jubelclip: Im Clip flex steht der Daumen ab
+  if(NEU&&A.cheer){A.cheer.setEffectiveWeight(1);A.cheer.time=.5;mx.update(0);for(const h of r.fingers)for(const f of h)if(f.n.startsWith('thumb'))f.fist=f.b.quaternion.clone();A.cheer.setEffectiveWeight(0);}
   root.rotation.order='YXZ';
   const build=(num*7+L.skin*3)%5-2;
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
@@ -520,6 +526,25 @@ function openHands(p,r,c,A,sb,guarding,k){
   for(let i=0;i<2;i++){const dribbling=has&&!ball.hold&&(i?1:-1)===sb;
     const want=coming?.85:!free||has&&ball.hold?0:dribbling?.8:guarding?.7:.5,w=c['fo'+i]=lerp(c['fo'+i]||0,want,k);
     if(w>.01)for(const f of r.fingers[i])f.b.quaternion.slerp(f.q,w);}
+}
+// Handgelenke: Das Skelett hat keine Drehknochen im Unterarm. Dreht ein Clip die Hand stark (flex: 155°), sitzt die ganze
+// Drehung im Handgelenk, und die Haut wringt sich dort zusammen. Deshalb übernimmt der Unterarm die Hälfte der Drehung um
+// seine eigene Achse; Lage und Richtung der Hand bleiben dabei gleich (Ballkontakt). Freie Hände (free = 1: Jubel, Laufen,
+// Abwehr) werden zusätzlich auf natürliche Winkel begrenzt.
+const WRIST={bend:.16,twist:1.2};
+function calmWrists(r,free){
+  for(const a of r.arms){if(!a.rest)continue;
+    const d=_q1.copy(a.hand.quaternion).multiply(a.rest),x=a.axis,dot=d.x*x.x+d.y*x.y+d.z*x.z;
+    let t=2*Math.atan2(dot,d.w);t=Math.atan2(Math.sin(t),Math.cos(t));
+    const sw=_q2.setFromAxisAngle(x,-t).multiply(d);if(sw.w<0)sw.set(-sw.x,-sw.y,-sw.z,-sw.w);
+    const bend=2*Math.acos(Math.min(1,sw.w)),soft=(v,m)=>v>m?m+(v-m)*.2:v;
+    if(free>0&&bend>WRIST.bend)sw.slerp(_q3.identity(),free*(1-soft(bend,WRIST.bend)/bend));
+    const tt=lerp(t,Math.sign(t)*soft(Math.abs(t),WRIST.twist),free);
+    // Anteil des Unterarms; gegen 180° läuft er auf null aus, damit er beim Vorzeichenwechsel nicht umspringt
+    const u=tt*.5*clamp((Math.PI-Math.abs(tt))/1,0,1);
+    a.lo.quaternion.multiply(_q3.setFromAxisAngle(x,u));
+    a.hand.quaternion.setFromAxisAngle(x,tt-u).multiply(sw).multiply(_q3.copy(a.rest).invert());
+  }
 }
 // Spielerkarte: offene Hände am Ball, Blick zum Betrachter, Lidschlag, leichtes Lächeln
 function cardFace(r,cam){const e=r.eyes;for(const h of r.fingers)for(const f of h)f.b.quaternion.copy(f.q);
@@ -840,6 +865,10 @@ function poseGLB(p,dt){
   if(cl==='shot'&&r.ballN)shotGrip(r,A.t,a);
   if(NEU&&cl==='shot')shotElbow(r,A.t,a);
   if(NEU&&!c.far)openHands(p,r,c,A,sb,def&&!c.runs&&!watch,k);
+  // Mit Ball und beim Abspielen, Werfen, Fangen, Blocken bestimmt der Ball die Hand, sonst ist sie frei
+  if(NEU){const loose=ball.owner!==p&&ball.pass?.receiver!==p&&ball.fl?.receiver!==p&&!(A&&/shoot|layup|pass|catch|block/.test(A.k));
+    c.loose=lerp(c.loose??(loose?1:0),loose?1:0,k);calmWrists(r,c.loose);
+    if(c.w_flex>.01)for(const h of r.fingers)for(const f of h)if(f.fist)f.b.quaternion.slerp(f.fist,c.w_flex);}
   // Kopf zum Ball, traurig: Kopf und Oberkörper nach vorn
   const want=ball.owner===p?0:clamp(wrapA(angTo(ball.x-p.x,ball.z-p.z)-a),-.9,.9);c.hy=c.hy===undefined?want:lerp(c.hy,want,k*.6);
   rotWorld(r.B.head,_q1.setFromAxisAngle(UPV,c.hy).clone());
