@@ -206,11 +206,12 @@ const SIDE_PANEL='1.-smoothstep(.34,.41,vColor.b)';
 const playerMats=new Map();
 // Stoff (neuer Look): Trikotsaum und Hosenbeine hängen an Federn (clothSway) und werden im Vertex-Shader verschoben. Nur
 // nach außen, also dort, wo der Stoff vom Körper weg schwingt; auf der anderen Seite liegt er an. So sticht nie ein Bein durch.
+// Beim Fallen hebt sich das Trikot nur wenig und bläht sich kaum auf, sonst steht der Saum seitlich als Spitze ab.
 // Außen folgt aus der Lage um Rumpf bzw. Bein: Die Normalen wechseln am Saum von Punkt zu Punkt und fransten ihn aus.
 const CLOTH={jersey:'smoothstep(1.21,.99,position.y)',shorts:'smoothstep(.95,.575,position.y)'};
 const clothVertex=part=>`#include <skinning_vertex>
-  {vec3 cs=${part==='jersey'?'swayA':'position.x>0.?swayA:swayB'};float cw=${CLOTH[part]},cl=length(cs);
-  if(cl>1e-4&&cw>0.){vec3 cn=normalize((skinMatrix*vec4(${part==='jersey'?'position.x*.7':'position.x-sign(position.x)*.1'},0.,position.z,0.)).xyz);transformed+=cw*(cs*smoothstep(-.2,.7,dot(cn,cs/cl))+cn*max(0.,dot(cs,swayUp))*.5);}}`;
+  {vec3 cs=${part==='jersey'?'swayA-swayUp*max(0.,dot(swayA,swayUp))*.6':'position.x>0.?swayA:swayB'};float cw=${CLOTH[part]},cl=length(cs);
+  if(cl>1e-4&&cw>0.){vec3 cn=normalize((skinMatrix*vec4(${part==='jersey'?'position.x*.7':'position.x-sign(position.x)*.1'},0.,position.z,0.)).xyz);transformed+=cw*(cs*smoothstep(-.2,.7,dot(cn,cs/cl))+cn*max(0.,dot(cs,swayUp))*${part==='jersey'?'.1':'.5'});}}`;
 function playerMaterial(key,base,shade,uniforms={},map=null,cloth=''){
   if(playerMats.has(key))return playerMats.get(key);
   const m=new T3.MeshStandardMaterial({color:base,roughness:.8,vertexColors:true,map});
@@ -268,7 +269,9 @@ function tidyKit(geo,jersey,rounds){
       for(let c=0;c<3;c++)q[i*3+c]+=o[j*3+c]*.6;}});unit();}
   const nn=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)nn[i*3+c]=q[id[i]*3+c];
   for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),out=nn[i*3]*x+nn[i*3+2]*z>0;
-    if(jersey){if(y<1.15&&out){C.setY(i,Math.max(C.getY(i),.6));const k=1+.03*smooth(clamp((1.09-y)/.1,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
+    if(jersey){if(y<1.15&&out){C.setY(i,Math.max(C.getY(i),.6));const k=1+.03*smooth(clamp((1.12-y)/.06,0,1))-.075*smooth(clamp((1.07-y)/.08,0,1));P.setX(i,x*k);P.setZ(i,z*k);}
+      // Taille seitlich auffüllen: Der Stoff fällt gerade von der Brust zur Hüfte, statt über der Hüfte auszustellen
+      const w=clamp(1-Math.abs(y-1.19)/.13,0,1);P.setX(i,P.getX(i)*(1+.055*smooth(w)));}
     else if(y>.95){const k=1-.13*smooth(clamp((y-.95)/.05,0,1));P.setX(i,x*k);P.setZ(i,z*k);}}
   geo.setAttribute('normal',new T3.BufferAttribute(nn,3));
 }
