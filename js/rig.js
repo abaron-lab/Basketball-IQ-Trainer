@@ -385,9 +385,10 @@ function makeGLBRig(team,num,look){
       ['formA','formB','formC'].forEach((k,i)=>{o.morphTargetInfluences[o.morphTargetDictionary[k]]=w[i]*q;});}
     o.skeleton=skeleton||(skeleton=o.skeleton);
     o.castShadow=true;o.frustumCulled=false;
-    lod.push({mesh:o,hair:o.name.startsWith('Near_Hair'),near:o.geometry,far:GLB.far.get(o.geometry)});
+    lod.push({mesh:o,near:o.geometry,far:GLB.far.get(o.geometry)});
   });
   for(const o of omit)o.removeFromParent();
+  const caster=NEU?shadowBody(lod,skeleton):null;
   for(const [name,bone] of Object.entries(B))if(name.startsWith('HairPivot'+L.hair))
     sway.push({pv:bone,th:0,side:name.endsWith('L')?1:name.endsWith('R')?-1:0});
   root.updateMatrixWorld(true);
@@ -410,7 +411,7 @@ function makeGLBRig(team,num,look){
     for(const k in hands){const h=hands[k],a=A[k];h.time=a.time;h.setEffectiveWeight(a.getEffectiveWeight());}handMx.update(d);}};
   const arm=s=>{const k=s>0?'L':'R';return{s,up:B['upper_arm'+k],lo:B['forearm'+k],hand:B['hand'+k],palm:B['f_middle01'+k]||B['hand'+k]};};
   toonify(root);
-  const r={glb:true,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
+  const r={glb:true,caster,expression,root,body,B,mx,A,headA:head,chestA:chest,arms:[arm(-1),arm(1)],ph:0,cur:{},ballN:body.getObjectByName('BALL'),sway,lod,skeleton,crown,eyes,faceMesh,cloth:NEU?{jersey:materials.jersey.userData.uniforms,shorts:materials.shorts.userData.uniforms}:null};
   if(NEU)r.fingers=[-1,1].map(s=>Object.keys(B).filter(n=>/^(f_|thumb)/.test(n)&&n.endsWith(s>0?'L':'R')).map(n=>({b:B[n],q:B[n].quaternion.clone(),n})));
   // Bezug für calmWrists: Hand zu Unterarm in der Bindepose, Drehachse ist der Unterarm selbst
   if(NEU)for(const a of r.arms){const i=skeleton.bones.indexOf(a.lo),j=skeleton.bones.indexOf(a.hand);
@@ -425,6 +426,26 @@ function makeGLBRig(team,num,look){
   root.scale.set(1+.024*build,1+.019*((num+L.skin)%5-2),1+.018*build);
   if(!window.__slowBones)quickBones(root);
   return r;
+}
+// Schatten der Fernstufe: Haut, Trikot, Hose, Schuhe und Kopf als ein Netz, sonst sind es fünf Zeichenaufrufe je Figur. Die Haare
+// fehlen, der Kopf wirft genug Schatten. Sichtbar ist das Netz nur, während die Schattenkarte entsteht.
+const CASTERS=new Set();
+function shadowBody(lod,skeleton){
+  if(GLB.caster===undefined){const parts=lod.filter(l=>!l.mesh.name.startsWith('Near_Hair')),names=['girl','formA','formB','formC'];
+    if(parts.some(l=>!l.far))GLB.caster=null;
+    else{const n=parts.reduce((s,l)=>s+l.far.attributes.position.count,0),g=new T3.BufferGeometry(),pos=new Float32Array(n*3),si=new Uint8Array(n*4),sw=new Uint8Array(n*4),mo=names.map(()=>new Float32Array(n*3)),ix=[];let at=0;
+      for(const {mesh,far} of parts){const a=far.attributes,D=mesh.morphTargetDictionary||{},M=far.morphAttributes.position||[];
+        for(let i=0;i<a.position.count;i++){pos.set([a.position.getX(i),a.position.getY(i),a.position.getZ(i)],(at+i)*3);
+          names.forEach((k,j)=>{const m=M[D[k]];if(m)mo[j].set([m.getX(i),m.getY(i),m.getZ(i)],(at+i)*3);});}
+        si.set(a.skinIndex.array,at*4);sw.set(a.skinWeight.array,at*4);for(const v of far.index.array)ix.push(v+at);at+=a.position.count;}
+      g.setAttribute('position',new T3.BufferAttribute(pos,3));g.setAttribute('skinIndex',new T3.BufferAttribute(si,4));g.setAttribute('skinWeight',new T3.BufferAttribute(sw,4,true));
+      g.morphAttributes.position=mo.map(m=>new T3.BufferAttribute(m,3));g.morphTargetsRelative=true;g.setIndex(ix);
+      GLB.caster={g,m:new T3.MeshBasicMaterial(),names};}}
+  if(!GLB.caster)return null;
+  const o=new T3.SkinnedMesh(GLB.caster.g,GLB.caster.m),src=lod.find(l=>l.mesh.name==='Near_skin').mesh;
+  o.name='Schatten';o.bind(skeleton,src.bindMatrix);o.frustumCulled=false;o.castShadow=true;o.visible=false;o.userData.on=false;
+  GLB.caster.names.forEach((k,j)=>{o.morphTargetInfluences[j]=src.morphTargetInfluences[src.morphTargetDictionary[k]]||0;});
+  src.parent.add(o);return o;
 }
 // Gelenkmatrizen nur neu rechnen, wenn sich etwas geändert hat. three.js rechnet bei jedem getWorldPosition die ganze Kette bis zur
 // Halle neu, und poseGLB fragt pro Bild und Figur Dutzende Male (Bein- und Arm-IK, Hals, Handgelenke). Auf dem iPhone 16 kostete
@@ -705,7 +726,8 @@ function poseGLB(p,dt){
   const ppm=cam.projectionMatrix.elements[5]*H*.5/Math.max(.1,viewZ);
   // Neuer Look: nach echten Bildpunkten schalten, sonst sieht man auf Retina die grobe Stufe
   const far=NEU?1.68*ppm*renderer.getPixelRatio()<(c.far?165:148):1.68*ppm<(c.far?126:108);
-  if(far!==c.far){for(const item of r.lod){item.mesh.geometry=far?item.far:item.near;if(NEU&&item.hair)item.mesh.castShadow=!far;} // Haare aus der Ferne: der Kopf wirft genug Schatten
+  if(far!==c.far){for(const item of r.lod){item.mesh.geometry=far?item.far:item.near;if(NEU)item.mesh.castShadow=!far;}
+    if(r.caster)r.caster.userData.on=far; // aus der Ferne wirft ein gemeinsames Netz den Schatten (shadowBody)
     c.far=far;}
   let A=p.act;if(A){A.t+=A.k==='shoot'?dt/SHOT_K:dt;if(A.t>=A.d){p.act=null;A=null;}}
   const jy=actJY(p);p.jy=jy;r.root.position.y=jy;
@@ -1084,7 +1106,18 @@ opponentMark.visible=false;
 const blobTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'#fff');r.addColorStop(.45,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
 blobTex.encoding=T3.LinearEncoding;
 const blobGeo=new T3.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-function blob(){const m=new T3.Mesh(blobGeo,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false}));m.renderOrder=1;m.position.y=.006;scene.add(m);return m;}
+// Alle Flecken stecken in einem Netz (ein Zeichenaufruf statt 30). blob() merkt sich nur Lage und Deckkraft, drawBlobs trägt sie ein.
+function blob(){const m=new T3.Object3D();m.material={opacity:0,dispose(){}};return m;}
+const BLOBS={max:60,mesh:null};
+function drawBlobs(){let B=BLOBS.mesh;
+  if(!B){const g=new T3.BufferGeometry(),n=BLOBS.max,uv=[],ix=[];for(let i=0;i<n;i++){uv.push(...blobGeo.attributes.uv.array);ix.push(...Array.from(blobGeo.index.array,v=>v+i*4));}
+    g.setAttribute('position',new T3.BufferAttribute(new Float32Array(n*12),3).setUsage(T3.DynamicDrawUsage));g.setAttribute('color',new T3.BufferAttribute(new Float32Array(n*16),4).setUsage(T3.DynamicDrawUsage));
+    g.setAttribute('uv',new T3.Float32BufferAttribute(uv,2));g.setIndex(ix);
+    B=BLOBS.mesh=new T3.Mesh(g,new T3.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false,vertexColors:true}));B.renderOrder=1;B.frustumCulled=false;scene.add(B);}
+  const P=B.geometry.attributes.position,C=B.geometry.attributes.color,q=blobGeo.attributes.position;let k=0;
+  for(const p of players)for(const b of p.blobs){if(!b.visible||k>=BLOBS.max*4)continue;const cs=Math.cos(b.rotation.y),sn=Math.sin(b.rotation.y);
+    for(let i=0;i<4;i++,k++){const x=q.getX(i)*b.scale.x,z=q.getZ(i)*b.scale.z;P.setXYZ(k,b.position.x+x*cs+z*sn,b.position.y,b.position.z-x*sn+z*cs);C.setW(k,b.material.opacity);}}
+  B.geometry.setDrawRange(0,k/4*6);P.needsUpdate=C.needsUpdate=true;}
 const _bh=new T3.Vector3(),_bt=new T3.Vector3();
 function updBlobs(p){const r=p.rig,bl=p.blobs,vis=r.root.visible,sh=sun.castShadow;
   bl.forEach(b=>b.visible=vis);if(!vis)return;

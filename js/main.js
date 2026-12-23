@@ -321,11 +321,15 @@ const COMIC_FX={uniforms:{tDiffuse:{value:null},tDepth:{value:null},res:{value:n
 const _fp=new T3.Vector3();
 let shadowClock=-1;
 const SHADOW={every:1,n:0};
+// Die gemeinsamen Schattennetze der Fernstufe (shadowBody) nur für die Schattenkarte einblenden
+{const M=renderer.shadowMap,f=M.render;M.render=function(...a){const l=[];if(M.needsUpdate||M.autoUpdate)for(const p of players){const o=p.rig.caster;if(o?.userData.on){o.visible=true;l.push(o);}}
+  f.apply(M,a);for(const o of l)o.visible=false;};}
 function draw(rdt){
   if(!guide||guide.paused||TWEEN.a>=1||TWEEN.n<2||TWEEN.of!==players||!/approach|outcome/.test(G.phase)){render(rdt);return;}
   tweenPose(TWEEN.a);try{render(rdt);}finally{tweenPose(1);for(const p of players)p.rig.root.updateMatrixWorld(true);ballMesh.updateMatrixWorld(true);ring.updateMatrixWorld(true);}}
 function render(rdt){
   if(NEU)cullPlayers();
+  drawBlobs();
   if(SPORT&&G.phase==='decide')updRing();
   if(NEU)neuSun(players,sun);
   if(shadowClock!==gclock||G.phase!=='decide'){
@@ -363,7 +367,7 @@ let adN=0,adS=0,adL=0;
 // Auf dem Handy füllen Menü, Auswertung und Ergebnis den ganzen Bildschirm. Dahinter wird nicht gezeichnet (spart Strom, das Gerät
 // bleibt kühler). Der Takt ohne Zeichnen zeigt zugleich, ob das System selbst bremst: iOS begrenzt im Stromsparmodus und bei
 // warmem Gerät auf 30 Bilder. Dann hilft weniger Qualität nicht, und perfAdapt lässt die Grafik, wie sie ist.
-const COVER={on:false,at:0,since:0,n:0,s:0,beat:0,capped:false,cpu:0};
+const COVER={on:false,at:0,since:0,n:0,s:0,beat:0,capped:false,cpu:0,f:0};
 function covered(now,raw){
   if(!MOBILE)return false;
   if(now-COVER.at>200){COVER.at=now;
@@ -386,7 +390,7 @@ const TRY_STEPS=[
   ['Nebenfiguren jedes 2. Bild',()=>{if(HALF.on)return null;HALF.on=true;return()=>{HALF.on=false;};}]];
 // Was geholfen hat, gilt eine Woche lang schon ab dem Start, sonst ruckeln die ersten Runden jedes Mal, bis alles ausprobiert ist.
 function trySave(name){try{const l=tryLoad();if(!l.includes(name))l.push(name);localStorage.setItem('pgt_perf',JSON.stringify({at:Date.now(),l}));}catch(e){}}
-function tryLoad(){try{const o=JSON.parse(localStorage.getItem('pgt_perf'));return o&&Date.now()-o.at<6048e5&&Array.isArray(o.l)?o.l.filter(n=>TRY_STEPS.some(s=>s[0]===n)):[];}catch(e){return[];}}
+function tryLoad(){try{const o=JSON.parse(localStorage.getItem('pgt_perf'));return o&&Date.now()-o.at<6048e5&&Array.isArray(o.l)?o.l.filter(n=>n===LOCK.name||TRY_STEPS.some(s=>s[0]===n)):[];}catch(e){return[];}}
 function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.undo)return;
   if(T.undo&&key!==T.key)return;
   if(key!==T.key){T.key=key;T.n=T.s=T.late=0;T.skip=10;}
@@ -399,7 +403,7 @@ function perfTry(raw){const T=TRY,key=!!camMode;if(T.i>=TRY_STEPS.length&&!T.und
   if(a>.033&&T.i===0){const u=TRY_STEPS.map(q=>q[1]());T.i=TRY_STEPS.length;if(u.some(Boolean)){Object.assign(T,{name:'Alle Stufen',undo:()=>u.forEach(f=>f&&f()),base:a,skip:20});return;}}
   while(T.i<TRY_STEPS.length){const [name,run]=TRY_STEPS[T.i++],undo=run();if(undo){Object.assign(T,{name,undo,base:a,skip:20});return;}}}
 function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decide|outcome|feedback/.test(G.phase)||raw>.25||document.hidden)return;
-  if(NEU){perfTry(raw);return;}
+  if(NEU){perfTry(raw);lockWatch(raw);return;}
   adN++;adS+=raw;if(raw>.025)adL++;if(adN<30)return;const a=adS/adN,L=adL;adN=0;adS=0;adL=0;const pr=renderer.getPixelRatio();
   if(a<.022&&L<4)return;
   if(hallDetail)reduceHall();
@@ -407,13 +411,21 @@ function perfAdapt(raw){if(LITE||FX.force||bedSt||COVER.capped||!/approach|decid
   if(pr>1.25&&(a>.024||L>=4)){PR_CAP=Math.max(1.25,pr-.25);computeFit();return;}
   if(FX.on&&(a>.028||L>=6)){FX.on=false;return;}
   if(a>.04&&(sun.castShadow||pr>1)){sun.castShadow=false;warmGL();PR_CAP=1;computeFit();}}
+// Fester Takt: Schafft das Gerät trotz aller Stufen keine 60 Bilder, schwankt es zwischen 30 und 50, und das sieht unruhiger aus als
+// gleichmäßige 30. Dann jedes zweite Bild auslassen; dafür sind Nebenfiguren und Schatten wieder in jedem Bild neu. ?takt=frei schaltet das ab.
+const LOCK={on:false,n:0,late:0,name:'Fester Takt 30',free:/[?&]takt=frei\b/.test(location.search)};
+function lockOn(){if(LOCK.free)return;LOCK.on=true;SHADOW.every=1;HALF.on=false;}
+function lockWatch(raw){if(LOCK.on||LOCK.free||TRY.undo||TRY.i<TRY_STEPS.length)return;
+  LOCK.n++;if(raw>.025)LOCK.late++;if(LOCK.n<120)return;const slow=LOCK.late>LOCK.n*.2;LOCK.n=LOCK.late=0;
+  if(slow){lockOn();TRY.log.push(LOCK.name);trySave(LOCK.name);}}
 window.__perf=()=>({tried:TRY.log,hallDetail,pr:renderer.getPixelRatio(),fx:FX.on,bokeh:!!FX.bokeh,shadow:sun.castShadow});
 function frame(now){
   if(!BOOT.open){
     if(!bootStep(now,first=>{try{if(first)warmGL();update(.016);draw(.016);}catch(e){console.error(e);}})){requestAnimationFrame(frame);return;}
     openMenu();last=now;
   }
-  CULL.on=NEU;const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
+  if(LOCK.on&&!COVER.on&&now-last<28){requestAnimationFrame(frame);return;}
+  COVER.f++;CULL.on=NEU;const began=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;const hidden=covered(now,raw);
   if(G.phase!=='decide'&&!hallShotPaused&&!hidden){perfCheck(raw);perfAdapt(raw);}
   try{update(dt,raw);if(!hidden&&!COVER.skip&&(!CARD.on||W>560))draw(dt);cardFrame();}catch(e){console.error(e);}
   COVER.cpu=performance.now()-began;requestAnimationFrame(frame);}
@@ -431,7 +443,7 @@ if(!LITE&&!COMIC&&!NEU){
   catch(e){/* Die direkten Hallenlichter bleiben aktiv. */}
   finally{pm.dispose();frame.dispose();env.children.forEach(panel=>panel.material.dispose());}
 }
-if(NEU&&!LITE)for(const n of tryLoad()){TRY_STEPS.find(q=>q[0]===n)[1]();TRY.log.push(n+': gemerkt');}
+if(NEU&&!LITE){const l=tryLoad();for(const n of l){TRY_STEPS.find(q=>q[0]===n)?.[1]();TRY.log.push(n+': gemerkt');}if(l.includes(LOCK.name))lockOn();}
 toonify(scene);demo();drawBoard();refreshBest();computeFit();
 // Menü öffnen, sobald alles bereit ist (bootStep in js/boot.js). Erst danach den Offline-Cache füllen:
 // Beim ersten Besuch lädt er alle Töne und Ansagen und nähme sonst Figuren und Halle die Bandbreite weg.
