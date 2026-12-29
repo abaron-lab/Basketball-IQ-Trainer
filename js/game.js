@@ -433,8 +433,12 @@ function beginApproach(){
   endInspection();
   tape(false);FX.dof=0;G.stopElapsed=null;
   clearHallShotPause();hallShotShown=false;
-  G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;players.forEach(p=>p.act=null);
+  G.phase='approach';G.t=0;G.timers=[];G.choice=null;endCam();warmGL();G.ts=1;G.slowT=0;shooter=null;
+  players.forEach(p=>{p.act=null;p.held=null;p.recoil=null;p.recoilEnv=0;p.recoilOff=null;p.dribPos=null;});
   buildButtons();computeFit();camDir=startDir();updCam(0,true); // erst Tasten und Fragetext, dann deren Höhe messen
+  if(typeof cullView==='function')cullView();
+  // Alle Figuren (auch außerhalb des initialen Frustums) sofort sauber in Grund-/Startpose bringen – keine T-Pose beim Einlaufen
+  players.forEach(p=>{faceP(p,0);poseP(p,0);});
   setControls(false);$('prompt').classList.remove('on');$('timer').classList.remove('on');$('vig').classList.remove('on');clearBubbles();
   $('kickSwitch').classList.add('hidden');
   markFollow=G.sc.spots&&!G.sc.noMark&&HARD[G.level-1]?.mark?role('M'):null;
@@ -622,16 +626,16 @@ function layShot(S,after,plan=null){
         fly({x:plan.bounceX,y:BALL_RADIUS,z:-1.6},.68,.54,()=>after?.(false));
       }
     };
-    const d=plan?.51:S.rig.glb?.3:.46,h=plan?BALLF.g*d*d/8:S.rig.glb?.28:.5;
+    const d=plan?.42:S.rig.glb?.3:.46,h=plan?BALLF.g*d*d/8:S.rig.glb?.28:.5;
     fly({x:0,y:rimHeight(),z:!cordNet&&!make?-.225:0},d,h,end,
       {shot:true,make,layup:true,bank:plan?.bank,spread:plan?.spread,legacy:!cordNet});
   };
-  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.28,release);}
+  if(S.rig.glb&&S.rig.A.layup){ball.owner=S;ball.hold=true;later(.31,release);}
   else{ball.owner=null;release();}
 }
 // Zum Korb laufen und ohne Bremsen abspringen: Die letzten Meter bis (tx, tz) legt der Spieler im Sprung zurück (S.leap, layShot).
 // Aus kurzer Entfernung oder aus dem Stand bleibt es beim beidbeinigen Abschluss. Rückgabe: Zeit bis zum Absprung.
-const LEAP_T=.6,LEAP_MAX=1.6;
+const LEAP_T=.6,LEAP_MAX=1.12;
 function runLay(S,tx,tz,shoot,min=0,v=6.3){
   const dx=tx-S.x,dz=tz-S.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;
   const air=d>1.3?Math.min(LEAP_MAX,d-.7):0,run=d-air,step=Math.min(1.5,run*.5); // die letzten Schritte etwas ruhiger

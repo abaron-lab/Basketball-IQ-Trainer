@@ -231,11 +231,19 @@ function movePlayers(dt){
     limitContact();
     for(const p of players){p.x+=p.stepX;p.z+=p.stepZ;p.travel+=Math.hypot(p.stepX,p.stepZ);}
   }
-  const k=1-Math.exp(-dt*15);
+  if(dt<=1e-4)return;
+  const k=1-Math.exp(-dt*15),ka=1-Math.exp(-dt*12);
   for(const p of players){
-    if(p.flow){flowDone(p);p.flow.x=lerp(p.flow.x,(p.x-p.startX)/dt,.5);p.flow.z=lerp(p.flow.z,(p.z-p.startZ)/dt,.5);}
     const vx=(p.x-p.startX)/dt,vz=(p.z-p.startZ)/dt;
-    p.ax=(vx-p.vx)*15;p.az=(vz-p.vz)*15;
+    if(p.flow){
+      flowDone(p);
+      // Nur bei tatsächlicher Kollisions-Abweichung angleichen, sonst bleibt der Geschwindigkeitsverlauf stetig
+      const deflect=Math.hypot(vx-p.flow.x,vz-p.flow.z);
+      const fk=deflect>.45?.4:1-Math.exp(-dt*6);
+      p.flow.x=lerp(p.flow.x,vx,fk);p.flow.z=lerp(p.flow.z,vz,fk);
+    }
+    const rawAx=(vx-p.vx)/Math.max(dt,1/60),rawAz=(vz-p.vz)/Math.max(dt,1/60);
+    p.ax=lerp(p.ax||0,clamp(rawAx,-18,18),ka);p.az=lerp(p.az||0,clamp(rawAz,-18,18),ka);
     p.vx=lerp(p.vx,vx,k);p.vz=lerp(p.vz,vz,k);p.spd=Math.hypot(p.vx,p.vz);
     p.ph+=dt*(1.2+p.spd*1.9);p.armsUp=Math.max(0,p.armsUp-dt*.55);
   }
@@ -297,14 +305,14 @@ function poseP(p,dt){
     T['sx'+i]=sx;T['sz'+i]=sz;T['ex'+i]=ex;}
   if(A&&p.act){const t=A.t,u=t/A.d,sb=p.dside>0?1:0;
     if(A.k==='shoot'){if(t<.14){T.hipsY=.95-.2;T.torsoX=.12;for(let i=0;i<2;i++){T['hx'+i]=-.55;T['kx'+i]=1.1;T['sx'+i]=-1.1;T['sz'+i]=(i?1:-1)*-.2;T['ex'+i]=-1.3;}}
-      else{const a=clamp((t-.14)/.48,0,1);jy=.34*Math.sin(Math.PI*a);T.torsoX=-.04;
+      else{const a=clamp((t-.14)/.48,0,1);jy=.34*4*a*(1-a);T.torsoX=-.04;
         for(let i=0;i<2;i++){const sg=i?1:-1;T['hx'+i]=a<1?-.12:-.4;T['kx'+i]=a<1?.25:.7;
           if(i===sb){T['sx'+i]=-2.95;T['sz'+i]=sg*.05;T['ex'+i]=t<.24?-1.3:-.05;}else{T['sx'+i]=t<.34?-2.6:-1.2;T['sz'+i]=-sg*.25;T['ex'+i]=t<.34?-1.1:-.6;}}}}
-    else if(A.k==='layup'){const a=clamp(t/.62,0,1);jy=.48*Math.sin(Math.PI*a);T.torsoX=-.05;
+    else if(A.k==='layup'){const a=clamp((t-.06)/.56,0,1);jy=t<.06?0:.56*4*a*(1-a);T.torsoX=-.05;
       for(let i=0;i<2;i++){const sg=i?1:-1,up=i===sb;
         T['hx'+i]=a<1?(up?-1.35:.25):-.3;T['kx'+i]=a<1?(up?1.7:.35):.5;
         if(up){T['sx'+i]=-3.0;T['sz'+i]=sg*.08;T['ex'+i]=-.08;}else{T['sx'+i]=-.9;T['sz'+i]=sg*.5;T['ex'+i]=-.7;}}}
-    else if(A.k==='block'){const a=clamp(t/.62,0,1);jy=.42*Math.sin(Math.PI*a);T.torsoX=-.06;
+    else if(A.k==='block'){const a=clamp((t-.06)/.56,0,1);jy=t<.06?0:.42*4*a*(1-a);T.torsoX=-.06;
       for(let i=0;i<2;i++){const sg=i?1:-1;T['hx'+i]=-.2;T['kx'+i]=a<1?.4:.8;T['sx'+i]=-3.0;T['sz'+i]=sg*.3;T['ex'+i]=-.05;}}
     else if(A.k==='pass'){const e=clamp(u*2.2,0,1);T.torsoX=.18;
       for(let i=0;i<2;i++){const sg=i?1:-1;T['sx'+i]=-1.5;T['sz'+i]=-sg*.12;T['ex'+i]=lerp(-1.5,-.05,e);}}
@@ -312,6 +320,8 @@ function poseP(p,dt){
     else if(A.k==='cheer'){const tt=Math.max(0,t-(A.dl||0));jy=tt>0&&tt<1.3?.26*Math.abs(Math.sin(tt*6.5)):0;
       for(let i=0;i<2;i++){const sg=i?1:-1;T['sx'+i]=-2.75+.35*Math.sin(tt*13+i*Math.PI);T['sz'+i]=sg*.42;T['ex'+i]=-.35;if(jy>.03){T['kx'+i]=.5;T['hx'+i]=-.25;}}}
     else if(A.k==='sad'){T.torsoX=.22;for(let i=0;i<2;i++){const sg=i?1:-1;T['sx'+i]=.25;T['sz'+i]=sg*.75;T['ex'+i]=-2.0;}}}
+  const dipAlt=jumpDip(p,c,dt,jy);
+  if(dipAlt>1e-4){T.hipsY-=dipAlt;T.torsoX+=dipAlt*1.5;for(let i=0;i<2;i++){T['hx'+i]-=dipAlt*4.2;T['kx'+i]+=dipAlt*8.4;}}
   if(p.spd<.5&&!p.act)T.torsoX+=Math.sin(clock*2.3+p.ph)*.02;
   for(const key in T){c[key]=c[key]===undefined?T[key]:lerp(c[key],T[key],k);}
   r.hips.position.y=c.hipsY;r.torso.rotation.x=c.torsoX;r.head.rotation.x=-c.torsoX*.6+(A&&A.k==='sad'&&p.act?.45:0);
@@ -376,9 +386,11 @@ function ballAtHands(p,side=0){
 function finishBallContact(){
   const pass=ball.pass;
   if(pass){
-    const p=pass.from,v=ballAtHands(p,pass.side),u=smooth(clamp(pass.t/PASS_SET,0,1));
+    const p=pass.from,v=ballAtHands(p,pass.side);
+    // Beschleunigende Ease-in-Kurve (u²): maximale Vorwärtsgeschwindigkeit am Abwurf statt Abbremsen auf null
+    const rawU=clamp(pass.t/PASS_SET,0,1),u=rawU*rawU;
     ball.x=lerp(p.x+pass.x,v.x,u);ball.y=lerp(pass.y,v.y,u);ball.z=lerp(p.z+pass.z,-v.z,u);
-    if(u===1){
+    if(rawU===1){
       const r=pass.receiver;
       const [x,z]=r.path?evalPath(r.path,r.pt+pass.d,r.lin):[r.x,r.z];
       ball.pass=null;sfx.pass(p);
@@ -391,13 +403,17 @@ function finishBallContact(){
     const blend=u*u*u;
     ball.x+=(v.x-f.b.x)*blend;ball.y+=(v.y-f.b.y)*blend;ball.z+=(-v.z-f.b.z)*blend;
     if(u===1){
+      const ix=f.b.x-f.a.x,iz=f.b.z-f.a.z,ilen=Math.hypot(ix,iz)||1,pspd=ilen/Math.max(f.d,.08);
       ball.fl=null;
       if(pass?.tip){
         // Erst mit einer Hand ablenken, dann den leicht hochspringenden Ball sichern.
         pass.tip=false;
         fly({x:r.x,y:1.24,z:r.z},.23,.16,null,{pass,receiver:r,tipped:true});
       }else if(pass){
-        ball.owner=r;ball.hold=pass.hold;r.drib=0;
+        ball.owner=r;ball.hold=pass.hold;r.drib=0;r.dribPos=null;
+        // Fang-Rückstoß proportional zur Passgeschwindigkeit (am Fang-Frame selbst exakt 0 → Kontakt bleibt < 1 mm)
+        r.recoil={t:0,d:.20,dx:ix/ilen,dz:iz/ilen,mag:clamp(pspd/14,.28,1)};
+        r.recoilEnv=0;
         if(ball.y>1.34)r.bring={y:ball.y,wait:.05,d:.25,t:0};
         act(r,'catch',pass.catchTime);
         if(pass.from)pass.from.targetLook=null;r.targetLook=null;
@@ -407,11 +423,13 @@ function finishBallContact(){
   }
   const o=ball.owner;
   if(o?.rig.glb&&!ball.hold&&!ball.pass&&!o.act&&!o.drop){
-    // Oben liegt die Hand auf dem Ball, darunter folgt er der freien Sprungkurve.
-    const grip=smooth(clamp((Math.abs(Math.cos(o.drib))-.70)/.29,0,1));
+    // Weichere vertikale Kontaktkurve; nur mitten im Crossover (|dside| < 0,8) kein seitliches Um-Snappen
+    const crossFade=smooth(clamp((Math.abs(o.dside)-.35)/.45,0,1));
+    const grip=smooth(clamp((Math.abs(Math.cos(o.drib))-.58)/.38,0,1))*crossFade;
     if(grip>0){
       const palm=o.rig.arms[o.dside>0?1:0].palm.getWorldPosition(palmA);
       ball.x=lerp(ball.x,palm.x,grip);ball.y=lerp(ball.y,palm.y-BALL_RADIUS,grip);ball.z=lerp(ball.z,-palm.z,grip);
+      if(o.dribPos){o.dribPos.x=lerp(o.dribPos.x,ball.x,grip*.5);o.dribPos.z=lerp(o.dribPos.z,ball.z,grip*.5);}
     }
   }
   const vis=ball.vis;ball.vis=null;
@@ -581,15 +599,50 @@ function updBall(dt){
     if(u>=1&&!f.receiver){ball.fl=null;if(f.b.y<.3){sfx.bounce(ball);const vy=Math.max((f.b.y-f.a.y-4*f.h)/f.d,-BALLF.vmax);
       ball.free={vx:(f.b.x-f.a.x)/f.d*BALLF.fr,vy:-vy*BALLF.e,vz:(f.b.z-f.a.z)/f.d*BALLF.fr};}f.end?.();}}
   else if(ball.owner){ball.spinAxis.set(1,0,0);ball.free=null;const o=ball.owner,a=o.ang,lx=Math.cos(a),lz=Math.sin(a),fx=Math.sin(a),fz=-Math.cos(a);
-    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33);ball.z=o.z+fz*(sa?.2:.33);ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0);
+    // Fang-Rückstoß (Recoil/Absorption proportional zur Passgeschwindigkeit)
+    let recX=0,recY=0,recZ=0;
+    if(o.recoil){
+      const rc=o.recoil;rc.t+=dt;
+      const ru=rc.t/rc.d,A=o.act;
+      const fade=A&&/shoot|layup/.test(A.k)?1-smooth(clamp(A.t/.07,0,1)):1;
+      if(ru>=1||fade<.002){o.recoil=null;o.recoilEnv=0;o.recoilOff=null;}
+      else{
+        const peak=.28,env=(ru/peak)*Math.exp(1-ru/peak)*smooth(clamp((1-ru)/.30,0,1))*fade;
+        o.recoilEnv=env*rc.mag;
+        recX=rc.dx*.12*o.recoilEnv;recZ=rc.dz*.12*o.recoilEnv;recY=-.045*o.recoilEnv;
+        o.recoilOff=[recX,recY,recZ];
+      }
+    }else{o.recoilEnv=0;o.recoilOff=null;}
+    if(ball.hold||o.act?.k==='catch'){o.wasHeld=true;o.dribPos=null;const sa=o.act&&o.act.k==='shoot'?o.act:null;ball.x=o.x+fx*(sa?.2:.33)+recX;ball.z=o.z+fz*(sa?.2:.33)+recZ;ball.y=(sa?lerp(1.25,2.3,clamp((sa.t-.08)/.14,0,1)):o.armsUp>0?2.25:1.18)+(o.jy||0)+recY;
       if(o.bring){const b=o.bring;b.t+=dt;const u=smooth(clamp((b.t-b.wait)/b.d,0,1));if(u===1||sa||o.act?.k==='layup')o.bring=null;else ball.y=lerp(b.y,ball.y,u);}}
-    else{const ahead=NEU?.3+.16*clamp((o.spd-2)/4,0,1):.3;ball.x=o.x+lx*o.dside*.36+fx*ahead;ball.z=o.z+lz*o.dside*.36+fz*ahead;const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
+    else{
+      const ahead=NEU?.25+.08*clamp((o.spd-2)/4,0,1):.28;
+      // Weicher Handseiten-Übergang verhindert 70-cm-Sprung bei plötzlichem dside-Wechsel
+      o.dsideVis=o.dsideVis===undefined?o.dside:lerp(o.dsideVis,o.dside,dt>1e-4?1-Math.exp(-dt*14):0);
+      const tx=o.x+lx*o.dsideVis*.31+fx*ahead,tz=o.z+lz*o.dsideVis*.31+fz*ahead;
+      // Laterale Dribble-Trägheit über kritisch gedämpfte Feder (120-Hz-Teilschritte, deterministisch)
+      if(!o.dribPos||Math.hypot(o.dribPos.x-tx,o.dribPos.z-tz)>1.2){
+        o.dribPos={x:tx,z:tz,vx:o.vx||0,vz:o.vz||0};
+      }else if(dt>1e-4){
+        const dp=o.dribPos,n=Math.max(1,Math.ceil(dt*120)),h=dt/n,wn=18;
+        for(let j=0;j<n;j++){
+          dp.vx+=((tx-dp.x)*wn*wn-2*wn*(dp.vx-(o.vx||0)))*h;
+          dp.vz+=((tz-dp.z)*wn*wn-2*wn*(dp.vz-(o.vz||0)))*h;
+          dp.x+=dp.vx*h;dp.z+=dp.vz*h;
+        }
+        // Weich auf realistische Armreichweite (≤ 0,16 m um die Zieltasche) begrenzen
+        const ox=dp.x-tx,oz=dp.z-tz,ol=Math.hypot(ox,oz);
+        if(ol>1e-4){const lim=.16*Math.tanh(ol/.16)/ol;dp.x=tx+ox*lim;dp.z=tz+oz*lim;}
+      }
+      ball.x=o.dribPos.x;ball.z=o.dribPos.z;
+      const c=Math.cos(o.drib),phase=(o.drib/Math.PI+.5)%1;
       ball.y=BALL_RADIUS+.84*dribTall(o)*4*phase*(1-phase);ball.spin+=dt*8;
-      if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};}
+      if(o.wasHeld){o.wasHeld=false;o.drop={x:BL.x-o.x,y:BL.y,z:BL.z-o.z,t:0};o.dribPos={x:BL.x,z:BL.z,vx:o.vx||0,vz:o.vz||0};}
       if(o.drop){
         const hand=o.drop;hand.t+=dt;
         const u=smooth(clamp(hand.t/.14,0,1));
         ball.x=lerp(o.x+hand.x,ball.x,u);ball.y=lerp(hand.y,ball.y,u);ball.z=lerp(o.z+hand.z,ball.z,u);
+        o.dribPos.x=ball.x;o.dribPos.z=ball.z;
         if(u===1)o.drop=null;
       }
       if(Math.sign(c)!==Math.sign(o.lastCos??1)&&(G.phase==='approach'||G.phase==='outcome'))sfx.dribble(ball);o.lastCos=c;}}

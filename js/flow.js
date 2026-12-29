@@ -173,8 +173,12 @@ function flowPlayers(){
   }
 }
 function flowStep(p,h){
-  const f=p.flow,dx=f.tx-f.x,dz=f.tz-f.z,d=Math.hypot(dx,dz),k=d>0?Math.min(1,(f.acc||FLOW.acc)*h/d):0;
-  f.x+=dx*k;f.z+=dz*k;p.dx=f.x*h;p.dz=f.z*h;
+  const f=p.flow,dx=f.tx-f.x,dz=f.tz-f.z,d=Math.hypot(dx,dz);
+  const rate=f.acc||FLOW.acc,k=d>0?Math.min(1,rate*h/d):0;
+  // Weiches Anfahren der Beschleunigung beim Übergang aus evalPath verhindert abrupte Lean-Knicke
+  const blend=f.ramp=Math.min(1,(f.ramp||0)+h*7);
+  const s=k*(.35+.65*blend);
+  f.x+=dx*s;f.z+=dz*s;p.dx=f.x*h;p.dz=f.z*h;
 }
 // Der „Weg“ einer frei laufenden Figur ist ihr aktueller Platz: Folgeaktionen (goTo, passTo) starten von dort.
 function flowDone(p){p.path=[[0,p.x,p.z]];p.pt=0;p.lin=true;}

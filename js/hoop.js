@@ -349,6 +349,29 @@ class CordNet {
   }
 }
 
+// Entfernt die alte, starr mit dem Ring verschmolzene Platte/Flansch (z < -0,245) aus hoop.glb,
+// damit Ring + 12 Netz-Ösen erhalten bleiben und die neue Breakaway-Halterung bündig am Scharnier sitzt.
+function stripOldRimBracket(rimGroup){
+  rimGroup.traverse(o=>{
+    if(!o.isMesh||!o.geometry)return;
+    const g=o.geometry,pos=g.attributes.position,idx=g.index;
+    if(!pos||!idx)return;
+    const arr=idx.array,keep=[];
+    for(let i=0;i<arr.length;i+=3){
+      const a=arr[i],b=arr[i+1],c=arr[i+2];
+      const za=pos.getZ(a),zb=pos.getZ(b),zc=pos.getZ(c);
+      if(Math.min(za,zb,zc)<-.245)continue;
+      // Vorderseite des alten Flanschs bei z = -0,230 innerhalb |x| <= 0,072 ebenfalls entfernen
+      if(Math.abs(za+.23)<.002&&Math.abs(zb+.23)<.002&&Math.abs(zc+.23)<.002&&
+          Math.max(Math.abs(pos.getX(a)),Math.abs(pos.getX(b)),Math.abs(pos.getX(c)))<.075)continue;
+      keep.push(a,b,c);
+    }
+    if(keep.length&&keep.length<arr.length){
+      const g2=g.clone();g2.setIndex(keep);o.geometry=g2;
+    }
+  });
+}
+
 async function loadHoopKit(loader){
   try{
     const [basketball,hoop,net,grid]=await Promise.all([
@@ -360,11 +383,35 @@ async function loadHoopKit(loader){
     if(!model?.isMesh||!mesh?.isMesh||parts.some(o=>!o))throw Error('Modellknoten fehlen');
     const sim=new CordNet(mesh,grid);
     if(NEU){model.material.normalMap=null;model.material.color.setHex(0xffc27a);
-      hoop.scene.traverse(o=>{const m=o.material;if(!m)return;const c={pad:0x22366f,metal:0x3b332c,frame:0xefe6d3,rim:0xe8762c}[m.name];if(c!==undefined)m.color.setHex(c).convertSRGBToLinear();});
+      hoop.scene.traverse(o=>{const m=o.material;if(!m)return;const c={pad:0x22366f,metal:0x34466b,frame:0xefe6d3,rim:0xe8762c}[m.name];if(c!==undefined)m.color.setHex(c).convertSRGBToLinear();});
     }else if(SPORT){
       model.material.color.multiply(new T3.Color(0xffe5d0));
       model.material.roughness=.57;
       model.material.envMapIntensity=.55;
+    }
+    // Glas & Rahmenleisten bereinigen: kein 8-mm-Schweben vor der Scheibe und kein milchiges Überdecken von Ring/Zielfeld
+    let rimMat=null,steelMat=null;
+    hoop.scene.traverse(o=>{
+      if(!o.isMesh||!o.material)return;
+      if(o.material.name==='rim')rimMat=o.material;
+      if(o.material.name==='metal')steelMat=o.material;
+      if(o.material.name==='glass'){
+        o.material.depthWrite=false;
+        o.material.opacity=NEU?.15:.20;
+        o.renderOrder=1;
+      }
+      if(o.name==='Längsleiste002')o.position.z-=.008;
+      if(o.name==='Längsleiste')o.position.z-=.002;
+    });
+    stripOldRimBracket(parts[0]);
+    const boltMat=new T3.MeshStandardMaterial({color:NEU?0x1f2840:0x363e4e,roughness:.4,metalness:.55});
+    // Beweglicher Ring-Hals (kippt mit dem Ring sauber um den Scharnierbolzen bei z = -RIM_HINGE_Z)
+    const neckMat=rimMat||new T3.MeshStandardMaterial({color:0xe8762c,roughness:.45});
+    const neck=new T3.Mesh(new T3.BoxGeometry(.112,.024,.044),neckMat);
+    neck.name='RimNeck';neck.position.set(0,-.004,-.250);parts[0].add(neck);
+    for(const sx of[-.056,.056]){
+      const guss=new T3.Mesh(new T3.BoxGeometry(.012,.026,.042),neckMat);
+      guss.position.set(sx,-.008,-.250);parts[0].add(guss);
     }
     toonify(basketball.scene);toonify(hoop.scene);toonify(net.scene);
     mesh.material.emissive.setHex(0x60605c);
@@ -373,6 +420,11 @@ async function loadHoopKit(loader){
     rimG.clear();
     parts[0].position.set(0,0,0);
     rimG.add(parts[0],mesh);basketMount.add(parts[1],parts[2]);
+    // Feste FIBA-Montageplatte + Breakaway-Federgehäuse + rückseitiger Stahl-H-Rahmen (schließt 10-mm-Luftspalt!)
+    const hwSteel=steelMat?toonify(new T3.Mesh(new T3.BufferGeometry(),steelMat)).material:new T3.MeshStandardMaterial({color:0x28324a,roughness:.5});
+    const hwRim=rimMat?toonify(new T3.Mesh(new T3.BufferGeometry(),rimMat)).material:neckMat;
+    const hwBolt=toonify(new T3.Mesh(new T3.BufferGeometry(),boltMat)).material;
+    addHoopHardware(basketMount,hwRim,hwSteel,hwBolt);
     parts.forEach(group=>group.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true;}));
     ballMesh.geometry=model.geometry;ballMesh.material=model.material;ballMesh.scale.setScalar(BALL_RADIUS);
     sim.deform();buildFarHoop();

@@ -43,8 +43,10 @@ function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
   const lead=G.stopElapsed===null?Math.max(0,start-G.t):0;
   if(G.stopElapsed===null){G.stopElapsed=0;sfx.tape(lead);tape(true,lead);}
   G.stopElapsed=Math.min(TAPE_STOP,G.stopElapsed+raw-lead);
+  if(G.stopElapsed>=TAPE_STOP)return Math.max(0,start+TAPE_STOP*.5-G.t);
   const u=G.stopElapsed/TAPE_STOP;
-  return Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
+  const d=Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
+  return d<1e-5?0:d;
 }
 // Zwischenbilder der Zeitlupe: Die Wiederholung spielt die aufgezeichneten Schritte unverändert ab (sonst liefe der Wurf anders aus),
 // aber mit halbem Tempo. Ohne Zwischenbilder war nur jedes zweite bis dritte Bild neu, und es ruckelte auf jedem Gerät.
@@ -112,7 +114,7 @@ const CULL={on:false,hide:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.S
 function cullView(){cam.updateMatrixWorld();CULL.f.setFromProjectionMatrix(CULL.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));}
 function offView(p){CULL.s.center.set(p.x,1,-p.z);return !CULL.f.intersectsSphere(CULL.s);}
 function posePlayer(p,i,dt){
-  const h=p.held,free=p.rig.glb&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
+  const h=p.held,free=p.rig.glb&&G.t>.05&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
   if(free&&(CULL.on&&!guide&&offView(p)||HALF.on&&!h&&(i+HALF.n)%2)){
     if(h){h.dt+=dt;h.travel+=p.travel||0;}else p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
   poseNow(p,dt);}
@@ -122,7 +124,8 @@ function poseNow(p,dt,own=p.travel||0){const h=p.held;if(!h){poseP(p,dt);return;
   const {travel,startX,startZ}=p,all=dt+h.dt,k=Math.min(1,.1/all);p.travel=(own+h.travel)*k;p.startX=p.x-(p.x-h.x)*k;p.startZ=p.z-(p.z-h.z)*k;p.held=null;
   poseP(p,all*k);Object.assign(p,{travel,startX,startZ});}
 function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=CULL.hide||offView(p);p.rig.body.visible=!off;
-  if(!off&&p.held&&p.held.dt>.04&&!guide)poseNow(p,0,0);}}
+  // Sofort nachholen ohne 40-ms-Verzögerung: einlaufende Spieler starten ab dem ersten sichtbaren Pixel flüssig
+  if(!off&&p.held&&!guide)poseNow(p,0,0);}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
