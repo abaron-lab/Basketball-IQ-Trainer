@@ -425,12 +425,13 @@ async function loadHoopKit(loader){
     const boltMat=new T3.MeshStandardMaterial({color:NEU?0x1f2840:0x363e4e,roughness:.4,metalness:.55});
     // Beweglicher Ring-Hals (kippt mit dem Ring sauber um den Scharnierbolzen bei z = -RIM_HINGE_Z)
     const neckMat=rimMat||new T3.MeshStandardMaterial({color:0xe8762c,roughness:.45});
-    const neck=new T3.Mesh(new T3.BoxGeometry(.112,.024,.044),neckMat);
-    neck.name='RimNeck';neck.position.set(0,-.004,-.250);parts[0].add(neck);
+    const neck=new T3.Group();neck.name='RimNeck';parts[0].add(neck);
+    const web=new T3.Mesh(new T3.BoxGeometry(.112,.024,.044),neckMat);web.position.set(0,-.004,-.250);neck.add(web);
     for(const sx of[-.056,.056]){
       const guss=new T3.Mesh(new T3.BoxGeometry(.012,.026,.042),neckMat);
-      guss.position.set(sx,-.008,-.250);parts[0].add(guss);
+      guss.position.set(sx,-.008,-.250);neck.add(guss);
     }
+    bakeParts(neck);
     toonify(basketball.scene);toonify(hoop.scene);toonify(net.scene);
     mesh.material.emissive.setHex(0x60605c);
     // Erst umschalten, wenn alle Modelle und die Knotenbelegung bereit sind.

@@ -277,6 +277,11 @@ function mergeGeo(list){let pos=[],nor=[],idx=[],off=0;
   list.forEach(([g,m])=>{const q=g.clone().applyMatrix4(m),p=q.attributes.position.array,n=q.attributes.normal.array;pos.push(...p);nor.push(...n);
     (q.index?Array.from(q.index.array):[...Array(p.length/3).keys()]).forEach(i=>idx.push(i+off));off+=p.length/3;});
   const o=new T3.BufferGeometry();o.setAttribute('position',new T3.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T3.Float32BufferAttribute(nor,3));o.setIndex(idx);return o;}
+// Feste Teile einer Gruppe je Material zu einem Netz zusammenfassen: gleiches Bild, aber ein Zeichenbefehl statt vieler.
+function bakeParts(group){const by=new Map();
+  for(const m of group.children.slice()){m.updateMatrix();const l=by.get(m.material);if(l)l.push([m.geometry,m.matrix]);else by.set(m.material,[[m.geometry,m.matrix]]);group.remove(m);}
+  for(const [mat,list] of by){const m=new T3.Mesh(mergeGeo(list),mat);m.castShadow=true;group.add(m);}
+  return group;}
 const armGeo=(()=>{const c=new T3.CylinderGeometry(.03,.05,.39,3,1,true),M4=()=>new T3.Matrix4();
   return mergeGeo([-1,1].map(s=>[c,M4().makeTranslation(s*.13,0,0).multiply(M4().makeRotationZ(-s*.38)).multiply(M4().makeTranslation(0,.2,0))]));})();
 const fanMat=new T3.MeshStandardMaterial({roughness:.8});
@@ -584,7 +589,7 @@ function addHoopHardware(mount,rimMat,steelMat,boltMat){
   }
   // Stabiler Anschlusskragen zwischen Ausleger und Ständer (basketPost bei z = -3,50)
   part(new T3.BoxGeometry(.32,.28,.34),steelMat,0,3.55,-3.50);
-  mount.add(hw);
+  mount.add(bakeParts(hw)); // 23 Teile, sonst 23 Zeichenbefehle (iPhone SE)
   return hw;
 }
 {const g=basketMount;

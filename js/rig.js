@@ -520,7 +520,10 @@ function shadowBody(lod,skeleton){
 // Während poseGLB zählt QUICK.e jede Änderung an einem Gelenk. Hat ein Knoten den aktuellen Stand schon, stimmt auch die ganze Kette
 // über ihm, und die Abfrage kostet nichts (vorher rund 700 Prüfungen je Figur und Bild). Wer in dieser Zeit etwas anderes als die
 // Drehung eines Knochens ändert (Wurzel, Position), ruft danach updateMatrixWorld auf, das zählt nur weiter.
-const QUICK={pose:false,e:0};
+// Arme, Beine und Kopf zählen je für sich (QUICK.l, Anfang in LIMB): Dreht sich ein Arm, bleiben Rumpf, Beine und der andere Arm
+// gültig. Alles andere zählt in QUICK.e und macht auch die Gliedmaßen ungültig.
+const QUICK={pose:false,e:0,l:[0,0,0,0,0,0]},LIMB=/^DEF-(?:(shoulder)|(thigh)|(neck))\.?([LR]?)$/;
+function quickCount(reg){if(reg)QUICK.l[reg]++;else QUICK.e++;}
 function quickSync(o){
   const f=o._quick,P=o.parent,p=o.position,q=o.quaternion,s=o.scale,c=f.c;let fresh=false;
   if(c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z){
@@ -532,16 +535,21 @@ function quickSync(o){
   if(fresh){if(P)o.matrixWorld.multiplyMatrices(P.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix);f.ver++;}
   o.matrixWorldNeedsUpdate=false;return fresh;}
 function quickWorld(up,down){
-  if(QUICK.pose&&!down){const f=this._quick;if(f.at===QUICK.e)return;if(up&&this.parent?._quick)this.parent.updateWorldMatrix(true,false);quickSync(this);if(up)f.at=QUICK.e;return;}
+  if(QUICK.pose&&!down){const f=this._quick;if(f.at===QUICK.e&&f.al===QUICK.l[f.reg])return;if(up&&this.parent?._quick)this.parent.updateWorldMatrix(true,false);quickSync(this);if(up){f.at=QUICK.e;f.al=QUICK.l[f.reg];}return;}
   if(up&&this.parent)this.parent.updateWorldMatrix(true,false);quickSync(this);
   if(down)for(const c of this.children)c.updateWorldMatrix(false,true);}
-function quickAll(force){if(QUICK.pose){QUICK.e++;return;}
+// Die Wurzel zählt beim Aufruf von updateMatrixWorld nur weiter, wenn sie selbst bewegt wurde: Drehungen der Knochen zählen schon
+// selbst. Wer in der Haltung etwas anderes verschiebt (der Mixer: Hüfte, BALL), zählt QUICK.e danach selbst weiter.
+function quickMoved(o){const c=o._quick.c,p=o.position,q=o.quaternion,s=o.scale;
+  return c[0]!==p.x||c[1]!==p.y||c[2]!==p.z||c[3]!==q._x||c[4]!==q._y||c[5]!==q._z||c[6]!==q._w||c[7]!==s.x||c[8]!==s.y||c[9]!==s.z;}
+function quickAll(force){if(QUICK.pose){if(this.parent?._quick||quickMoved(this))quickCount(this._quick.reg);return;}
   const fresh=quickSync(this),l=this.children;for(let i=0;i<l.length;i++){const c=l[i];
   if(c._quick&&!c.visible)continue;c.updateMatrixWorld(fresh||force);}}
 function quickBones(root){root.traverse(o=>{if(o.isMesh)return;
-  o._quick={at:-1,c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
+  const k=LIMB.exec(o.name),reg=k?(k[3]?5:(k[1]?1:3)+(k[4]==='R'?1:0)):o.parent?._quick?.reg||0;
+  o._quick={at:-1,al:-1,reg,c:new Float64Array(10).fill(NaN),ver:0,seen:-1,of:null,m:null};o.updateWorldMatrix=quickWorld;o.updateMatrixWorld=quickAll;
   // Die Euler-Winkel der Knochen liest niemand, sie nach jeder Drehung nachzuführen kostet nur Zeit
-  if(o.isBone)o.quaternion._onChange(()=>{QUICK.e++;});});}
+  if(o.isBone)o.quaternion._onChange(()=>quickCount(reg));});}
 function rotWorld(bone,q){const pq=bone.parent.getWorldQuaternion(_q3).normalize();bone.quaternion.premultiply(_q2.copy(pq).invert().multiply(q).multiply(pq)).normalize();bone.updateMatrixWorld(true);}
 // wie rotWorld, aber ohne die Kinder sofort zu aktualisieren (danach einmal updateMatrixWorld)
 // Die Figuren sind je Achse leicht verschieden gestreckt (root.scale). getWorldQuaternion liefert dann Drehungen, deren Länge nicht
@@ -587,6 +595,7 @@ function ik2(a,T,pole,w){
   if(w<.999){up.quaternion.slerp(ikUpper,1-w);lo.quaternion.slerp(ikLower,1-w);}
 }
 // Post-Mixer-Inertialisierung: dämpft sprunghafte Pose-Wechsel zwischen den 32 heterogenen Clips (inkl. …U)
+const _bowQ=new T3.Quaternion(),INERT_COS=Math.cos(.19); // halber Winkel zu .38
 const INERT_NAMES=['hips','spine001','spine002','spine003','shoulderL','shoulderR','upper_armL','upper_armR','forearmL','forearmR','handL','handR','thighL','thighR','shinL','shinR'];
 const _iqA=new T3.Quaternion(),_iqB=new T3.Quaternion(),_iqI=new T3.Quaternion();
 function inertPose(r,c,dt,switched,skipArms=false){
@@ -602,14 +611,14 @@ function inertPose(r,c,dt,switched,skipArms=false){
   for(let i=0;i<list.length;i++){
     const b=list[i],cur=b.quaternion,prev=c.inertPrev[i],raw=c.inertRaw[i],off=c.inertOff[i];
     // Sprung gegen die ungedämpfte Mixer-Pose des Vorframes messen (verhindert Rückkopplung bei schnellen Clips)
-    const rawAng=2*Math.acos(Math.min(1,Math.abs(raw.dot(cur))));
+    const jumped=Math.abs(raw.dot(cur))<INERT_COS;
     raw.copy(cur);
     if(skipArms&&armMask[i]){
       off.identity();
       prev.copy(cur);
       continue;
     }
-    if(switched||rawAng>.38){
+    if(switched||jumped){
       // Residualen Offset so setzen, dass off * cur == prev (nahtlose Fortsetzung)
       _iqA.copy(cur).invert();
       off.copy(prev).multiply(_iqA);
@@ -1298,7 +1307,7 @@ function poseGLB(p,dt){
   // zurückschreiben und danach neu sichern.
   const bones=r.skeleton.bones;
   if(r.clipQ)for(let i=0;i<bones.length;i++)bones[i].quaternion.fromArray(r.clipQ,i*4);
-  r.mx.far=!!c.far;r.mx.update(0);
+  r.mx.far=!!c.far;r.mx.update(0);QUICK.e++; // Hüfte und BALL verschoben
   r.clipQ??=new Float64Array(bones.length*4);
   for(let i=0;i<bones.length;i++)bones[i].quaternion.toArray(r.clipQ,i*4);
   inertPose(r,c,dt,clipSwitched,layupClip);
@@ -1334,8 +1343,8 @@ function poseGLB(p,dt){
     if(Math.abs(c.bow)>.005||Math.abs(twSum)>.005){r.root.updateMatrixWorld(true);
       const side=new T3.Vector3(lx,0,-lz);
       rotWorldN(r.B.spine001,_q1.setFromAxisAngle(side,c.bow*.45));rotWorldN(r.B.spine002,_q1.setFromAxisAngle(side,c.bow*.3));
-      rotWorldN(r.B.spine003,_q1.setFromAxisAngle(side,c.bow*.25));rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,twSum));
-      rotWorldN(r.B.head,_q1.setFromAxisAngle(side,-c.bow*.75));rotWorldN(r.B.head,_q1.setFromAxisAngle(UPV,-twSum));}
+      rotWorldN(r.B.spine003,_q1.setFromAxisAngle(UPV,twSum).multiply(_bowQ.setFromAxisAngle(side,c.bow*.25)));
+      rotWorldN(r.B.head,_q1.setFromAxisAngle(UPV,-twSum).multiply(_bowQ.setFromAxisAngle(side,-c.bow*.75)));}
     // Korbleger-Rumpf & Wurfschulter (Runde 3 — P2-D):
     // +15° Vorlage im tiefen Stemmschritt → -2,5° athletische Ganzkörper-Streckung am Scheitel-Release → +15° Hüftbeuge-Federung bei Landung!
     if(A?.k==='layup'&&r.B.hips&&r.B.spine001&&r.B.spine002&&r.B.spine003){
