@@ -51,7 +51,7 @@ function react(p,k,d,o){
 const FLOW_FREE_M=new Set(['stopDrive','driveB','pullB','delay','smother','pickPass']);
 function flowBusy(p,carrier){
   const sc=G.sc,c=G.choice;
-  if(p===carrier||p===shooter||p===ball.pass?.from||p.role===sc.cutter||c==='pass:'+p.role&&!p.missed)return true;
+  if(p===carrier||p===shooter||p.leapPending||p===ball.pass?.from||p.role===sc.cutter||c==='pass:'+p.role&&!p.missed)return true;
   // Dein Gegenspieler wartet nur, wenn das Ergebnis (defRun) ihn noch braucht.
   if(p.role==='M'&&!FLOW_FREE_M.has(c?sc.spots?.find(s=>'spot:'+s.id===c)?.res:sc.slowRes))return true;
   if(p.act&&!/pass|catch/.test(p.act.k))return true;
@@ -133,21 +133,23 @@ function looseBall(){
 function flowPlayers(){
   if(G.phase!=='outcome'||!G.sc){for(const p of players)p.flow=p.mood=null;return;}
   const carrier=ball.owner||ball.pass?.receiver||ball.fl?.receiver||null,mode=flowMode(carrier),chaser=looseBall();
+  const inbounds=G.sc?.play!=='inb'&&G.sc?.play!=='dinb';
   for(const p of players){
     if(p===chaser){p.mood=null;if(p.act&&/cheer|sad/.test(p.act.k))p.act=null;}
-    if(!pathDone(p)){p.flow=null;continue;}
+    if(!pathDone(p)||p.leapPending){p.flow=null;continue;}
     // Wer inzwischen den Ball hat oder bekommt, reagiert nicht mehr
     if(p.mood&&p===carrier)p.mood=null;
     if(p.mood&&!p.act&&p.spd<=MOOD_SPD){act(p,...p.mood);p.mood=null;}
     if(p.mood||p!==chaser&&flowBusy(p,carrier)){
       // Wartet auf seinen Einsatz oder reagiert: aus dem Lauf weich ausbremsen, danach stehen
-      p.flow=p!==shooter&&p.spd>.4?{x:p.flow?.x??p.vx,z:p.flow?.z??p.vz,tx:0,tz:0,acc:5,mode:null,at:G.t}:null;
+      // (ramp mitnehmen: sonst beginnt die Bremse in jedem Bild bei null, und die Figur gleitet ungebremst weiter)
+      p.flow=p!==shooter&&p.spd>.4?{x:p.flow?.x??p.ivx??p.vx,z:p.flow?.z??p.ivz??p.vz,tx:0,tz:0,acc:5,ramp:p.flow?.ramp,mode:null,at:G.t}:null;
       continue;
     }
     if(p.flow?.acc)p.flow=null;
     const moving=p.spd>1.2;
     let f=p.flow;
-    if(!f)f=p.flow={x:p.vx,z:p.vz,mode:null,at:G.t+(moving?0:.08+.35*ownPace(p,3)),goal:null};
+    if(!f)f=p.flow={x:p.ivx??p.vx,z:p.ivz??p.vz,mode:null,at:G.t+(moving?0:.08+.35*ownPace(p,3)),goal:null};
     if(f.mode!==mode){if(f.mode)f.at=G.t+.05+.25*ownPace(p,5);f.mode=mode;f.fresh=true;}
     if(G.t>=f.at){
       if(p===chaser)f.goal={...pt(ball.x+ball.free.vx*.35,ball.z+ball.free.vz*.35),v:4.4};
@@ -157,8 +159,9 @@ function flowPlayers(){
     }
     let tx=0,tz=0;
     if(f.goal){
-      const g={x:clamp(f.goal.x,-7,7),z:Math.min(f.goal.z,.9)};
+      const g={x:f.goal.x,z:f.goal.z};
       const act=carrier||shooter;if(p!==chaser&&mode!=='turn'&&act&&act.team==='off')clearOfAction(p,g,act);
+      g.x=clamp(g.x,-7,7);g.z=clamp(g.z,-25.8,1.15);
       const dx=g.x-p.x,dz=g.z-p.z,d=Math.hypot(dx,dz);
       // Weich ankommen: Tempo so, dass der Bremsweg reicht
       const v=d<.12?0:Math.min(f.goal.v*(.92+.16*ownPace(p,7)),Math.sqrt(2*FLOW.acc*.45*d));
@@ -169,16 +172,36 @@ function flowPlayers(){
       const x=p.x-q.x,z=p.z-q.z,d=Math.hypot(x,z);
       if(d<1&&d>.001){const k=(1-d)*2.2;tx+=x/d*k;tz+=z/d*k;}
     }
+    // Sanftes Einlenken vor Seiten- und Grundlinie, damit niemand aus dem Spielfeld driftet
+    if(inbounds){
+      if(Math.abs(p.x)>6.85)tx-=Math.sign(p.x)*clamp((Math.abs(p.x)-6.85)/.55,0,1)*3.5;
+      if(p.z>.95)tz-=clamp((p.z-.95)/.55,0,1)*3.5;
+      else if(p.z<-25.6)tz+=clamp((-25.6-p.z)/.55,0,1)*3.5;
+    }
     f.tx=tx;f.tz=tz;
   }
 }
 function flowStep(p,h){
   const f=p.flow,dx=f.tx-f.x,dz=f.tz-f.z,d=Math.hypot(dx,dz);
   const rate=f.acc||FLOW.acc,k=d>0?Math.min(1,rate*h/d):0;
-  // Weiches Anfahren der Beschleunigung beim Übergang aus evalPath verhindert abrupte Lean-Knicke
-  const blend=f.ramp=Math.min(1,(f.ramp||0)+h*7);
-  const s=k*(.35+.65*blend);
-  f.x+=dx*s;f.z+=dz*s;p.dx=f.x*h;p.dz=f.z*h;
+  // Weiches Anfahren ab 0 beim Übergang aus evalPath verhindert abrupte Geschwindigkeits- und Lean-Knicke
+  const prev=f.ramp||0;
+  f.ramp=Math.min(1,prev+h*6);
+  const s=prev<.05?k*Math.min(prev,.02):k*prev;
+  f.x+=dx*s;f.z+=dz*s;
+  if(G.sc?.play!=='inb'&&G.sc?.play!=='dinb'){
+    if(Math.abs(p.x)>7.05&&f.x*Math.sign(p.x)>0)f.x*=Math.max(0,1-clamp((Math.abs(p.x)-7.05)/.35,0,1)*12*h);
+    if(p.z>1.15&&f.z>0)f.z*=Math.max(0,1-clamp((p.z-1.15)/.35,0,1)*12*h);
+    else if(p.z<-25.85&&f.z<0)f.z*=Math.max(0,1-clamp((-25.85-p.z)/.35,0,1)*12*h);
+  }
+  p.dx=f.x*h;p.dz=f.z*h;
+  if(G.sc?.play!=='inb'&&G.sc?.play!=='dinb'){
+    const nx=p.x+p.dx,nz=p.z+p.dz;
+    if(nx>7.40&&p.dx>0){p.dx=Math.max(0,7.40-p.x);if(f.x>0)f.x=0;}
+    else if(nx<-7.40&&p.dx<0){p.dx=Math.min(0,-7.40-p.x);if(f.x<0)f.x=0;}
+    if(nz>1.48&&p.dz>0){p.dz=Math.max(0,1.48-p.z);if(f.z>0)f.z=0;}
+    else if(nz<-26.25&&p.dz<0){p.dz=Math.min(0,-26.25-p.z);if(f.z<0)f.z=0;}
+  }
 }
 // Der „Weg“ einer frei laufenden Figur ist ihr aktueller Platz: Folgeaktionen (goTo, passTo) starten von dort.
 function flowDone(p){p.path=[[0,p.x,p.z]];p.pt=0;p.lin=true;}

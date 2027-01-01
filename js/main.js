@@ -39,6 +39,7 @@ function shotUp(sc){const u=sc.shotUp;if(u.st===2)return;
       if(sc.reb)sc.reb();else ball.free={vx:-S.x/d*1.1,vy:4,vz:.25};},{shot:true});}}
 // Die Geschwindigkeit fällt mit einer S-Kurve auf null. Die Fläche bleibt eine halbe TAPE_STOP.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
+  if(G.stopElapsed!==null&&G.t<start-1e-4&&G.stopElapsed>=TAPE_STOP)G.stopElapsed=null;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
   const lead=G.stopElapsed===null?Math.max(0,start-G.t):0;
   if(G.stopElapsed===null){G.stopElapsed=0;sfx.tape(lead);tape(true,lead);}
@@ -140,6 +141,7 @@ function advanceSimulation(rdt,raw){
   // Zeitlupe bei Würfen, Blocks und Ballgewinnen
   let tsT=1;if(G.phase==='outcome'){if(ball.fl?.shot&&!ball.fl.motion?.hits&&ball.fl.t/ball.fl.d>.42)tsT=.3;if(G.slowT>0){G.slowT-=rdt;tsT=Math.min(tsT,.32);}}
   G.ts=lerp(G.ts,tsT,1-Math.exp(-rdt*(tsT<G.ts?18:6)));
+  if(G.phase!=='approach'&&G.stopElapsed!==null)G.stopElapsed=null;
   const dt=G.phase==='approach'?approachDt(rdt,raw):rdt*G.ts;
   const sceneDt=G.phase==='approach'&&G.stopElapsed!==null?dt:rdt;
   clock+=sceneDt;gclock+=dt;G.excite=Math.max(0,G.excite-dt*.45);ledTex.offset.x+=dt*.03;

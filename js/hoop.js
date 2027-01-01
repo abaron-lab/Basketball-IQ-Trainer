@@ -14,6 +14,7 @@ function boardImpact(s,dx,dy,dz){
 // is a lower bound on travel to impact, including grazing and high-speed shots.
 function moveAtRim(s,h,g,r){
   let hits=0;
+  s.lastImpact=0;s.lastBoardImp=0;
   for(let impact=0;impact<4&&h>1e-8;impact++){
     const dx=s.vx*h,dy=(s.vy-.5*g*h)*h,dz=s.vz*h;
     const board=boardImpact(s,dx,dy,dz);
@@ -37,13 +38,14 @@ function moveAtRim(s,h,g,r){
         const tx=s.vx-vn*nx,ty=s.vy-vn*ny,tz=s.vz-vn*nz;
         const retain=Math.max(0,1+.28*1.65*vn/(Math.hypot(tx,ty,tz)||1));
         s.vx=retain*tx-.65*vn*nx;s.vy=retain*ty-.65*vn*ny;s.vz=retain*tz-.65*vn*nz;
-        if(vn<-.09)hits++;
+        if(vn<-.09){hits++;s.lastImpact=Math.max(s.lastImpact,-vn);}
       }
       h*=1-u;
       break;
     }
     if(board<1&&u>=board){
       s.x+=dx*board;s.y+=dy*board;s.z+=dz*board-Math.sign(dz)*.0001;
+      s.lastBoardImp=Math.max(s.lastBoardImp,Math.abs(s.vz));
       s.vy=(s.vy-g*h*board)*.9;s.vx*=.9;s.vz*=-.48;
       s.boards=(s.boards||0)+1;h*=1-board;continue;
     }
@@ -73,7 +75,7 @@ function forecast(s){
   const trial={...s};
   for(let i=0;i<960;i++){
     const result=stepShot(trial,1/240,ringFrame);
-    if(result)return {result,hits:trial.hits,boards:trial.boards,bounced:trial.bouncedUp};
+    if(result)return {result,hits:trial.hits,boards:trial.boards,bounced:trial.bouncedUp,time:trial.time};
   }
   return {};
 }
@@ -84,25 +86,32 @@ function chooseShot(f,make,bank){
   // moveAtRim spiegeln. Nur Bahnen übernehmen, die das Brett wirklich berühren.
   if(f.layup&&bank&&ball.z<0){
     const glass=.36-BALL_RADIUS,side=Math.sign(ball.x)||1;
-    for(const h of [f.h,.44,.58]){
-      for(const depth of [.9,.78,1.05,.65]){
+    let best=null,bestScore=Infinity;
+    for(const h of [f.h,.32,.44,.58]){
+      for(const depth of [.9,.78,1.05,.65,.55,1.18]){
         const shot=shotLaunch({x:side*(make?-.025:.24),z:glass*(1+depth/.48)},f.d,h);
         const trial=forecast(shot);
-        if(trial.boards&&trial.result===(make?'score':'miss')&&(make||trial.hits))return shot;
+        if(trial.boards&&trial.result===(make?'score':'miss')&&(make||trial.hits)){
+          shot.expectedTime=trial.time;
+          if(!make)return shot;
+          const score=trial.hits*10+trial.time;
+          if(score<bestScore){bestScore=score;best=shot;if(trial.hits===0&&trial.time<f.d+.5)return best;}
+        }
       }
     }
+    if(best)return best;
   }
   if(!make&&f.spread){
     for(const offset of [-.25,-.28,-.31,-.34]){
       const shot=shotLaunch({x:offset*ux+f.spread*uz,z:offset*uz-f.spread*ux},f.d,f.h);
       const trial=forecast(shot);
-      if(trial.result==='miss'&&trial.hits)return shot;
+      if(trial.result==='miss'&&trial.hits){shot.expectedTime=trial.time;return shot;}
     }
   }
   if(!make){
     for(const offset of [-.29,-.32,-.35,-.38,-.41]){
       const shot=launch(offset),trial=forecast(shot);
-      if(trial.result==='miss'&&trial.hits)return shot;
+      if(trial.result==='miss'&&trial.hits){shot.expectedTime=trial.time;return shot;}
     }
     return launch(-.48);
   }
@@ -110,32 +119,33 @@ function chooseShot(f,make,bank){
     for(let i=0;i<=100;i++){
       const shot=launch(.19+i*.002);shot.bank=true;
       const trial=forecast(shot);
-      if(trial.result==='score'&&trial.bounced)return shot;
+      if(trial.result==='score'&&trial.bounced){shot.expectedTime=trial.time;return shot;}
     }
   }
   // Ein flacher Korbleger braucht bei großer seitlicher Reichweite mehr Höhe.
   for(const height of [f.h,Math.max(f.h,.6),Math.max(f.h,1+distance*.22)]){
-    const shot=launch(0,height);
-    if(forecast(shot).result==='score')return shot;
+    const shot=launch(0,height),trial=forecast(shot);
+    if(trial.result==='score'){shot.expectedTime=trial.time;return shot;}
   }
   return launch(0,1.3+distance*.55);
 }
 // Nur zur Korrektur einer abweichenden Bahn: erst über das Rohr heben,
-// dort nach innen bzw. außen führen und anschließend senkrecht fallen lassen.
+// dort nach innen bzw. außen führen und anschließend mit leichtem Versatz fallen lassen.
 function guideShot(s,make){
-  const radius=Math.hypot(s.x,s.z),target=make?0:.46;
-  const safe=make?radius<.045:radius>.405;
+  const radius=Math.hypot(s.x,s.z),target=make?.04:.46;
+  const safe=make?radius<.055:radius>.405;
   if(!make&&radius>=target){
     // Bereits außerhalb des Rings: natürliche Abprall-Geschwindigkeit beibehalten, nie zum Ring zurückreißen.
     s.vy=Math.min(-.9,s.vy);
     return;
   }
   if(s.y>.19||safe){
-    const dx=(radius?s.x/radius:0)*target-s.x,dz=(radius?s.z/radius:1)*target-s.z;
+    const ux=radius>1e-4?s.x/radius:1,uz=radius>1e-4?s.z/radius:0;
+    const dx=ux*target-s.x,dz=uz*target-s.z;
     const len=Math.hypot(dx,dz),spd=Math.min(3.5,len*15);
     s.vx=len?dx/len*spd:0;s.vz=len?dz/len*spd:0;
   }else{s.vx=0;s.vz=0;}
-  s.vy=safe?Math.min(-.9,s.vy):Math.max(.4,(.25-s.y)*12);
+  s.vy=safe?Math.min(make?-1.2:-.9,s.vy):Math.max(.4,(.25-s.y)*12);
 }
 // Alle Koordinaten im Ringraum (Y nach oben). Die 12 Aufhängungen erben rimG.
 class CordNet {
@@ -267,7 +277,8 @@ class CordNet {
     const near=!!ball.free?.inNet||by<.18&&by>-.68&&ball.x*ball.x+ball.z*ball.z<.39*.39;
     if(!near&&this.quiet>=1.6){this.contact=0;return;}
     const start=performance.now(),h=1/120;
-    this.ballPos.set(ball.x,by,-ball.z).applyQuaternion(this.rimInverse.copy(rimG.quaternion).invert());
+    const rimDy=rimG.position.y-RIM_BASE_Y,rimDz=rimG.position.z;
+    this.ballPos.set(ball.x,by-rimDy,-ball.z-rimDz).applyQuaternion(this.rimInverse.copy(rimG.quaternion).invert());
     if(this.quiet>=1.6)this.lastBall.copy(this.ballPos);
     this.quiet=near?0:this.quiet+dt;
     this.elapsed+=dt;
@@ -283,7 +294,8 @@ class CordNet {
         if(f.flight){
           const flight=f.flight;
           flight.netAge=(flight.netAge||0)+h;flight.motion.time+=h;
-          if(flight.netAge>=.6||flight.motion.time>=(flight.firstHit??flight.d)+1.5){
+          const releaseCutoff=Math.max((flight.firstHit??flight.d)+1.5,(flight.expectedTime||flight.d)+.85);
+          if(flight.netAge>=.6||flight.motion.time>=releaseCutoff){
             releaseShot(flight);break;
           }
         }
@@ -291,8 +303,14 @@ class CordNet {
           const s=f.entry.motion;
           s.x=ball.x;s.y=ball.y-rimHeight();s.z=ball.z;
           s.vx=f.vx;s.vy=f.vy;s.vz=f.vz;
+          const b0=s.boards||0,preVz=s.vz;
           const hits=moveAtRim(s,h,BALLF.g,rimFrame());
-          if(hits){f.entry.firstHit??=s.time;s.hits+=hits;sfx.rim();rimHit();}
+          if((s.boards||0)>b0)sfx.board?.(clamp((s.lastBoardImp||Math.abs(preVz))/5.5,.3,1));
+          if(hits){
+            const imp=s.lastImpact||Math.hypot(f.vx,f.vy,f.vz)*.65;
+            f.entry.firstHit??=s.time;s.hits+=hits;
+            sfx.rim(clamp((imp-.1)/4.5,.28,1));rimHit(imp);
+          }
           ball.x=s.x;ball.y=s.y+rimHeight();ball.z=s.z;
           f.vx=s.vx;f.vy=s.vy;f.vz=s.vz;
         }else{
@@ -301,11 +319,11 @@ class CordNet {
         }
         ball.spin-=11*h;
         this.ballTravel.set(f.vx*h,f.vy*h,-f.vz*h).applyQuaternion(this.rimInverse);
-        this.center.set(ball.x,ball.y-rimHeight(),-ball.z).applyQuaternion(this.rimInverse);
+        this.center.set(ball.x,ball.y-rimHeight()-rimDy,-ball.z-rimDz).applyQuaternion(this.rimInverse);
         this.predicted.copy(this.center);
       }else if(dropping&&f&&!f.inNet){
         bounceBall(f,h);
-        this.center.set(ball.x,ball.y-rimHeight(),-ball.z).applyQuaternion(this.rimInverse);
+        this.center.set(ball.x,ball.y-rimHeight()-rimDy,-ball.z-rimDz).applyQuaternion(this.rimInverse);
       }
       const load=this.step(h,(LITE||!FX.on)?5:8,near,coupled);
       pressure+=load;

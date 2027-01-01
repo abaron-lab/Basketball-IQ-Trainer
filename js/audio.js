@@ -46,10 +46,11 @@ function mix(){const a=AC;if(MIX||!a)return MIX;
     hp.connect(cv).connect(wg).connect(inp);Object.assign(MIX,{rev:hp,filter});}
   catch(e){inp.disconnect();inp.connect(court);}
   return MIX;}
-// Knoten ans Mischpult hängen: pan -1..1, wet = Anteil in den Hall, bus 'v' = Spracheingang (am stummen court vorbei, ohne Hall)
+// Knoten ans Mischpult hängen: pan -1..1, wet = Anteil in den Hall,
+// bus 'v' = Spracheingang (am stummen court vorbei, ohne Hall), bus 't' = direkt auf field (am court/filter vorbei, respektiert Stumm)
 function route(n,pan,wet,bus){const a=AC,M=mix();let o=n;
   if(pan&&a.createStereoPanner){const P=a.createStereoPanner();P.pan.value=clamp(pan,-1,1);o.connect(P);o=P;}
-  o.connect(bus==='v'?M.vin:M.inp);if(M.rev&&wet>0&&bus!=='v'){const g=a.createGain();g.gain.value=wet;o.connect(g).connect(M.rev);}}
+  o.connect(bus==='v'?M.vin:bus==='t'?M.field:M.inp);if(M.rev&&wet>0&&bus!=='v'&&bus!=='t'){const g=a.createGain();g.gain.value=wet;o.connect(g).connect(M.rev);}}
 // Raum: Lautstärke nach Abstand zur Kamera, Panorama nach Bildschirmposition, Hall- und Höhenverlust mit der Entfernung
 const SPV=new T3.Vector3();
 function spat(p){if(!p||!cam)return{v:1,pan:0,wet:.14,d:0};const d=Math.hypot(cam.position.x-p.x,cam.position.y-1,cam.position.z+p.z);
@@ -62,7 +63,7 @@ function smp(k,v,pv,p,o){const a=AC,L=SMP[k];if(!a||!L||!L.length)return false;i
     else g.gain.value=level;
     let n=s.connect(g);
     if(S.d>7){const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=clamp(17000-S.d*420,3500,17000);n=g.connect(f);}
-    route(n,S.pan,S.wet*(o&&o.wet!=null?o.wet:1));s.start(at);}catch(e){}return true;}
+    route(n,S.pan,S.wet*(o&&o.wet!=null?o.wet:1),o?.bus);s.start(at);}catch(e){}return true;}
 // Vorberechnete Publikumsgeräusche (einmal beim ersten ac()): Applaus (viele kurze Klatscher, Stereo) und ein „Oooh“
 // (Stimmen mit Vokal-Formanten, Ton fällt am Ende ab). Fehlen sie noch, bleibt das alte Rauschen.
 const PRE={};
@@ -94,7 +95,7 @@ const SYN={
   // abgebremst, dazu ein tiefer werdendes Brummen und ein sich schließender Tiefpass (Kassette/Video wird angehalten)
   tape(delay){const a=AC,t=a.currentTime+delay,d=TAPE_STOP,lp=a.createBiquadFilter(),g=a.createGain();lp.type='lowpass';lp.Q.value=.8;
     lp.frequency.setValueAtTime(7000,t);lp.frequency.exponentialRampToValueAtTime(160,t+d);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.02);g.gain.setValueAtTime(1,t+d*.55);g.gain.linearRampToValueAtTime(0,t+d);lp.connect(g);route(g,0,.12);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.02);g.gain.setValueAtTime(1,t+d*.55);g.gain.linearRampToValueAtTime(0,t+d);lp.connect(g);route(g,0,0,'t');
     const src=a.createBufferSource(),sg=a.createGain(),B=BED&&(BED.r&&BED.r.buf||BED.g&&BED.g.buf);src.buffer=B||noiseBuf(1);
     src.playbackRate.setValueAtTime(1,t);src.playbackRate.exponentialRampToValueAtTime(.04,t+d);sg.gain.value=B?.45:.05;src.connect(sg).connect(lp);src.start(t,B?Math.random()*4:0);src.stop(t+d+.05);
     [[160,'sawtooth',.05],[80,'triangle',.08]].forEach(([f,ty,v])=>{const o=osc(ty,f,t,d),h=a.createGain();o.frequency.exponentialRampToValueAtTime(f*.12,t+d);h.gain.value=v;o.connect(h).connect(lp);});},
@@ -107,9 +108,20 @@ const SYN={
   pass(p){const a=AC,t=a.currentTime,S=spat(p),nz=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain();nz.buffer=noiseBuf(.2);bp.type='bandpass';bp.Q.value=1.2;
     bp.frequency.setValueAtTime(700,t);bp.frequency.exponentialRampToValueAtTime(2200,t+.16);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09*S.v,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.19);
     nz.connect(bp).connect(g);route(g,S.pan,S.wet);nz.start(t);smp('catch',.16,.12,p,{wet:.6});},
+  // Acryl-/Glasbrett-Aufprall: kurzer gedämpfter Tiefton-Korpus (170–350 Hz) + scharfer 1,2-kHz-Glastap (~88 ms)
+  board(vol){const a=AC,t=a.currentTime,g=clamp(vol??.7,.25,1),S=spat(ball),out=a.createGain();out.gain.value=g*S.v;route(out,S.pan,S.wet*1.1);
+    const thud=osc('triangle',260,t,.09),tlp=a.createBiquadFilter(),tg=a.createGain();thud.frequency.exponentialRampToValueAtTime(165,t+.08);
+    tlp.type='lowpass';tlp.frequency.value=520;tg.gain.setValueAtTime(.001,t);tg.gain.linearRampToValueAtTime(.34,t+.004);tg.gain.exponentialRampToValueAtTime(.0008,t+.088);
+    thud.connect(tlp).connect(tg).connect(out);
+    const body=osc('sine',340,t,.07),bg=a.createGain();body.frequency.exponentialRampToValueAtTime(240,t+.065);
+    bg.gain.setValueAtTime(.001,t);bg.gain.linearRampToValueAtTime(.14,t+.003);bg.gain.exponentialRampToValueAtTime(.0008,t+.068);
+    body.connect(bg).connect(out);
+    const tap=a.createBufferSource(),bp=a.createBiquadFilter(),ng=a.createGain();tap.buffer=noiseBuf(.04);bp.type='bandpass';bp.frequency.value=1220;bp.Q.value=2.4;
+    ng.gain.setValueAtTime(.001,t);ng.gain.linearRampToValueAtTime(.24,t+.002);ng.gain.exponentialRampToValueAtTime(.0008,t+.028);
+    tap.connect(bp).connect(ng).connect(out);tap.start(t);},
 };
 function syn(k,p){if(!AC||muted)return;try{SYN[k](p);}catch(e){}}
-let sqkT=0;
+let sqkT=0,rimT=-1e9,boardT=-1e9;
 // Publikum im Hintergrund: Gemurmel aus ~24 synthetischen Stimmen (Puls + Rauschen durch zwei Formant-Resonatoren,
 // Silben mit Pausen), einmal als 6-s-Schleife berechnet, zwei versetzte Wiedergaben. Lautstärke folgt G.excite, aus im Menü/stumm.
 let BED=null;
@@ -167,11 +179,13 @@ function updBed(rdt){const a=AC;if(!a||a.state!=='running'||muted&&!BED||G.phase
   BED.r.gain.setTargetAtTime(on?.32*ex:0,a.currentTime,ex>BED.ex?.12:.6);BED.ex=ex;}
 // Blende den vollständigen Mix aus, einschließlich Hall und laufender Publikumsreaktionen.
 function tape(stop,delay=0){const a=AC;if(!a)return;const t=a.currentTime+delay;
-  const {court,filter}=mix(),end=t+(stop?TAPE_STOP:.045),g=court.gain;if(!stop)MIX.quietFor=null;
-  g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(stop?0:1,end);
-  if(filter){const f=filter.frequency;f.cancelScheduledValues(t);f.setValueAtTime(f.value,t);f.exponentialRampToValueAtTime(stop?220:a.sampleRate/2,end);}
+  const {court,filter}=mix(),end=t+(stop?TAPE_STOP:.008),g=court.gain,curG=g.value;if(!stop)MIX.quietFor=null;
+  g.cancelScheduledValues(t);g.setValueAtTime(curG,t);g.linearRampToValueAtTime(stop?0:1,end);
+  if(filter){const f=filter.frequency,nyq=a.sampleRate*.5,curF=Math.max(20,f.value);f.cancelScheduledValues(t);
+    if(stop){f.setValueAtTime(curF,t);f.exponentialRampToValueAtTime(220,end);}
+    else{f.setValueAtTime(nyq,t);if(!delay)f.value=nyq;}}
   [BED?.g,BED?.r].forEach(layer=>layer?.srcs?.forEach(([src,rate])=>{
-    const p=src.playbackRate;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);
+    const p=src.playbackRate,curP=p.value;p.cancelScheduledValues(t);p.setValueAtTime(curP,t);
     p.linearRampToValueAtTime(stop?0:rate,t+(stop?TAPE_STOP:.3));
   }));
 }
@@ -215,6 +229,8 @@ const sfx={call:courtCall,crowd:()=>{G.excite=Math.max(G.excite,.9);smp('cheer',
   ooh:()=>smp('gasp',.7,.035,null,{wet:.45,at:.09})||playBuf(PRE.ooh,1.1,.92+Math.random()*.16,.4)||crowdN(1.1,.35,520,.3),
   dribble:p=>smp('dribble',.38,.06,p)||tone(120,.07,'sine',.18,60,0,p),catch:p=>smp('catch',.38,.08,p),bounce:(p,v=1)=>smp('dribble',.32*v,.1,p,{wet:1.4}),
   squeak:p=>{if(clock-sqkT<.9||Math.random()<.4)return;sqkT=clock;return smp('squeak',p===ROLE.H?.12:.08,.1,p);},step:(p,v)=>smp('step',v,.12,p,{wet:.5}),
-  tape:delay=>smp('tape',.52,0,null,{wet:0,at:delay})||syn('tape',delay),swish:()=>smp('swish',.85,.05,ball,{wet:1.6})||noise(.35,.25,2500),good:()=>syn('good'),bad:()=>syn('bad'),buzz:()=>syn('buzz'),
-  rim:()=>smp('rim',.65,.05,ball,{wet:1.8})||tone(330,.2,'triangle',.12,200),release:p=>smp('release',.33,.05,p),pass:p=>sfx.release(p||ball.owner)||syn('pass',p||ball.owner)};
+  tape:delay=>smp('tape',.52,0,null,{wet:0,at:delay,bus:'t'})||syn('tape',delay),swish:()=>smp('swish',.85,.05,ball,{wet:1.6})||noise(.35,.25,2500),good:()=>syn('good'),bad:()=>syn('bad'),buzz:()=>syn('buzz'),
+  rim:(vol=.75)=>{const now=performance.now();if(now-rimT<90)return false;rimT=now;const g=clamp(vol,.25,1);if(!smp('rim',.85*g,.05,ball,{wet:1.8}))tone(330,.2,'triangle',.16*g,200,0,ball);return true;},
+  board:(vol=.7)=>{const now=performance.now();if(now-boardT<80)return false;boardT=now;syn('board',clamp(vol,.25,1));return true;},
+  release:p=>smp('release',.33,.05,p),pass:p=>sfx.release(p||ball.owner)||syn('pass',p||ball.owner)};
 

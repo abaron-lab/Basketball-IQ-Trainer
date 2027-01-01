@@ -307,11 +307,12 @@ function makeCrowd(people,parent,random=Math.random){
 // eine für die Sitzflächen. Die Darstellung kennt keine Spielerkollisionen.
 let hallDetail=LITE?0:MOBILE?1:2, hallEvent=null, fanTime=-Infinity;
 function hallReaction(winner){
+  if(hallEvent&&hallEvent.winner===winner&&gclock>=hallEvent.at&&gclock-hallEvent.at<.35)return;
   hallEvent={winner,at:gclock};
-  if(winner==='def'&&HTEAM==='off'){
-    G.excite=Math.max(G.excite,.38);
-    sfx.ooh();
-    for(const p of players)if(p.team==='off'&&!p.act)act(p,'sad',1.1);
+  if(winner==='def'&&typeof HTEAM!=='undefined'&&HTEAM==='off'){
+    G.excite=Math.max(G.excite||0,.48);
+    // Kein „Oooh“ bei Fehlwurf, Block oder abgefangenem Pass. Wer noch läuft, läuft erst aus (react), statt stehen zu bleiben
+    for(const p of players)if(p.team==='off'&&!p.act)react(p,'sad',1.1);
   }
   for(const p of players)p.rig.expression?.(p.team===winner?1:-1);
 }
@@ -484,11 +485,17 @@ const NR=6,NS=20,netGeo=new T3.BufferGeometry();
 const RIM_BASE_Y=3.05,RIM_HINGE_Z=.268;
 const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0,rimA:0,rimV:0};
 function netKick(vx,vz){if(cordNet){cordNet.kick(vx,-vz,.11);return;}NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
-function rimHit(){
+function rimHit(impactSpeed){
   NET.rim=1;
   const v=ball.fl?.motion||ball.free;
-  // Impulsabhängiges Breakaway-Nachgeben nach unten (deterministisch aus der Ballgeschwindigkeit)
-  const imp=v?.85+clamp((-v.vy+Math.hypot(v.vx,v.vz)*.38)*.16,.2,1.25):1.3;
+  // Impulsabhängiges Breakaway-Nachgeben nach unten (monoton proportional zur Aufprallgeschwindigkeit vor dem Abprall)
+  let imp;
+  if(typeof impactSpeed==='number'&&Number.isFinite(impactSpeed)&&impactSpeed>0){
+    imp=clamp(.45+impactSpeed*.28,.55,2.65);
+  }else{
+    const sp=v?Math.max(Math.abs(v.vy),Math.hypot(v.vx,v.vz)*.5):2.5;
+    imp=clamp(.45+sp*.28,.55,2.4);
+  }
   NET.rimV=clamp(NET.rimV+imp,-2.5,2.8);
   if(cordNet){
     // Die Richtung des Abprallers bestimmt die Bewegung des Netzes im Replay.
