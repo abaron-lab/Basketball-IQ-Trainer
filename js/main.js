@@ -39,12 +39,15 @@ function shotUp(sc){const u=sc.shotUp;if(u.st===2)return;
       if(sc.reb)sc.reb();else ball.free={vx:-S.x/d*1.1,vy:4,vz:.25};},{shot:true});}}
 // Die Geschwindigkeit fällt mit einer S-Kurve auf null. Die Fläche bleibt eine halbe TAPE_STOP.
 function approachDt(rdt,raw){const start=G.sc.T-TAPE_STOP/2;
+  if(G.stopElapsed!==null&&G.t<start-1e-4&&G.stopElapsed>=TAPE_STOP)G.stopElapsed=null;
   if(G.stopElapsed===null&&G.t+rdt<start)return rdt;
   const lead=G.stopElapsed===null?Math.max(0,start-G.t):0;
   if(G.stopElapsed===null){G.stopElapsed=0;sfx.tape(lead);tape(true,lead);}
   G.stopElapsed=Math.min(TAPE_STOP,G.stopElapsed+raw-lead);
+  if(G.stopElapsed>=TAPE_STOP)return Math.max(0,start+TAPE_STOP*.5-G.t);
   const u=G.stopElapsed/TAPE_STOP;
-  return Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
+  const d=Math.max(0,start+TAPE_STOP*u*(1-u*u*(1-u*.5))-G.t);
+  return d<1e-5?0:d;
 }
 // Zwischenbilder der Zeitlupe: Die Wiederholung spielt die aufgezeichneten Schritte unverändert ab (sonst liefe der Wurf anders aus),
 // aber mit halbem Tempo. Ohne Zwischenbilder war nur jedes zweite bis dritte Bild neu, und es ruckelte auf jedem Gerät.
@@ -112,9 +115,9 @@ const CULL={on:false,hide:false,f:new T3.Frustum(),m:new T3.Matrix4(),s:new T3.S
 function cullView(){cam.updateMatrixWorld();CULL.f.setFromProjectionMatrix(CULL.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));}
 function offView(p){CULL.s.center.set(p.x,1,-p.z);return !CULL.f.intersectsSphere(CULL.s);}
 function posePlayer(p,i,dt){
-  const h=p.held,free=p.rig.glb&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
-  if(free&&(CULL.on&&!guide&&offView(p)||HALF.on&&!h&&(i+HALF.n)%2)){
-    if(h){h.dt+=dt;h.travel+=p.travel||0;}else p.held={dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
+  const h=p.held,away=CULL.on&&!guide&&offView(p),free=p.rig.glb&&G.t>.05&&p!==Hd&&p!==shooter&&p!==ball.owner&&!p.act&&p!==ball.pass?.receiver&&p!==ball.fl?.receiver&&p!==ball.fl?.pass?.receiver&&/approach|outcome/.test(G.phase);
+  if(free&&(away||HALF.on&&!h&&(i+HALF.n)%2)){
+    if(h){h.dt+=dt;h.travel+=p.travel||0;h.away||=away;}else p.held={away,dt,travel:p.travel||0,x:p.startX,z:p.startZ};return;}
   poseNow(p,dt);}
 function poseNow(p,dt,own=p.travel||0){const h=p.held;if(!h){poseP(p,dt);return;}
   // Der nachgeholte Weg gilt nur für diese Haltung, danach steht wieder der Weg des letzten Bildes in p
@@ -122,7 +125,9 @@ function poseNow(p,dt,own=p.travel||0){const h=p.held;if(!h){poseP(p,dt);return;
   const {travel,startX,startZ}=p,all=dt+h.dt,k=Math.min(1,.1/all);p.travel=(own+h.travel)*k;p.startX=p.x-(p.x-h.x)*k;p.startZ=p.z-(p.z-h.z)*k;p.held=null;
   poseP(p,all*k);Object.assign(p,{travel,startX,startZ});}
 function cullPlayers(){cullView();for(const p of players){if(!p.rig.glb)continue;const off=CULL.hide||offView(p);p.rig.body.visible=!off;
-  if(!off&&p.held&&p.held.dt>.04&&!guide)poseNow(p,0,0);}}
+  // Wer ins Bild läuft, wird sofort nachgeholt. Nebenfiguren der Sparstufe (HALF) warten dagegen auf ihr nächstes Bild,
+  // sonst rechnet das Gerät doch wieder jede Figur in jedem Bild.
+  if(!off&&p.held&&!guide&&(p.held.away||p.held.dt>.04))poseNow(p,0,0);}}
 function advanceSimulation(rdt,raw){
   if(G.phase==='decide'){
     if(guide)return;
@@ -137,6 +142,7 @@ function advanceSimulation(rdt,raw){
   // Zeitlupe bei Würfen, Blocks und Ballgewinnen
   let tsT=1;if(G.phase==='outcome'){if(ball.fl?.shot&&!ball.fl.motion?.hits&&ball.fl.t/ball.fl.d>.42)tsT=.3;if(G.slowT>0){G.slowT-=rdt;tsT=Math.min(tsT,.32);}}
   G.ts=lerp(G.ts,tsT,1-Math.exp(-rdt*(tsT<G.ts?18:6)));
+  if(G.phase!=='approach'&&G.stopElapsed!==null)G.stopElapsed=null;
   const dt=G.phase==='approach'?approachDt(rdt,raw):rdt*G.ts;
   const sceneDt=G.phase==='approach'&&G.stopElapsed!==null?dt:rdt;
   clock+=sceneDt;gclock+=dt;G.excite=Math.max(0,G.excite-dt*.45);ledTex.offset.x+=dt*.03;

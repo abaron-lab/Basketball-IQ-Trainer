@@ -10,8 +10,9 @@ const state=read('js/state.js');
 vm.runInContext(read('js/rig.js').match(/const BALL_RADIUS=[^;]+;/)[0],context);
 vm.runInContext(state.match(/const BALLF=[^;]+;/)[0],context);
 vm.runInContext(`
-const T3=THREE,ball={},players=[],G={phase:'outcome',slowT:0};
-const rimG=new T3.Group(),sfx={rim(){},bounce(){}},FX={on:true},LITE=false;
+const T3=THREE,ball={spinAxis:new THREE.Vector3(1,0,0)},players=[],G={phase:'outcome',slowT:0};
+const RIM_BASE_Y=3.05,rimG=new T3.Group();rimG.position.y=RIM_BASE_Y;
+const sfx={rim(){},bounce(){}},FX={on:true},LITE=false;
 let height, scores, calls, verdict,cordNet;
 function rimHeight(){return height;}
 function score(){scores++;}
@@ -19,6 +20,7 @@ function rimHit(){rimG.rotation.x=.07;}
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),smooth=v=>v*v*(3-2*v),lerp=(a,b,t)=>a+(b-a)*t;
 `, context);
 vm.runInContext(read('js/hoop.js'), context);
+vm.runInContext(state.match(/function setRollAxis[\s\S]*?\n}/)[0],context);
 vm.runInContext(state.slice(state.indexOf('function bounceBall')),context);
 vm.runInContext(`
 function run(x,z,y,d,h,make,bank,alter){

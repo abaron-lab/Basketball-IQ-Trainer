@@ -190,7 +190,18 @@ function buildScenario(seed,play,variant){
   // Bereits im ersten Bild zum neuen Ballführer schauen. Sonst drehen
   // sich Verteidiger mit fest aufgesetzten Füßen vom Korb zum Ball.
   ball.x=owner.x;ball.z=owner.z;ball.y=1.18;
-  for(const p of players)if(p!==owner)p.ang=angTo(owner.x-p.x,owner.z-p.z);
+  for(const p of players)if(p!==owner){
+    p.ang=angTo(owner.x-p.x,owner.z-p.z);
+    if(p.team==='def'&&p.path?.length>=2&&p.path[0][0]<=.01){
+      const dt0=p.path[1][0]-p.path[0][0];
+      if(dt0>.05){
+        const dx=p.path[1][1]-p.path[0][1],dz=p.path[1][2]-p.path[0][2],d=Math.hypot(dx,dz);
+        const bx=owner.x-p.x,bz=owner.z-p.z,bd=Math.hypot(bx,bz);
+        const toward=d>.05&&bd>.05?(dx*bx+dz*bz)/(d*bd):0;
+        if(d/dt0>3.8&&toward<.2){p.ang=angTo(dx,dz);p.sprint=true;}
+      }
+    }
+  }
   return frameScenario(info,T,seed,play,variant,owner);
 }
 // Kamera-Rahmen und Pass-Tasten für den Entscheidungsmoment (auch für die zweite Entscheidung, js/follow.js)

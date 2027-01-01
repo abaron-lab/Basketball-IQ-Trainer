@@ -277,6 +277,11 @@ function mergeGeo(list){let pos=[],nor=[],idx=[],off=0;
   list.forEach(([g,m])=>{const q=g.clone().applyMatrix4(m),p=q.attributes.position.array,n=q.attributes.normal.array;pos.push(...p);nor.push(...n);
     (q.index?Array.from(q.index.array):[...Array(p.length/3).keys()]).forEach(i=>idx.push(i+off));off+=p.length/3;});
   const o=new T3.BufferGeometry();o.setAttribute('position',new T3.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T3.Float32BufferAttribute(nor,3));o.setIndex(idx);return o;}
+// Feste Teile einer Gruppe je Material zu einem Netz zusammenfassen: gleiches Bild, aber ein Zeichenbefehl statt vieler.
+function bakeParts(group){const by=new Map();
+  for(const m of group.children.slice()){m.updateMatrix();const l=by.get(m.material);if(l)l.push([m.geometry,m.matrix]);else by.set(m.material,[[m.geometry,m.matrix]]);group.remove(m);}
+  for(const [mat,list] of by){const m=new T3.Mesh(mergeGeo(list),mat);m.castShadow=true;group.add(m);}
+  return group;}
 const armGeo=(()=>{const c=new T3.CylinderGeometry(.03,.05,.39,3,1,true),M4=()=>new T3.Matrix4();
   return mergeGeo([-1,1].map(s=>[c,M4().makeTranslation(s*.13,0,0).multiply(M4().makeRotationZ(-s*.38)).multiply(M4().makeTranslation(0,.2,0))]));})();
 const fanMat=new T3.MeshStandardMaterial({roughness:.8});
@@ -307,11 +312,12 @@ function makeCrowd(people,parent,random=Math.random){
 // eine für die Sitzflächen. Die Darstellung kennt keine Spielerkollisionen.
 let hallDetail=LITE?0:MOBILE?1:2, hallEvent=null, fanTime=-Infinity;
 function hallReaction(winner){
+  if(hallEvent&&hallEvent.winner===winner&&gclock>=hallEvent.at&&gclock-hallEvent.at<.35)return;
   hallEvent={winner,at:gclock};
-  if(winner==='def'&&HTEAM==='off'){
-    G.excite=Math.max(G.excite,.38);
-    sfx.ooh();
-    for(const p of players)if(p.team==='off'&&!p.act)act(p,'sad',1.1);
+  if(winner==='def'&&typeof HTEAM!=='undefined'&&HTEAM==='off'){
+    G.excite=Math.max(G.excite||0,.48);
+    // Kein „Oooh“ bei Fehlwurf, Block oder abgefangenem Pass. Wer noch läuft, läuft erst aus (react), statt stehen zu bleiben
+    for(const p of players)if(p.team==='off'&&!p.act)react(p,'sad',1.1);
   }
   for(const p of players)p.rig.expression?.(p.team===winner?1:-1);
 }
@@ -481,51 +487,127 @@ const NR=6,NS=20,netGeo=new T3.BufferGeometry();
   for(let r=0;r<=NR;r++)for(let i=0;i<=NS;i++){const k=r*(NS+1)+i;uv[k*2]=i/NS*7;uv[k*2+1]=1-r/NR*1.6;
     if(r<NR&&i<NS){const a=k,b=k+1,c=k+NS+1,d=k+NS+2;idx.push(a,c,b,b,c,d);}}
   netGeo.setAttribute('position',new T3.BufferAttribute(pos,3));netGeo.setAttribute('uv',new T3.BufferAttribute(uv,2));netGeo.setIndex(idx);}
-const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0};
+const RIM_BASE_Y=3.05,RIM_HINGE_Z=.268;
+const NET={st:0,stV:0,bu:0,buV:0,ox:0,oxV:0,oz:0,ozV:0,wob:0,rim:0,rimA:0,rimV:0};
 function netKick(vx,vz){if(cordNet){cordNet.kick(vx,-vz,.11);return;}NET.stV+=3.2;NET.buV+=4.5;NET.oxV+=vx*.5;NET.ozV-=vz*.5;NET.wob=1;}
-function rimHit(){NET.rim=1;if(cordNet){
+function rimHit(impactSpeed){
+  NET.rim=1;
+  const v=ball.fl?.motion||ball.free;
+  // Impulsabhängiges Breakaway-Nachgeben nach unten (monoton proportional zur Aufprallgeschwindigkeit vor dem Abprall)
+  let imp;
+  if(typeof impactSpeed==='number'&&Number.isFinite(impactSpeed)&&impactSpeed>0){
+    imp=clamp(.45+impactSpeed*.28,.55,2.65);
+  }else{
+    const sp=v?Math.max(Math.abs(v.vy),Math.hypot(v.vx,v.vz)*.5):2.5;
+    imp=clamp(.45+sp*.28,.55,2.4);
+  }
+  NET.rimV=clamp(NET.rimV+imp,-2.5,2.8);
+  if(cordNet){
     // Die Richtung des Abprallers bestimmt die Bewegung des Netzes im Replay.
-    const v=ball.fl?.motion||ball.free;
     if(v)cordNet.kick(clamp(v.vx*.12,-.55,.55),clamp(-v.vz*.12,-.4,.4),.15);
     else cordNet.kick(0,0,.15);
     return;
   }NET.oxV+=rand(-1.5,1.5);NET.ozV+=rand(-1,1);NET.stV+=.8;NET.wob=.6;}
-function updNet(dt,t){const N=NET;
-  if(cordNet){
-    N.rim=Math.max(0,N.rim-dt*2.2);
-    rimG.rotation.set(Math.sin(t*46)*N.rim*N.rim*.045,0,Math.cos(t*39)*N.rim*N.rim*.032);
-    cordNet.update(dt);return;
+function stepRimHinge(dt){
+  const N=NET;
+  N.rim=Math.max(0,N.rim-dt*2.2);
+  if(dt>1e-4&&(Math.abs(N.rimA)>1e-5||Math.abs(N.rimV)>1e-5)){
+    // Gedämpfter Stahl-Feder-Dämpfer am Scharnier (120-Hz-Teilschritte, kein Durchdringen der Glasscheibe)
+    const n=Math.max(1,Math.ceil(dt*120)),h=dt/n;
+    for(let i=0;i<n;i++){
+      N.rimV+=(-480*N.rimA-18*N.rimV)*h;
+      N.rimA=clamp(N.rimA+N.rimV*h,-.016,.135);
+    }
+    if(Math.abs(N.rimA)<1e-4&&Math.abs(N.rimV)<1e-3){N.rimA=0;N.rimV=0;}
   }
+  if(rimG){
+    // Exakte Drehung um den Scharnierbolzen (0, RIM_BASE_Y, -RIM_HINGE_Z): Bolzen bleibt ortsfest, Ring kippt vorn nach unten
+    rimG.rotation.set(N.rimA,0,0);
+    rimG.position.set(0,RIM_BASE_Y-RIM_HINGE_Z*Math.sin(N.rimA),-RIM_HINGE_Z*(1-Math.cos(N.rimA)));
+  }
+}
+function updNet(dt,t){const N=NET;
+  stepRimHinge(dt);
+  if(cordNet){cordNet.update(dt);return;}
   if(dt>0){for(const[x,v,k,c]of[['st','stV',140,7],['bu','buV',170,9],['ox','oxV',90,5],['oz','ozV',90,5]]){N[v]+=(-k*N[x]-c*N[v])*dt;N[x]+=N[v]*dt;}
-    N.wob=Math.max(0,N.wob-dt*1.2);N.rim=Math.max(0,N.rim-dt*2.2);}
+    N.wob=Math.max(0,N.wob-dt*1.2);}
   const p=netGeo.attributes.position.array;let k=0;
   for(let r=0;r<=NR;r++){const f=r/NR,y=-f*.44*(1+N.st*f*.9),rad=lerp(.222,.128,f)*(1+N.bu*.55*Math.sin(Math.PI*f*.9))+.012*Math.sin(f*7+t*3)*f,
       ox=N.ox*f*f*.5,oz=N.oz*f*f*.5;
     for(let i=0;i<=NS;i++){const a=i/NS*Math.PI*2+(r%2)*.0,w=N.wob*.025*f*Math.sin(a*3+t*16);
       p[k++]=Math.cos(a)*(rad+w)+ox;p[k++]=y;p[k++]=Math.sin(a)*(rad+w)+oz;}}
-  netGeo.attributes.position.needsUpdate=true;netGeo.computeVertexNormals();
-  if(rimG){rimG.rotation.x=Math.sin(t*46)*N.rim*N.rim*.045;rimG.rotation.z=Math.cos(t*39)*N.rim*N.rim*.032;}}
+  netGeo.attributes.position.needsUpdate=true;netGeo.computeVertexNormals();}
 const netTex=canvasTex(128,128,(g,w)=>{g.clearRect(0,0,w,w);g.strokeStyle=CLUB_LINE;g.lineWidth=7;g.lineCap='round';
   g.beginPath();g.moveTo(0,0);g.lineTo(w,w);g.moveTo(w,0);g.lineTo(0,w);g.moveTo(-w/2,w/2);g.lineTo(w/2,w*1.5);g.moveTo(w/2,-w/2);g.lineTo(w*1.5,w/2);g.moveTo(w/2,w*1.5);g.lineTo(w*1.5,w/2);g.moveTo(-w/2,w/2);g.lineTo(w/2,-w/2);g.stroke();});
 netTex.wrapS=netTex.wrapT=T3.RepeatWrapping;
 const basketMount=new T3.Group();
 let rimG=null,basketPost=null,basketBase=null,farHoop=null;
-function rimHeight(){return rimG.position.y+basketMount.position.y;}
+function rimHeight(){return RIM_BASE_Y+basketMount.position.y;}
+// Konstruktiv korrekte Korb-/Brett-Befestigung: feste FIBA-Montageplatte unterhalb der Ringlinie, Federgehäuse mit
+// Scharnierbolzen und rückseitiger Stahl-H-Rahmen (Gegenplatte + Diagonalstreben + Eckklammern + Auslegerkragen).
+function addHoopHardware(mount,rimMat,steelMat,boltMat){
+  const hw=new T3.Group();hw.name='HoopHardware';
+  const part=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{
+    const m=new T3.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;hw.add(m);return m;
+  };
+  const strut=(a,b,w,h,mat)=>{
+    const va=new T3.Vector3(...a),vb=new T3.Vector3(...b),dir=vb.clone().sub(va),len=dir.length();
+    const m=new T3.Mesh(new T3.BoxGeometry(w,h,len),mat);
+    m.position.copy(va).add(vb).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new T3.Vector3(0,0,1),dir.normalize());
+    m.castShadow=true;hw.add(m);return m;
+  };
+  // 1. Vordere Montageplatte (FIBA: unterhalb der Ringlinie y=3,05, bündig auf Glasvorderseite z=-0,360, kein Clipping ins Zielfeld)
+  part(new T3.BoxGeometry(.156,.122,.012),rimMat,0,RIM_BASE_Y-.056,-.354);
+  // 4 sichtbare Montagebolzen (schrauben Platte durchs Glas an die rückseitige Gegenplatte)
+  const boltGeo=new T3.CylinderGeometry(.0065,.0065,.012,8);
+  for(const sx of[-.054,.054])for(const sy of[-.018,-.084]){
+    part(boltGeo,boltMat,sx,RIM_BASE_Y+sy,-.346,Math.PI/2);
+  }
+  // Breakaway-Federgehäuse (fest an der Platte) + Scharnier-Ohren & Stahlbolzen bei z = -0,268
+  part(new T3.BoxGeometry(.126,.070,.082),rimMat,0,RIM_BASE_Y-.040,-.310);
+  for(const sx of[-.066,.066])part(new T3.BoxGeometry(.012,.038,.032),rimMat,sx,RIM_BASE_Y-.012,-.276);
+  part(new T3.CylinderGeometry(.0075,.0075,.148,10),boltMat,0,RIM_BASE_Y-.006,-RIM_HINGE_Z,0,0,Math.PI/2);
+
+  // 2. Rückseitiger Stahl-H-Rahmen & Kraftableitung hinter dem Glas (z <= -0,390: schließt 10-mm-Luftspalt!)
+  // Massive Gegenplatte exakt hinter den Ringbolzen (übernimmt die Ringlast durch die Scheibe)
+  part(new T3.BoxGeometry(.21,.18,.024),steelMat,0,RIM_BASE_Y-.048,-.402);
+  // Zentrale vertikale Stahl-Wirbelsäule von Ring-Gegenplatte (y=2,95) hoch zum Ausleger-Kopf (y=3,65)
+  part(new T3.BoxGeometry(.13,.76,.068),steelMat,0,3.31,-.430);
+  // Ausleger-Kopfkragen schließt bündig an Ausleger (z=-0,40) und Wirbelsäule an
+  part(new T3.BoxGeometry(.24,.24,.20),steelMat,0,3.55,-.485);
+  // Zwei schräge Druck-/Zugstreben vom Ausleger direkt auf die Ring-Gegenplatte (unverkennbarer Lastpfad)
+  for(const sx of[-.055,.055])strut([sx,3.01,-.425],[sx*.8,3.53,-.82],.042,.042,steelMat);
+  // H-Rahmen hinter der Glasscheibe (oberer/unterer Querträger + linke/rechte Pfosten + 4 Eckklammern)
+  part(new T3.BoxGeometry(1.78,.044,.034),steelMat,0,3.92,-.409);
+  part(new T3.BoxGeometry(1.78,.044,.034),steelMat,0,2.93,-.409);
+  for(const sx of[-.868,.868])part(new T3.BoxGeometry(.044,1.03,.034),steelMat,sx,3.425,-.409);
+  // 4 diagonale Spider-Arme vom Auslegerkopf zu den vier Rahmenecken
+  for(const sx of[-1,1]){
+    strut([sx*.09,3.57,-.54],[sx*.84,3.91,-.415],.038,.038,steelMat);
+    strut([sx*.09,3.49,-.54],[sx*.84,2.94,-.415],.038,.038,steelMat);
+  }
+  // Stabiler Anschlusskragen zwischen Ausleger und Ständer (basketPost bei z = -3,50)
+  part(new T3.BoxGeometry(.32,.28,.34),steelMat,0,3.55,-3.50);
+  mount.add(bakeParts(hw)); // 23 Teile, sonst 23 Zeichenbefehle (iPhone SE)
+  return hw;
+}
 {const g=basketMount;
   const dark=new T3.MeshStandardMaterial({color:NEU?0x1a2547:0x1d2433,roughness:.5,metalness:.4});
   const pad=new T3.MeshStandardMaterial({color:NEU?0x22366f:'#646e68',roughness:.85});
+  const bolt=new T3.MeshStandardMaterial({color:0x323a4a,roughness:.4,metalness:.6});
   const base=new T3.Mesh(new T3.BoxGeometry(1.5,1.1,2.2),pad);base.position.copy(V(0,.55,3.9));base.castShadow=true;scene.add(base);basketBase=base;
   const post=new T3.Mesh(new T3.BoxGeometry(.28,3.4,.28),dark);post.position.copy(V(0,2.6,3.5));post.castShadow=true;scene.add(post);basketPost=post;
   const arm=new T3.Mesh(new T3.BoxGeometry(.2,.2,3.1),dark);arm.position.copy(V(0,3.55,1.95));arm.castShadow=true;g.add(arm);
-  const glass=new T3.Mesh(new T3.BoxGeometry(1.8,1.05,.03),new T3.MeshStandardMaterial({color:0xe8f4ff,transparent:true,opacity:.28,roughness:.05,metalness:.1}));glass.position.copy(V(0,3.425,.375));g.add(glass);
+  const glass=new T3.Mesh(new T3.BoxGeometry(1.8,1.05,.03),new T3.MeshStandardMaterial({color:0xe8f4ff,transparent:true,opacity:.18,depthWrite:false,roughness:.05,metalness:.1}));glass.position.copy(V(0,3.425,.375));g.add(glass);
   const wm=new T3.MeshStandardMaterial({color:0xffffff,roughness:.4}),om=new T3.MeshStandardMaterial({color:0xff5a1a,roughness:.4,emissive:0x331000});
-  const bar=(w,h,x,y,m)=>{const b=new T3.Mesh(new T3.BoxGeometry(w,h,.04),m);b.position.copy(V(x,y,.36));g.add(b);};
+  const bar=(w,h,x,y,m)=>{const b=new T3.Mesh(new T3.BoxGeometry(w,h,.02),m);b.position.copy(V(x,y,.358));g.add(b);};
   bar(1.84,.05,0,3.95,wm);bar(1.84,.05,0,2.9,wm);bar(.05,1.1,-.9,3.425,wm);bar(.05,1.1,.9,3.425,wm);
   bar(.59,.04,0,3.5,om);bar(.59,.04,0,3.07,om);bar(.04,.45,-.295,3.29,om);bar(.04,.45,.295,3.29,om);
   const bp=new T3.Mesh(new T3.BoxGeometry(1.84,.12,.08),pad);bp.position.copy(V(0,2.86,.39));g.add(bp);
-  rimG=new T3.Group();rimG.position.set(0,3.05,0);g.add(rimG);
+  rimG=new T3.Group();rimG.position.set(0,RIM_BASE_Y,0);g.add(rimG);
   const rim=new T3.Mesh(new T3.TorusGeometry(.225,.018,8,32),om);rim.rotation.x=Math.PI/2;rim.castShadow=true;rimG.add(rim);
-  const con=new T3.Mesh(new T3.BoxGeometry(.12,.05,.16),om);con.position.copy(V(0,3.05,.29));g.add(con);
+  addHoopHardware(g,om,dark,bolt);
   const net=new T3.Mesh(netGeo,new T3.MeshStandardMaterial({map:netTex,alphaTest:.45,side:T3.DoubleSide,roughness:.9,emissive:0x333333}));rimG.add(net);
   scene.add(g);updNet(0,0);}
 // Zweiter Korb am anderen Ende (Grundlinie z = -26,425), nur zum Ansehen: Spielzüge über das ganze Feld
@@ -535,7 +617,7 @@ function buildFarHoop(){
   if(farHoop)scene.remove(farHoop);
   const g=new T3.Group();g.name='Ferner Korb';g.rotation.y=Math.PI;g.position.copy(V(0,0,-24.85));
   const mount=basketMount.clone(true),rim=mount.children[basketMount.children.indexOf(rimG)];
-  rim.rotation.set(0,0,0);rim.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone();});
+  rim.position.set(0,RIM_BASE_Y,0);rim.rotation.set(0,0,0);rim.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone();});
   const post=basketPost.clone(),base=basketBase.clone();
   g.add(mount,post,base);g.userData={mount,post};
   farHoop=g;scene.add(g);syncFarHoop();

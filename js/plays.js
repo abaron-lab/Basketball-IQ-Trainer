@@ -471,7 +471,7 @@ function buildLong(v,T,L,M,who){
     if(choice==='drive'&&ok){ball.hold=false;const sx=Math.sign(H.x)||1,tx=sx*.55,tz=-.95;
       const t=runLay(H,tx,tz,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));goTo(dH,[[t,tx-sx*1.2,tz-4]]);}
     else if(choice==='drive'){goTo(H,[[1.4,H.x,-9.6]],true);[dL,dR].forEach((D,i)=>goTo(D,[[1.2,(i?1:-1)*1.3,-7.2]]));goTo(fL?RL:RR,[[1.2,(fL?-1:1)*3.6,-3.6]]);
-      later(1.35,()=>{G.slowT=.4;sfx.bad();flash('Verteidigung ist zurück',TRY_COL);finish(1.1);});}
+      later(1.35,()=>{hallReaction('def');G.slowT=.4;sfx.bad();flash('Verteidigung ist zurück',TRY_COL);finish(1.1);});}
     else{const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,GUARD[Wp.role]);}};
   return Object.assign(out,{ans,helper:ctr?null:(fL||fR?'dX':null),fake:false,hold:ctr,onBall:true,q:fL||fR?{t:'Wer war frei?',r:fL?'RL':'RR'}:ctr?{t:'Wer war frei?',r:'PG'}:{t:'Wo stand dein Verteidiger?',r:'dH'},camSide:-s,why,
     labels:ctr?{drive:null,shot:null}:{drive:['▲','Selbst dribbeln'],shot:null},
@@ -1050,7 +1050,7 @@ function buildP3on1(v,T,L,M){
   if(lay)notes['pass:'+far.role]='Dieser Flügel war noch hinter dir. Vor dir war der Weg frei: Den Korbleger machst du am schnellsten selbst.';
   const outcome=(choice,ok,finish)=>{
     if(choice==='pass:'+far.role&&lay){passTo(far,()=>{goTo(dA,[[.7,far.x*.5,-5.0]]);goTo(dH,[[.9,far.x*.6,far.z+3.2]],true);
-      later(.7,()=>{flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
+      later(.7,()=>{hallReaction('def');flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
     if(choice&&choice.startsWith('pass:')){const Wp=role(choice.slice(5));if(ok)passOk(Wp,finish);else passBad(Wp,finish,dA);return;}
     if(choice==='drive'){if(ok){ball.hold=false;const sx=-s,tx=sx*.55,tz=-.95;
         runLay(H,tx,tz,()=>layShot(H,()=>{flash('Korbleger!','#7ff0ad');sfx.good();finish(.7);}));}
@@ -1141,7 +1141,7 @@ function buildWRun(v,T,L,M){
       if(ok)later(.3,()=>passTo(H,()=>{flash('Ball gesichert!','#7ff0ad');sfx.good();ball.hold=false;goTo(H,[[1.2,s*4.2,-15.5]],true);finish(1.2);}));
       else later(.4,()=>passTo(H,()=>{ball.hold=false;goTo(H,[[1.2,s*4.6,-16.2]],true);
         players.forEach(p=>{if(p.team==='def'&&p!==dC)goTo(p,[[1.2,p.x*.5,Math.max(p.z,-6)+rand(-.6,.6)]],true);});
-        later(1.1,()=>{G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück',TRY_COL);finish(1.0);});}));}};
+        later(1.1,()=>{hallReaction('def');G.slowT=.4;sfx.bad();flash('Die Abwehr ist zurück',TRY_COL);finish(1.0);});}));}};
   return{ans:run?'drive':'shot',helper:null,fake:false,outcome,ballAt:'C',hold:true,driveTo:go,shotTo:meet,rel:['C','dC','dH'],camSide:-s,
     runCam:true,camFix:{x:s*1.4,z:-13.6,dx:-s*.12,dz:-.993}, // Blick zurück zum Rebound: Center, sein Verteidiger und deiner im Bild
     labels:{drive:['↗','Nach vorne sprinten'],shot:['↩','Zum Ball kommen']},prompt:'Rebound für dein Team! Was machst du?',
@@ -1185,11 +1185,11 @@ function buildPTrail(v,T,L,M){
     if(choice==='shot'){goTo(H,[[.7,H.x*.6,H.z-1.0]]);ball.hold=true;
       players.forEach(p=>{if(p.team==='off'&&p!==H&&p.z<-7)goTo(p,[[1.1,p.x*1.1,Math.min(-4.6,p.z+5)]],true);if(p.team==='def'&&p.z<-8&&p!==dH)goTo(p,[[1.1,p.x*.8,Math.min(-3.8,p.z+5.5)]],true);});
       if(ok)later(.9,()=>{G.slowT=.3;flash('Ball gesichert!','#7ff0ad');sfx.good();finish(1.0);});
-      else later(.9,()=>{G.slowT=.3;flash('Chance verpasst',TRY_COL);sfx.bad();finish(1.0);});return;}
+      else later(.9,()=>{hallReaction('def');G.slowT=.3;flash('Chance verpasst',TRY_COL);sfx.bad();finish(1.0);});return;}
     const Wp=role(choice.slice(5));
     if(Wp===C&&ok){passOk(C,finish);return;}
     if(Wp===C&&lay){passTo(C,()=>{players.forEach(p=>{if(p.team==='def'&&p.z<-8)goTo(p,[[1.0,p.x*.8,-4.5]],true);});
-      later(.9,()=>{flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
+      later(.9,()=>{hallReaction('def');flash('Die Abwehr ist zurück',TRY_COL);sfx.bad();finish(.9);});});return;}
     passBad(Wp,finish,GUARD[Wp.role]);};
   const WHY={trail:'Zwei Verteidiger waren schon zurück: einer beim Flügel, einer kam dir entgegen. Vorne gab es keinen Vorteil. Aber dein Center kam hinterher, und keiner hat auf ihn geachtet. Er war frei!',
     lay:'Nur ein Verteidiger war zurück, und er ist bei deinem Flügel geblieben. Vor dir war der Weg frei: Mach den Korbleger!',
@@ -1238,7 +1238,7 @@ function buildWReb(v,T,L,M){
       fly({x:rb.x,y:2.05,z:rb.z},d,Math.max(.7,BALLF.g*d*d/8),()=>{ball.owner=P;ball.hold=true;if(P!==H)lowerBall(P,ball.y);sfx.catch(P);then();},{receiver:P});};
     if(sc.rimDone)go();else sc.reb=go;};
   const fastBreak=R0=>{const run=back?dH:role('dPG')||dH,to=pt(run.x*.4+s*.6,-17.5);goTo(run,[[1.3,to.x,to.z]],true);
-    later(.35,()=>passTo(run,()=>{ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen',TRY_COL);finish0(1.1);}));};
+    later(.35,()=>passTo(run,()=>{hallReaction('def');ball.hold=false;goTo(run,[[1.2,to.x*.5,-22.5]],true);G.slowT=.4;sfx.bad();flash('Schnellangriff für die anderen',TRY_COL);finish0(1.1);}));};
   let finish0=null;
   const outcome=(choice,ok,finish)=>{finish0=finish;
     if(choice==='drive'){
@@ -1250,7 +1250,7 @@ function buildWReb(v,T,L,M){
     else{goTo(H,[[.6,runBack.x,runBack.z]],true);
       const R0=back?role('dC'):dH,ra=goTo(R0,[[.45,rb.x,rb.z]]);
       grab(R0,ra,()=>{if(ok){goTo(R0,[[.5,lerp(rb.x,runBack.x,.12),rb.z-1.0]]);later(.4,()=>{G.slowT=.35;flash('Gut gesichert!','#7ff0ad');sfx.good();finish(1.0);});}
-        else later(.35,()=>{flash('Rebound für die anderen',TRY_COL);sfx.bad();finish(.9);});});}};
+        else later(.35,()=>{hallReaction('def');flash('Rebound für die anderen',TRY_COL);sfx.bad();finish(.9);});});}};
   return{ans:back||boxed?'shot':'drive',helper:null,fake:false,outcome,ballAt:'S',shotUp:{t0,by:'dS'},driveTo:rb,shotTo:runBack,rel:['S','dS'],camSide:-s,
     camFix:back?{x:-s*1.0,z:-13.0,dx:s*.2,dz:.98}:{x:s*.8,z:-11.0,dx:0,dz:1}, // back: schräg, damit dein Verteidiger nicht hinter dir verschwindet
     labels:{drive:['↗','Zum Rebound'],shot:['↩','Zurück sichern']},prompt:'Dein Mitspieler wirft! Was machst du?',

@@ -145,12 +145,53 @@ function neuHall(hall){
     const e=NEU_COL.venue.find(([n])=>m.name.startsWith(n));if(!e)return;
     m.color.setHex(e[1]).convertSRGBToLinear();m.emissive.setHex(0);m.userData.neu=e[2];x.receiveShadow=false;x.castShadow=false;});
 }
-// Schatten folgen dem Geschehen: kleiner Ausschnitt, deshalb scharfe Kanten auch auf Trikot und Armen.
+// Schatten folgen dem Geschehen: Halbfeld bleibt scharf (20×20 m), lange Pässe/Fastbreaks erweitern nahtlos ohne Abschneiden.
+const NEU_SUN_OFF={x:-8.5,y:12.5,z:8};
+const NEU_SUN_DIR=new T3.Vector3(NEU_SUN_OFF.x,NEU_SUN_OFF.y,NEU_SUN_OFF.z).normalize();
+const NEU_SUN_EX=new T3.Vector3(0,1,0).cross(NEU_SUN_DIR).normalize();
+const NEU_SUN_EY=new T3.Vector3().crossVectors(NEU_SUN_DIR,NEU_SUN_EX).normalize();
 function neuSun(list,light){
-  let x=0,z=0,n=0;for(const p of list){x+=p.x;z+=p.z;n++;}
-  if(n){x/=n;z/=n;}
-  const step=20/light.shadow.mapSize.x*8;x=Math.round(x/step)*step;z=Math.round(z/step)*step; // in Rastern, sonst flimmern die Kanten
-  light.target.position.set(x,0,-z);light.position.set(x-8.5,12.5,-z+8);light.target.updateMatrixWorld();
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  const include=(px,pz)=>{if(px<minX)minX=px;if(px>maxX)maxX=px;if(pz<minZ)minZ=pz;if(pz>maxZ)maxZ=pz;};
+  if(list)for(const p of list)include(p.x,p.z);
+  const hasBall=typeof ball!=='undefined'&&typeof ballMesh!=='undefined'&&ballMesh&&ballMesh.visible;
+  if(hasBall){
+    include(ball.x,ball.z);
+    // Projizierter Boden-Schattenpunkt des Balls entlang der Lichtrichtung (-8.5, 12.5, 8)
+    const s=Math.max(0,ball.y)/NEU_SUN_OFF.y;
+    include(ball.x-NEU_SUN_OFF.x*s,ball.z+NEU_SUN_OFF.z*s);
+  }
+  const hasPts=minX<=maxX;
+  let cx=hasPts?(minX+maxX)*.5:0,cz=hasPts?(minZ+maxZ)*.5:0;
+  let rawNeed=hasPts?Math.max((maxX-minX)*.5+2.2,(maxZ-minZ)*.5+2.2):0;
+  if(hasPts){
+    let maxUV=0;
+    const fitUV=(gx,gy,gz)=>{
+      const dx=gx-cx,dz=cz-gz;
+      const u=Math.abs(dx*NEU_SUN_EX.x+dz*NEU_SUN_EX.z);
+      const v=Math.abs(dx*NEU_SUN_EY.x+gy*NEU_SUN_EY.y+dz*NEU_SUN_EY.z);
+      if(u>maxUV)maxUV=u;if(v>maxUV)maxUV=v;
+    };
+    if(list)for(const p of list){fitUV(p.x,0,p.z);fitUV(p.x,2+(p.jy||0),p.z);}
+    if(hasBall)fitUV(ball.x,Math.max(0,ball.y),ball.z);
+    rawNeed=Math.max(rawNeed,maxUV+1.2);
+  }
+  const sc=light.shadow.camera,cur=sc.right||10;
+  let ext=cur;
+  if(rawNeed>cur)ext=Math.min(18.5,Math.ceil(rawNeed));
+  else if(cur>10&&rawNeed<cur-1.35)ext=Math.max(10,Math.ceil(rawNeed));
+  const distScale=ext>12?ext/12:1;
+  if(ext!==cur){
+    sc.left=-ext;sc.right=ext;sc.top=ext;sc.bottom=-ext;
+    sc.far=ext>12?Math.ceil(17.11*distScale+ext*1.4+4):40;
+    sc.updateProjectionMatrix();
+    light.shadow.needsUpdate=true;
+  }
+  const step=(2*ext)/light.shadow.mapSize.x*8;
+  cx=Math.round(cx/step)*step;cz=Math.round(cz/step)*step; // in Rastern, sonst flimmern die Kanten
+  light.target.position.set(cx,0,-cz);
+  light.position.set(cx+NEU_SUN_OFF.x*distScale,NEU_SUN_OFF.y*distScale,-cz+NEU_SUN_OFF.z*distScale);
+  light.target.updateMatrixWorld();
 }
 // Letzter Schritt: Farbraum, ganz leichte Vignette und Papierkorn
 const NEU_FX={uniforms:{tDiffuse:{value:null},res:{value:new T3.Vector2(1,1)}},
